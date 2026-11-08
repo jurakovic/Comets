@@ -23,7 +23,7 @@ app/                        the web app, served as is (GitHub Pages: /Comets/app
     main.js                 composition root: builds adapters, services and the UI, and wires them
     lib/                    generic helpers with no app knowledge (store, emitter, rpc, assert)
     core/                   the domain and the engine: pure functions over plain data
-      time/  format/  comets/  astro/  formats/  ephemeris/  graph/  orbit/
+      time/  format/  comets/  astro/  formats/  ephemeris/  graph/  orbit/  input/
       jobs.js               the long computations a Worker can run, by name
     services/               use cases and app state; ports.js names the ports
     adapters/               ports implemented with browser APIs (storage, fetch, worker, clock)
@@ -76,7 +76,7 @@ Sub-areas:
 
 | Folder | Holds | Spec |
 |---|---|---|
-| `core/time/` | `JD0`, `JD`, `JDToDateTime`, calendar arithmetic, the date range, local time through `Intl` with an explicit time zone | [04 § Time](04-astronomy.md#time) |
+| `core/time/` | `JD0`, `JD`, `JDToDateTime`, calendar arithmetic, the date range, local time through `Intl` with an explicit time zone, the database view's live clock | [04 § Time](04-astronomy.md#time) |
 | `core/format/` | .NET custom number formats, composite format items (`{0,-47:0.000}`), date patterns, `HMS` and `Angle`; numbers and white space read as .NET reads them | [03 § Number formatting](03-element-formats.md#number-formatting), [§ Field access](03-element-formats.md#field-access) |
 | `core/comets/` | the comet record and its derived elements, designations and sort keys, the property registry, filters, sorting, quick selection, merge, equality, the database view's detail rows | [02](02-data-model.md) |
 | `core/astro/` | Kepler solvers, comet and Sun positions, the ephemeris, precession, planets, orbit sampling | [04](04-astronomy.md) |
@@ -84,6 +84,7 @@ Sub-areas:
 | `core/ephemeris/` | ephemeris settings (defaults, validation), the calculation, the text output | [06](06-ephemeris.md) |
 | `core/graph/` | sampling, the axes, the series and lines: a **graph model** the renderer draws and the vectors check; hover hit-testing | [07](07-graph.md) |
 | `core/orbit/` | the camera and projection, the **scene model** (what to draw, where, in which colour and size), date filter, grid, picking, the simulation clock | [08](08-orbit-viewer.md) |
+| `core/input/` | the rules of the shared input components: what a number field accepts and how `↑`/`↓` step it, the date picker's fields, steps and presets | [09 § Shared components](09-settings-and-persistence.md#shared-components) |
 
 ## Services and ports
 
@@ -109,7 +110,8 @@ const database = createDatabaseService({ repository, clock });
 |---|---|---|
 | `Clock` | `now(): number`, `timeZone(): string` | system clock; a fake clock in tests |
 | `KeyValueStore` | async `get`, `put`, `remove` of strings | IndexedDB, `localStorage`, memory; all tolerate failing storage ([09](09-settings-and-persistence.md#storage-layout)) |
-| `TextFetcher` | `fetchText(url, { signal, onProgress })` | `fetch` with a stream reader |
+| `TextFetcher` | `fetchText(url, { signal, onProgress })` | `fetch` with a stream reader, decoded by the byte-order mark |
+| `TextFileReader` | `readText(file)` | a `Blob` read whole, decoded by the byte-order mark |
 | `JobRunner` | `run(name, input, { signal, onProgress })` | a module Worker; an in-thread runner for tests and as a fallback |
 
 Services never talk to the user. When something needs asking (the start-up update prompt, a long-calculation warning, a delete confirmation), the service returns what to ask, and the view asks and calls back. Services never import the UI.

@@ -12,20 +12,24 @@ The database is stored in the browser as the **MPC-format export** of the main c
 
 Desktop: Edit › Update (F6). The Update dialog opens over the current view (route `#/update`) and offers two sources. The one loaded **most recently** becomes the import candidate.
 
+- The view it was opened over stays under it; after a reload on `#/update`, the Database view is under it. **Close** and `Esc` go back to that view (Back, when a navigation opened the dialog). Closing stops a running download.
+- Each opening starts afresh, as the desktop's new form did: no source, no candidate.
+- `#/update?automatic` opens it in [automatic mode](#automatic-update); `#/update?download` starts the download at once in the normal mode (the empty database's action).
+
 ### 1. Download
 
 - Label: `Download the latest orbital elements from Internet`.
 - Shows the configured URL, with an **Open in browser** link.
-- **Download** fetches the URL with `fetch`. It shows a determinate progress bar when the response has `Content-Length` and no `Content-Encoding` (a compressed response's length counts compressed bytes, not the bytes the stream delivers), and an indeterminate one otherwise. **Cancel** aborts the download.
-- **Errors**:
-  - On a network or HTTP error, show the message. If the URL is not the default, add a hint that the server must allow cross-origin requests.
-  - An empty body is an error. The desktop shows the transport error text for this case.
-- The downloaded text is parsed in memory. The desktop kept timestamped copies in a `Downloads` folder; the web app does not.
+- **Download** fetches the URL with `fetch`, revalidating any cached copy. It shows a determinate progress bar when the response has `Content-Length` and no `Content-Encoding` (a compressed response's length counts compressed bytes, not the bytes the stream delivers), and an indeterminate one otherwise. A cross-origin response hides its `Content-Encoding` unless the server exposes it, so a length the body outgrows is dropped and the bar becomes indeterminate. **Cancel** aborts the download, which is not an error. A download can be made again; the desktop downloaded once per dialog.
+- **Errors** are shown in the dialog, under the download:
+  - On a network or HTTP error: `Download failed: <reason>.`, where the reason is `network error`, or `HTTP <status> <status text>` (`HTTP 404 Not Found`), or `HTTP <status>` for a response without a status text, as over HTTP/2. If the URL is not the default, add `The server must allow cross-origin requests (CORS) from this page, or the browser refuses the download.`
+  - An empty body is an error: `Download failed: the response is empty.` The desktop shows the transport error text for this case.
+- The downloaded text is parsed in memory, decoded as a file is ([03 § Text conventions](03-element-formats.md#text-conventions)). The desktop kept timestamped copies in a `Downloads` folder; the web app does not.
 
 ### 2. Local file
 
 - Label: `Import from local file`.
-- A file chooser (`.txt`, `.dat`, `.csv`, `.comet`, any file) and a drop zone.
+- A file chooser (`.txt`, `.dat`, `.csv`, `.comet`, any file) and a drop zone; the chosen file's name is shown. A file dropped elsewhere in the dialog, or in automatic mode, is refused rather than opened by the browser. A file that cannot be read shows `The file could not be read.`, and is no source.
 
 ### Import preview
 
@@ -43,12 +47,13 @@ Import applies the preview:
    - it replaces the database, and the selection becomes the whole database;
    - **filters are cleared**; the current sort is applied ([10](10-quirks.md#deviations));
    - if the candidate came from the **download**, `lastUpdateDate` is set to the current UTC time and saved;
-   - the database is saved, the user is told `Import complete`, and the dialog closes (desktop: "Close when finished", checked by default).
-2. If the merged list is empty, show the error `Something wrong happened. Zero comets imported.` and keep the dialog open.
+   - the database is saved, the user is told `Import complete` (an information notice), and the dialog closes when **Close when finished** is checked, as it is by default; otherwise the counts show the candidate against the new database.
+2. If the merged list is empty, show the error `Something wrong happened. Zero comets imported.` (an error notice) and keep the dialog open.
+3. Without a format (no source, an empty file, an unknown format), Import does nothing.
 
 ### Automatic update
 
-The startup prompt is described in [01](01-product.md#startup). If the user accepts it, the Update dialog opens in **automatic mode**: the download starts at once, the local-file source is disabled, and the dialog closes after **Import** whether or not anything was imported.
+The startup prompt is described in [01](01-product.md#startup). If the user accepts it, the Update dialog opens in **automatic mode**: the download starts at once, the local-file source is disabled, **Close when finished** is hidden, and the dialog closes after **Import** whether or not anything was imported.
 
 ## Database view
 
@@ -57,7 +62,8 @@ Desktop: Edit › Database (F5), a modal dialog with OK and Cancel. On the web i
 ### Layout
 
 - **Title**: `Database (<n> comets)`, or `Database (<n>/<total> comets)` when filters hide some.
-- **Comet list**: the `full` names of the selection in its current order. Selecting an entry shows its details. The arrow keys move the selection.
+- **Comet list**: the `full` names of the selection in its current order. Selecting an entry shows its details. The arrow keys, Home, End, Page Up and Page Down move the selection; a double click switches the details tab, as on the desktop.
+  - After a sort, a filter or an import, the comet selected stays selected while it is in the list; otherwise the first is. The desktop selected the first after every change.
 - **Sort menu** ([02 § Sorting](02-data-model.md#sorting)): the property list plus Ascending and Descending, with the current choice marked.
 - **Filters panel**, toggled by `Filters ▼/▲` (described below).
 - **Reset**: clears the filters back to the default rows, restores the default sort (Designation, ascending), and shows the whole database.
@@ -65,7 +71,9 @@ Desktop: Edit › Database (F5), a modal dialog with OK and Cancel. On the web i
   - Removes the selected comet from the database and the selection, after the confirmation `Do you really want to delete <full>` when that setting is on ([09](09-settings-and-persistence.md)).
   - The list selection moves to the same index, clamped to the list.
   - The database is saved.
-- **Empty database**: an empty state with a **Download comet elements** action, which opens Update and starts the download.
+  - Without a selected comet, Delete is disabled.
+- **Empty database**: an empty state, `The database is empty.`, with a **Download comet elements** action, which opens Update and starts the download (`#/update?download`). A database whose filters hide every comet shows the empty list instead.
+- **Details**: two tabs, **Ephemeris** (first) and **Orbital elements**. A value shown only below a period of 1000 years is left empty beyond it, as on the desktop.
 
 ### Filters panel
 
@@ -104,7 +112,8 @@ There is also a **live ephemeris** block:
   - ticks are aligned to the system clock's second boundary;
   - each tick adds exactly 1 s to the shown instant and recomputes;
   - picking a date restarts the clock from that date;
-  - ticking stops while the view is hidden (`visibilitychange`) or no comet is selected, and resumes on return.
+  - ticking stops while the view is hidden (another view shown, or `visibilitychange`) or no comet is selected, and resumes on return. Until a date is picked the clock follows the system clock, so it resumes at the current second, as it does when a comet is selected; a picked date resumes where it stopped. The desktop went back to the current time whenever its timer restarted;
+  - a tick runs 20 ms after the boundary, as the desktop's sync window (15–35 ms) has it; a tick that comes late still adds 1 s.
 - Values at the shown instant:
 
   | Field | Format |
@@ -126,6 +135,8 @@ There is also a **live ephemeris** block:
   | Declination, observer latitude ≥ 0 | green | red |
   | Declination, observer latitude < 0 | red | green |
   | RA, azimuth | neutral | neutral |
+
+  Red and green are theme colours with text contrast in both themes; neutral is the text colour (the desktop's black).
 
 ### Details: Orbital elements tab
 
@@ -149,9 +160,10 @@ There is also a **live ephemeris** block:
 
 ## Import result browser
 
-This is the database list opened from the Update dialog's **View** action, read-only:
+This is the database list opened from the Update dialog's **View** action, read-only, as a dialog over it (Close and `Esc` go back to the Update dialog, and it closes with the Update dialog). View is disabled while there is no format.
 
-- an **Import result** selector at the top: `New comets`, `Updates`, `No changes`, `All comets`;
+- the title as the Database view's, `Database (<n>/<total> comets)`, where the total is the merged list;
+- an **Import result** selector at the top: `New comets`, `Updates`, `No changes`, `All comets`, starting at `New comets` as on the desktop;
 - the list shows only comets with the chosen result, in merged order;
 - the details tabs work as in the Database view; Delete and the filters are not available.
 
