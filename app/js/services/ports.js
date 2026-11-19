@@ -1,5 +1,5 @@
-// The ports: what services need from the outside world, as shapes the adapters
-// implement and tests fake. INTERNALS.md, Services and ports.
+// The ports: what services, and views through their context, need from the outside world, as
+// shapes the adapters implement and tests fake. INTERNALS.md, Services and ports.
 
 /**
  * @typedef {object} Clock
@@ -46,6 +46,13 @@
  * on this thread.
  * @typedef {object} JobRunner
  * @property {(name: string, input: unknown, options: { signal?: AbortSignal, onProgress?: (progress: JobProgress) => void }) => Promise<unknown>} run
+ */
+
+/**
+ * The device's position, once the user allows it.
+ * @typedef {object} Geolocator
+ * @property {() => Promise<{ latitude: number, longitude: number }>} locate degrees, south and west
+ *   negative; rejects when the position is refused, unavailable or takes too long
  */
 
 export {};

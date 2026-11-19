@@ -1,9 +1,10 @@
-// What the composition root hands each view when it is created: the services and the shell's
-// own parts. INTERNALS.md, The shell.
+// What the composition root hands each view when it is created: the ports a view uses itself (the
+// clock, the geolocator), the services and the shell's own parts. INTERNALS.md, The shell.
 
 /**
  * @typedef {object} AppContext
  * @property {import('../../services/ports.js').Clock} clock
+ * @property {import('../../services/ports.js').Geolocator} geolocator Use my location's position
  * @property {import('../../services/settings.js').SettingsService} settings
  * @property {import('../../services/database.js').DatabaseService} database
  * @property {import('../../services/selection.js').SelectionService} selection
