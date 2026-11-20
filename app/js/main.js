@@ -86,7 +86,11 @@ setInterval(showLastUpdate, 60 * 60_000);
 
 query('#nav').append(createNav(ROUTES, router.current, { update: lastUpdate }).element);
 query('#status').append(createStatus({ selection: selection.state, jobs }).element);
-router.start();
+// a view that fails to load is reported at once, and the start goes on
+router.start().catch(reportError);
 
 const { prompt } = await startup.start();
+// the question waits for the navigations under way, the start's among them: a dialog route's
+// <dialog> opened after it would cover it in the top layer
+await router.idle();
 if (prompt && await dialogs.confirm({ message: prompt.message })) location.hash = '#/update?automatic';

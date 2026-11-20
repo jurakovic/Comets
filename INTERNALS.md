@@ -16,7 +16,7 @@ The desktop app in `src/` is the reference for behaviour: the web app computes, 
 
 ```
 app/                        the web app, served as is (GitHub Pages: /Comets/app/)
-  index.html                the one page: the shell's landmarks (#nav, #view, #status, #notices), the stylesheets, js/main.js
+  index.html                the one page: the shell's landmarks (#nav, #view, #status, #notices), the stylesheets, the stored theme, js/main.js
   css/                      tokens.css (theme custom properties), shell.css (base styles), then one file per area
   js/
     main.js                 composition root: builds adapters, services and the shell, and wires them
@@ -165,7 +165,7 @@ Ephemerides and graphs over many comets run off the main thread.
 
 ### The shell
 
-`index.html` holds the landmarks; `main.js` builds the adapters, the services and the shell, starts the router, then runs start-up and asks its question.
+`index.html` holds the landmarks; `main.js` builds the adapters, the services and the shell, starts the router, then runs start-up, and asks its question once the router is idle (`idle()`: no navigation under way), so that a dialog route opened before then does not open over it. One that Back or Forward opens while the question is open still does.
 
 - **Routes.** `ui/shell/routes.js` is the route table: each route's key (`#/<key>`), title, group (the views, or the app's own pages) and `load(context)`, which creates the view with `import()` on its first visit. The router (`ui/shell/router.js`) shows the route the hash names, with its parameters (`#/update?automatic`); an unknown or empty hash opens `database`. A view is kept after its first visit, which keeps its state for the session, and hidden with the `hidden` attribute when another takes its place.
 - **Views** implement `{ element, show(params), hide(), save?() }`. `hide()` stops their clocks; `save()` is what `Ctrl/⌘+S` runs.
@@ -173,10 +173,10 @@ Ephemerides and graphs over many comets run off the main thread.
 - **Context.** Each view gets an `AppContext` (`ui/shell/context.js`): the clock, the geolocator, the services, the command registry, the dialogs, `notify` and `leaveOverlay`.
 - **Commands** (`ui/shell/shortcuts.js`): every action a key runs is a command registered by id with its label, key bindings (exact modifiers; `mod` is Ctrl or ⌘), whether it runs in text fields, and an `enabled` test. One keydown dispatcher and the Help's list of controls are written against the registry. `main.js` registers `save` and `close-dialog`.
 - **Dialogs** (`ui/shell/dialogs.js`): confirmation questions as modal `<dialog>`s on a stack, answered by a button; the Esc command closes the top one as No. `ui/components/modal.js` (`openModal`) is the modal life cycle the question, the date editor and the import result browser share: added to the page, removed when it closes, and the focus given back.
-- **Notifications** (`ui/shell/notifications.js`): a live region that is a manual popover, shown again for each notice so that it paints above a modal dialog. Information goes after 5 s, an error stays until dismissed, at most four at once.
+- **Notifications** (`ui/shell/notifications.js`): a live region that is a manual popover, shown again for each notice and whenever a modal dialog opens, so that it paints above any dialog. Information goes after 5 s, an error stays until dismissed. At most four show at once: a fifth pushes out the oldest information notice, or the oldest error when all four are errors.
 - **Errors** (`ui/shell/errors.js`): `error` and `unhandledrejection` are logged and shown as a notification, so one failing part does not leave the page silently broken; a cancellation is not shown.
 - **Navigation and status.** `nav.js` builds the navigation from the route table, marking the route shown, with how long ago the last update was under Update. `status.js` shows the comet count, which opens the Database view, and the latest running job's progress with Cancel.
-- **Theme** (`theme.js`): `html[data-theme]` holds an explicit light or dark choice; without it the OS decides through `prefers-color-scheme`. It follows the setting live.
+- **Theme** (`theme.js`): `html[data-theme]` holds an explicit light or dark choice; without it the OS decides through `prefers-color-scheme`. A small script in `index.html` sets it from the stored settings before the first paint, and `theme.js` follows the setting from their load on.
 
 ### Views
 
