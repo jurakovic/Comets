@@ -36,7 +36,7 @@ export function createDatabaseView({ selection, database, settings, observations
 	const title = el('h1', { id: 'view-title-database' });
 	const details = createCometDetails({ value: observations.value, clock, observer: () => settings.settings.get().location });
 	// a double click closes the filters, as on the desktop, and otherwise switches the tab
-	const list = createCometList({ label: 'Comets', onSelect: choose, onActivate: () => (filtersOpen ? showFilters(false) : details.switchTab()) });
+	const list = createCometList({ label: 'Comets', onSelect: choose, onActivate: () => (filtersOpen ? showFilters(false, true) : details.switchTab()) });
 	const sortMenu = createSortMenu({ sort: () => selection.state.get().sort, onSort: sort => selection.sort(sort) });
 	const filters = createFiltersPanel({
 		filters: selection.state.get().filters,
@@ -55,7 +55,9 @@ export function createDatabaseView({ selection, database, settings, observations
 	const empty = el('div', { class: 'database-view__empty', hidden: true },
 		el('p', {}, 'The database is empty.'), downloadButton);
 	const body = el('div', { class: 'database-view__body' }, list.element, details.element, filters.element);
-	const element = el('section', { class: 'database-view', 'data-view': 'database', 'aria-labelledby': 'view-title-database' },
+	// focusable, so that a click on an empty part of the view keeps the focus in it, where Esc closes
+	// the filters panel, rather than on the body
+	const element = el('section', { class: 'database-view', 'data-view': 'database', 'aria-labelledby': 'view-title-database', tabindex: '-1' },
 		el('header', { class: 'database-view__header' },
 			title,
 			el('div', { class: 'database-view__tools' }, sortMenu.element, filtersButton, resetButton, deleteButton)),
@@ -88,7 +90,7 @@ export function createDatabaseView({ selection, database, settings, observations
 	/**
 	 * the filters panel in the details' place, or the details back
 	 * @param {boolean} open
-	 * @param {boolean} [focus] gives the focus to the Filters button, as a close from within the panel needs
+	 * @param {boolean} [focus] gives the focus to the Filters button, as a close from the panel or the list needs
 	 */
 	function showFilters(open, focus = false) {
 		filtersOpen = open;

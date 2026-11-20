@@ -89,7 +89,7 @@ The domain is **plain data and functions**:
 | `core/ephemeris/` | ephemeris settings (defaults, validation, the long-calculation count, the title), the timespan and its steps, the output columns, the calculation, the text output |
 | `core/graph/` | graph settings and chart types, sampling, the **graph model** (axes, series, perihelion and now lines, title) a renderer draws and the vectors check, hover hit-testing |
 | `core/orbit/` | the orbit viewer's simulation steps: the step menu and the single steps |
-| `core/input/` | the rules of the shared input components: what a number field accepts and how `↑`/`↓` step it; the date picker's fields, texts, JD field, clamp and presets; the location's latitude and longitude fields; the filters panel's rows, each edit of them and the filters they give |
+| `core/input/` | the rules of the shared input components: what a number field accepts and how `↑`/`↓` step it; the date picker's fields (the day fitted to the month), texts, JD field, clamp and presets; the location's latitude and longitude fields; the filters panel's rows, each edit of them and the filters they give |
 
 ### Matching the desktop
 
@@ -168,7 +168,7 @@ Ephemerides and graphs over many comets run off the main thread.
 `index.html` holds the landmarks; `main.js` builds the adapters, the services and the shell, starts the router, then runs start-up, and asks its question once the router is idle (`idle()`: no navigation under way), so that a dialog route opened before then does not open over it. One that Back or Forward opens while the question is open still does.
 
 - **Routes.** `ui/shell/routes.js` is the route table: each route's key (`#/<key>`), title, group (the views, or the app's own pages) and `load(context)`, which creates the view with `import()` on its first visit. The router (`ui/shell/router.js`) shows the route the hash names, with its parameters (`#/update?automatic`); an unknown or empty hash opens `database`. A view is kept after its first visit, which keeps its state for the session, and hidden with the `hidden` attribute when another takes its place.
-- **Views** implement `{ element, show(params), hide(), save?() }`. `hide()` stops their clocks; `save()` is what `Ctrl/⌘+S` runs.
+- **Views** implement `{ element, show(params), hide(), save?() }`. `show()` runs on every navigation to the view's route, also while it is shown, with no `hide()` between: new parameters, or a dialog route over it closed. `hide()` stops their clocks; `save()` is what `Ctrl/⌘+S` runs.
 - **Dialog routes.** A route marked `overlay` (Update) is a `<dialog>` over the view shown, which stays under it. The router counts the history entries the dialog route has made since a navigation opened it, keeps the count in each entry's history state, so that Back and Forward find it again, and `leaveOverlay` goes back past them all; a dialog route reached otherwise replaces the hash when it closes. Esc closes the dialog natively and the route follows.
 - **Context.** Each view gets an `AppContext` (`ui/shell/context.js`): the clock, the geolocator, the services, the command registry, the dialogs, `notify` and `leaveOverlay`.
 - **Commands** (`ui/shell/shortcuts.js`): every action a key runs is a command registered by id with its label, key bindings (exact modifiers; `mod` is Ctrl or ⌘), whether it runs in text fields, and an `enabled` test. One keydown dispatcher and the Help's list of controls are written against the registry. `main.js` registers `save` and `close-dialog`.

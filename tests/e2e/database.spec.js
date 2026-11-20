@@ -1,5 +1,5 @@
-// The Database view: the empty state, the list and its keys, the sort menu, Reset, Delete and the
-// details tabs.
+// The Database view: the empty state, the list and its keys, the sort menu, Reset, Delete, an
+// import that keeps the selected comet, the details tabs and the Ephemeris tab's live block.
 import { readFileSync } from 'node:fs';
 import { expect, seed, test } from './fixtures.js';
 
@@ -214,6 +214,24 @@ test.describe('the live ephemeris', () => {
 		});
 		expect(after).toEqual({ same: true, scrollTop: scrolled, renders: 1 });
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[2]);
+	});
+
+	test('a dialog route closed over the view computes the live values once', async ({ page }) => {
+		await listOf(page).getByRole('option').nth(2).click();
+		await page.evaluate(() => {
+			/** @type {any} */
+			const probe = window;
+			probe.renders = 0;
+			const rows = /** @type {Element} */ (document.querySelector('[data-view="database"] .live-ephemeris__rows'));
+			new MutationObserver(records => { probe.renders += records.length; }).observe(rows, { childList: true });
+		});
+		await page.locator('.shell-nav a[href="#/update"]').click();
+		const dialog = page.getByRole('dialog', { name: 'Update' });
+		await expect(dialog).toBeVisible();
+		await dialog.getByRole('button', { name: 'Close' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(page).toHaveURL(/#\/database$/);
+		expect(await page.evaluate(() => /** @type {any} */ (window).renders)).toBe(1);
 	});
 
 	test('the trend arrows take the colours of what is better', async ({ page }) => {
