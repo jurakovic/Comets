@@ -17,7 +17,7 @@ The desktop app in `src/` is the reference for behaviour: the web app computes, 
 ```
 app/                        the web app, served as is (GitHub Pages: /Comets/app/)
   index.html                the one page: the shell's landmarks (#nav, #view, #status, #notices), the stylesheets, the stored theme, js/main.js
-  css/                      tokens.css (theme custom properties), shell.css (base styles), then one file per area
+  css/                      tokens.css (theme custom properties), shell.css (the base styles and the shell), then one file per area
   js/
     main.js                 composition root: builds adapters, services and the shell, and wires them
     lib/                    generic helpers with no app knowledge: store, queue, rpc, math
@@ -147,7 +147,7 @@ Browser storage is per origin. Everything the app stores:
 | Settings | `localStorage` | `comets.settings` (`SETTINGS_KEY`) | JSON with a `version` and the settings' values; `lastUpdateDate` as an ISO 8601 UTC text |
 | Database | IndexedDB `comets`, object store `kv` | `database` (`DATABASE_KEY`) | the MPC text of the main collection |
 
-- Every store is wrapped by `tolerant` (`adapters/key-value-stores.js`): a write or removal the storage refuses (missing, full, blocked, broken) is kept in memory and wins over the storage until a later write of the same key gets through; a read that fails gives `undefined`. An IndexedDB that throws, errors, is blocked or has not opened after 5 s fails the session's later calls at once. Storage never stops the app.
+- The Web Storage and IndexedDB stores are wrapped by `tolerant` (`adapters/key-value-stores.js`): a write or removal the storage refuses (missing, full, blocked, broken) is kept in memory and wins over the storage until a later write of the same key gets through; a read that fails gives `undefined`. An IndexedDB that throws, errors, is blocked or has not opened after 5 s fails the session's later calls at once. Storage never stops the app.
 - Writes go through a queue (`lib/queue.js`), one after another in the order they were made, so the last change is the one that stays. The database is written in one `put` of the whole text after every change, and removed by Clear all data, which removes the settings too.
 - Settings are read value by value (`readSettings`): a value that is missing or outside its rule takes its default, and the others are kept; text that is not settings JSON gives the defaults. Older versions run through `MIGRATIONS` first (`SETTINGS_VERSION` is its length + 1); a newer version's values are read where they follow this version's rules. A value outside its rules in an update is a programmer's error: the inputs keep to the rules.
 
@@ -209,12 +209,12 @@ Ephemerides and graphs over many comets run off the main thread.
 
 | Level | Runs | Checks |
 |---|---|---|
-| Unit | `node --test tests/unit` | `lib/`, `core/`, `services/` with fakes from `tests/helpers/fakes.js`, the adapters with fake storage and fetch, the router's and shortcuts' pure parts |
-| Vectors | `node --test tests/vectors` | every file of `tests/vectors/data` within its [tolerances](#tolerances); the ephemeris and graph jobs also through the `rpc` protocol |
+| Unit | `node --test "tests/unit/**/*.test.js"` | `lib/`, `core/`, `services/` with fakes from `tests/helpers/fakes.js`, the adapters with fake storage and fetch, the router's and shortcuts' pure parts |
+| Vectors | `node --test "tests/vectors/**/*.test.js"` | every file of `tests/vectors/data` within its [tolerances](#tolerances); the ephemeris and graph jobs also through the `rpc` protocol |
 | End to end | Playwright: `npm run test:e2e` | the app in Chromium on a desktop and a Pixel 7, offline |
 | Screenshots | Playwright: `npm run screenshots` | every view in both themes at desktop and phone size, written to `test-results/screenshots/` |
 
-`npm run check` runs lint, the three type checks, the unit and vector tests and the browser tests.
+`npm test` runs the unit and vector tests, and `npm run check` lint, the three type checks, the unit and vector tests and the browser tests. `node --test` takes files and globs, not a folder.
 
 - **Browser tests** run against `tests/serve.js`, which serves the repository under `/Comets/` as Pages does, so a wrong absolute path fails. Pages are at `timezoneId: 'UTC'`, `locale: 'en-GB'`. `tests/e2e/fixtures.js` answers every request that leaves the local server with a 404 unless a test answers it (the MPC download is answered from a vector file), and fails a test on any page or console error it does not expect. `seed(page, …)` stores settings and a database where the app keeps them and reloads. Playwright's clock fixes and drives time; a test that needs a history entry made by a gesture answers the start-up question rather than setting the hash, since Chrome's Back and Forward may skip entries made without one.
 - **Helpers.** `tests/helpers/vectors.js` reads the vectors (`readVector`, `readVectorText`, `toLf`) and compares within tolerances (`assertClose`, `assertRelativeClose`, `assertAngleClose`); `formats.js`, `ephemeris.js` and `graph.js` turn the vector cases into the app's shapes; `generators.js` drains a generator; `fakes.js` has the fake clock and storage.

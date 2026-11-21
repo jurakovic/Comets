@@ -1,5 +1,5 @@
 // A comet's details: the Ephemeris tab (first) with its live block, and the Orbital elements tab
-// with JPL Info. What the rows say is core/comets/details.js.
+// with JPL Info. What the rows say is core/comets/details.js. INTERNALS.md, Views.
 import { elementsRows, jplUrl, perihelionRows } from '../../../core/comets/details.js';
 import { el } from '../../dom.js';
 import { createLiveEphemeris } from './live-ephemeris.js';
@@ -23,7 +23,7 @@ let ids = 0;
  * @param {HTMLElement} list
  * @param {ReadonlyArray<DetailRow>} rows
  */
-export function showRows(list, rows) {
+function showRows(list, rows) {
 	list.replaceChildren(...rows.flatMap(({ key, label, symbol, value, unit }) => [
 		el('dt', { class: 'comet-details__label', 'data-key': key }, label, symbol ? el('span', { class: 'comet-details__symbol' }, symbol) : ''),
 		el('dd', { class: 'comet-details__value', 'data-key': key }, el('span', { class: 'comet-details__number' }, value), unit && value ? el('span', { class: 'comet-details__unit' }, unit) : '')
