@@ -20,12 +20,13 @@ const selectedOf = page => listOf(page).getByRole('option', { selected: true });
 /** @param {import('@playwright/test').Page} page */
 const detailName = page => viewOf(page).getByRole('tabpanel').locator('dd[data-key="full"]');
 
-test('an empty database offers the download, which opens Update and starts it', async ({ page }) => {
+test('an empty database has nothing to delete, and offers the download, which opens Update and starts it', async ({ page }) => {
 	await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: SAMPLE }));
 	await page.goto('./');
 	await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (0 comets)');
 	await expect(viewOf(page).getByText('The database is empty.')).toBeVisible();
 	await expect(listOf(page)).toBeHidden();
+	await expect(viewOf(page).getByRole('button', { name: 'Delete' })).toBeDisabled();
 	await viewOf(page).getByRole('button', { name: 'Download comet elements' }).click();
 	await expect(page).toHaveURL(/#\/update\?download$/);
 	const dialog = page.getByRole('dialog', { name: 'Update' });
@@ -67,6 +68,31 @@ test.describe('with the sample collection', () => {
 		await expect(selectedOf(page)).not.toHaveText(BY_SORTKEY[0]);
 		await listOf(page).getByRole('option', { name: BY_SORTKEY[5], exact: true }).click();
 		await expect(detailName(page)).toHaveText(BY_SORTKEY[5]);
+	});
+
+	test('Page Up moves the selection up as far as Page Down moves it down, and stops at the first', async ({ page }) => {
+		await listOf(page).focus();
+		await page.keyboard.press('PageDown');
+		await expect(selectedOf(page)).not.toHaveText(BY_SORTKEY[0]);
+		// the entries a page holds, which the list's height sets
+		const pageSize = BY_SORTKEY.indexOf(await selectedOf(page).textContent() ?? '');
+		expect(pageSize).toBeGreaterThan(1);
+		expect(pageSize).toBeLessThan(33);
+		await page.keyboard.press('End');
+		await page.keyboard.press('PageUp');
+		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[33 - pageSize]);
+		await expect(detailName(page)).toHaveText(BY_SORTKEY[33 - pageSize]);
+		await expect(selectedOf(page)).toBeInViewport();
+		await page.keyboard.press('PageDown');
+		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[33]);
+		// less than a page from the first, it goes to the first, and stays there
+		await page.keyboard.press('Home');
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('PageUp');
+		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
+		await expect(detailName(page)).toHaveText(BY_SORTKEY[0]);
+		await page.keyboard.press('PageUp');
+		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
 	});
 
 	test('the sort menu sorts the list and keeps the selected comet; Reset restores the default', async ({ page }) => {
@@ -114,6 +140,20 @@ test.describe('with the sample collection', () => {
 		await expect(dialog).toBeHidden();
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[5]);
 		await expect(detailName(page)).toHaveText(BY_SORTKEY[5]);
+	});
+
+	test('Delete is disabled while a filter hides every comet, and enabled with a comet selected again', async ({ page }) => {
+		const deleteButton = viewOf(page).getByRole('button', { name: 'Delete' });
+		await expect(deleteButton).toBeEnabled();
+		await viewOf(page).getByRole('button', { name: 'Filters' }).click();
+		const value = viewOf(page).getByRole('form', { name: 'Filters' }).getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' });
+		await value.fill('no such comet');
+		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (0/34 comets)');
+		await expect(listOf(page).getByRole('option')).toHaveCount(0);
+		await expect(deleteButton).toBeDisabled();
+		await value.fill('');
+		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
+		await expect(deleteButton).toBeEnabled();
 	});
 
 	test('the last comet deleted moves the selection up', async ({ page }) => {
