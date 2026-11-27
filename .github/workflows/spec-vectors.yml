@@ -4,7 +4,7 @@ name: Spec vectors
 # fail on any difference (INTERNALS.md, Test vectors).
 on:
   push:
-    branches: [dev, master]
+    branches: [web-app, master]
     paths:
       - "tools/spec-vectors/**"
       - "tests/vectors/data/**"

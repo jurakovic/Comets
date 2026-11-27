@@ -49,7 +49,7 @@ src/                     the desktop app
 
 To look at a UI change, run `npm run screenshots` and open the PNGs; CI uploads the same set as the `comets-screenshots` artifact. Regenerating the vectors needs .NET 8 and libfaketime, which cloud sessions do not have until asked: `apt-get install -y faketime`, then `curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 8.0` and `export PATH=$HOME/.dotnet:$PATH`. A plain run reproduces the committed vectors byte for byte; CI's Spec vectors workflow checks that.
 
-CI (`.github/workflows/`): **Web** runs the gate and the screenshots on `dev`, `master` and pull requests; **Spec vectors** regenerates the vectors when the generator, the vectors or the desktop engine change. Both run only when their inputs change (`paths`), so docs-only commits trigger neither. The desktop's **Publish** workflow is the user's.
+CI (`.github/workflows/`): **Web** runs the gate and the screenshots on `web-app`, `master` and pull requests; **Spec vectors** regenerates the vectors when the generator, the vectors or the desktop engine change. Both run only when their inputs change (`paths`), so docs-only commits trigger neither. The desktop's **Publish** workflow is the user's.
 
 ## Gate before every commit
 
@@ -57,9 +57,13 @@ CI (`.github/workflows/`): **Web** runs the gate and the screenshots on `dev`, `
 
 ## Workflow
 
-- **All work goes to `dev`**, also when the session was started on another branch: commit straight to `dev`, one logical change per commit, and **push after every commit** (`git push origin dev`). Never push to `master` or open a pull request unless asked: merging `dev` into `master`, which publishes the app on Pages, is the user's call.
+- **All work reaches `web-app` through squash pull requests**, also when the session was started on another branch: each change on a branch of its own, from the latest `web-app` and named for what it does (`feat/graph-export`, `fix/…`, `chore/…`, `docs/…`), one logical change per commit, and **push the branch after every commit** (`git push origin <branch>`). Never push to `web-app` or `master`, and never open or merge a pull request: the user opens each branch's pull request into `web-app` and squash-merges it.
+- **A fix to a commit that isn't on `web-app` yet**: a fix to code is a commit of its own, its code, tests and docs together; a fix only to docs or comments is a fixup of the commit whose code they describe, `git commit --fixup=<sha>`, so that no commit is docs alone. A message to correct gets an `amend!` commit: `git commit --allow-empty -m "amend! <the commit's subject>" -m "<the whole new message>"`. Don't rewrite the pushed branch before it's done.
+- **When the branch is done**, fold the fixups into their commits, `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash --committer-date-is-author-date <the commit the branch started from>`, check that the tree didn't change (`git diff <the branch before> HEAD` is empty) and force-push the branch (`git push --force-with-lease origin <branch>`). Then give the pull request's branch to go into, its title, which says what the change does, its description, which says what changed and why, and the squash commit's message: the title, to which GitHub adds ` (#<number>)`, then a few short bullets of the key changes and the `Co-Authored-By` trailers of its commits. After the merge the branch is deleted; the pull request keeps its commits. So each commit on `web-app` is one whole change, its code, tests and docs together.
+- **A change that builds on one not merged yet** starts from that one's branch instead of `web-app`, and its pull request goes into that branch, so that it shows only its own commits. Once that one is squash-merged, rebase the branch onto `web-app`, `git rebase --onto origin/web-app <the commit it started from>`, and force-push it (`git push --force-with-lease origin <branch>`); its pull request then goes into `web-app`.
+- A fix to a change already on `web-app` is a change of its own, on a branch and a pull request of its own.
 - Commits are authored as `jurakovic <17744091+jurakovic@users.noreply.github.com>` (the session hook sets it in the repository's git config) and end with the `Co-Authored-By` trailer the session provides. No session URL (`.claude/settings.json` turns it off).
-- Check CI once per batch of commits; if it is red, fixing it comes before anything else.
+- Check CI once per batch of commits; if it is red, fixing it comes before anything else. Web runs on `web-app`, `master` and pull requests, not on other branches, so a branch is checked by its pull request's runs.
 - Never tag, release, or touch the desktop's version and Publish workflow.
 
 ## Docs

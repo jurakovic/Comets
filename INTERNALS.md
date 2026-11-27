@@ -298,7 +298,7 @@ Lists produced by sorting or filtering match exactly, in order.
 
 `.github/workflows/`:
 
-- **Web** (`web.yml`) runs `npm run check` and the screenshots on `dev`, `master` and pull requests, when the app, the tests, the vectors or the tooling change, and on demand. The screenshots are uploaded as the `comets-screenshots` artifact.
+- **Web** (`web.yml`) runs `npm run check` and the screenshots on `web-app`, `master` and pull requests, when the app, the tests, the vectors or the tooling change, and on demand. The screenshots are uploaded as the `comets-screenshots` artifact.
 - **Spec vectors** (`spec-vectors.yml`) regenerates the vectors with .NET 8 and libfaketime and fails on any difference, when the generator, the vectors or the desktop engine (`src/Comets.Core`, `src/Comets.OrbitViewer`) change, and on demand.
 
 ## Extending

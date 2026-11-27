@@ -2,7 +2,7 @@ name: Web
 
 on:
   push:
-    branches: [dev, master]
+    branches: [web-app, master]
     # Only changes that can affect the app or its checks; docs-only commits skip it.
     paths:
       - "app/**"
