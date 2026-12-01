@@ -67,12 +67,14 @@ export function createGraphView({ selection, database, settings, observations, j
 	async function calculate(draft) {
 		if (running) return;
 		const { list, choice, settings: chosen } = draft;
-		// the observer is the location when Calculate is pressed
+		// the observer and the now line are the location and the time when Calculate is pressed,
+		// before the question
 		const { location, showLongCalculationConfirmation } = settings.settings.get();
+		const now = clock.now();
 		const over = cometsOf(choice, list);
 		if (asksLongCalculation(chosen, over.length, showLongCalculationConfirmation) && !await dialogs.confirm({ message: LONG_CALCULATION_QUESTION })) return;
 		const input = calculationInput({
-			comets: over, settings: chosen, multiple: choice.all, observer: location, now: clock.now(), nearest: observations.nearestPerihelion
+			comets: over, settings: chosen, multiple: choice.all, observer: location, now, nearest: observations.nearestPerihelion
 		});
 		const target = editing;
 		const controller = new AbortController();

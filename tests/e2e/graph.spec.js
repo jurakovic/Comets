@@ -1,7 +1,7 @@
 // The Graph view over the sample collection at the vectors' clock: the settings form and its
-// errors, the long-calculation question, Cancel, each case of graph.json drawn as its model,
-// result tabs with Edit settings, Save as PNG or JPEG and Close, a hidden chart drawn again when
-// shown, and the comet picker following the database.
+// errors, the long-calculation question, Cancel, the now line at the time Calculate is pressed,
+// each case of graph.json drawn as its model, result tabs with Edit settings, Save as PNG or JPEG
+// and Close, a hidden chart drawn again when shown, and the comet picker following the database.
 import { readFileSync } from 'node:fs';
 import { drain } from '../helpers/generators.js';
 import { GRAPH, graphCase } from '../helpers/graph.js';
@@ -91,6 +91,24 @@ const drawn = canvas => expect.poll(() => canvas.evaluate(c => /** @type {HTMLCa
  * @param {import('@playwright/test').Locator} canvas
  */
 const corner = canvas => canvas.evaluate(c => [...(/** @type {HTMLCanvasElement} */ (c).getContext('2d')?.getImageData(1, 1, 1, 1).data.slice(0, 3) ?? [])]);
+
+/**
+ * the now line's point on the canvas' middle row, in CSS pixels from its corner: the first pixel
+ * of the default now colour, LimeGreen, within the little a 1 px line's coverage changes it
+ * @param {import('@playwright/test').Locator} canvas
+ * @returns {Promise<{ x: number, y: number } | null>}
+ */
+const nowLineOf = canvas => canvas.evaluate(element => {
+	const c = /** @type {HTMLCanvasElement} */ (element);
+	const ratio = c.width / c.clientWidth;
+	const row = Math.floor(c.height / 2);
+	const { data } = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, row, c.width, 1);
+	const green = [50, 205, 50];
+	for (let k = 0; k < c.width; k++) {
+		if (green.every((value, i) => Math.abs(data[k * 4 + i] - value) <= 2)) return { x: (k + 0.5) / ratio, y: (row + 0.5) / ratio };
+	}
+	return null;
+});
 
 /**
  * a download: its name and its bytes
@@ -258,6 +276,26 @@ test.describe('over the full MPC file', () => {
 		await expect(page.locator('.shell-status__job')).toBeHidden();
 		await expect(tabsOf(view)).toHaveCount(1);
 	});
+});
+
+test('the now line is at the time Calculate is pressed, not the time the long-calculation question is answered', async ({ page }) => {
+	const view = await open(page);
+	// every comet of the sample over 49 years, 34 × 3579 steps, asks first
+	await comboOf(view).selectOption({ label: '[ALL COMETS (34)]' });
+	await setDate(page, 'Start', '2000-01-01T00:00:00Z');
+	await setDate(page, 'End', '2049-01-01T00:00:00Z');
+	await view.getByRole('button', { name: 'Calculate' }).click();
+	const question = page.getByRole('alertdialog');
+	await expect(question).toBeVisible();
+	// Yes, 40 s later
+	await page.clock.setFixedTime(NOW.getTime() + 40_000);
+	await question.getByRole('button', { name: 'Yes' }).click();
+	await expect(tabsOf(view)).toHaveText(['Settings', 'Magnitude graph - 34 comets']);
+	const canvas = chartOf(view);
+	await drawn(canvas);
+	await expect.poll(() => nowLineOf(canvas)).not.toBeNull();
+	await canvas.hover({ position: /** @type {{ x: number, y: number }} */ (await nowLineOf(canvas)) });
+	await expect(view.getByRole('tabpanel').getByRole('tooltip').locator('div')).toHaveText(['Today', 'Time: 18.10.2026. 12:00:00']);
 });
 
 test('a tab per result; Edit settings, then Calculate replaces the tab; New graph; Save, Save as JPEG, Ctrl+S, Close and Delete', async ({ page }) => {
