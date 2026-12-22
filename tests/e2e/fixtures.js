@@ -1,7 +1,8 @@
 // Shared setup for the browser tests: requests that leave the local server are refused unless a
 // test answers them, and any script error fails the test unless it expects it; the views in the
-// navigation (VIEWS); stored data (seed); IndexedDB's open held (holdDatabase, landDatabase), and a
-// file of the app (holdFile); whether the app takes a key from the browser (takesKey).
+// navigation (VIEWS); stored data (seed); IndexedDB's open held (holdDatabase, landDatabase), the
+// jobs sent to the Worker (holdJobs, landJobs), and a file of the app (holdFile); whether the app
+// takes a key from the browser (takesKey).
 import { test as base, expect } from '@playwright/test';
 
 export const test = base.extend({
@@ -83,6 +84,25 @@ export async function holdDatabase(page) {
  * @param {import('@playwright/test').Page} page
  */
 export const landDatabase = page => page.evaluate(() => /** @type {any} */ (window).landDatabase());
+
+/**
+ * from now on, what the page sends its Worker waits until the test calls landJobs, so that a job
+ * runs for as long as the test needs
+ * @param {import('@playwright/test').Page} page
+ */
+export const holdJobs = page => page.evaluate(() => {
+	const post = Worker.prototype.postMessage;
+	/** @type {Array<() => void>} */
+	const held = [];
+	Object.assign(window, { landJobs: () => { Worker.prototype.postMessage = post; held.splice(0).forEach(run => run()); } });
+	Worker.prototype.postMessage = function (/** @type {[any]} */ ...args) { held.push(() => post.apply(this, args)); };
+});
+
+/**
+ * lets the Worker have what was held, and from now on what the page sends it
+ * @param {import('@playwright/test').Page} page
+ */
+export const landJobs = page => page.evaluate(() => /** @type {any} */ (window).landJobs());
 
 /**
  * from now on, a file of the app is answered only once the test lets it land, or fail

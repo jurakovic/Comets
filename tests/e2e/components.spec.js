@@ -486,6 +486,37 @@ test.describe('the result tabs', () => {
 		await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
 	});
 
+	test('the tab selected is scrolled into view, also when the tabs show again or get narrower; the page stays', async ({ page }) => {
+		const list = await mountTabs(page);
+		const tabs = list.getByRole('tab');
+		// all of a tab but the fraction of a pixel a scroll position is rounded by
+		const whole = { ratio: 0.99 };
+		/** @param {string} style of the tabs' element */
+		const styled = style => page.evaluate(style => { /** @type {any} */ (window).tabs.element.style = style; }, style);
+		await styled('width: 300px; height: 200px; margin-top: 200vh');
+		await run(page, 'tabs.add("A title of some length", content("one")); tabs.add("Another title as long", content("two"))');
+		await page.evaluate(() => scrollTo(0, 0));
+		await run(page, 'tabs.add("A third, the longest title", content("three"))');
+		expect(await page.evaluate(() => scrollY)).toBe(0);
+		await list.scrollIntoViewIfNeeded();
+		await expect(tabs.nth(3)).toBeInViewport(whole);
+		await run(page, 'tabs.select(1)');
+		await expect(tabs.nth(1)).toBeInViewport(whole);
+		await run(page, 'tabs.close(1)');
+		await expect(tabs.first()).toBeInViewport(whole);
+
+		// a result added while the tabs are hidden, as with their view
+		await styled('display: none');
+		await run(page, 'tabs.add("A result while hidden", content("four"))');
+		await styled('width: 300px; height: 200px');
+		await expect(tabs.nth(3)).toBeInViewport(whole);
+		await styled('width: 200px; height: 200px');
+		await expect(tabs.nth(3)).toBeInViewport(whole);
+		// a tab wider than the list shows its start
+		await styled('width: 100px; height: 200px');
+		await expect.poll(async () => Math.round((await tabs.nth(3).boundingBox())?.x ?? 0)).toBe(Math.round((await list.boundingBox())?.x ?? -1));
+	});
+
 	test('a panel hidden with the focus in it hands the focus to the new tab; a focus outside the tabs stays', async ({ page }) => {
 		const list = await mountTabs(page);
 		const tabs = list.getByRole('tab');

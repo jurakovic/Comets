@@ -12,7 +12,7 @@ import { ephemerisText } from '../../app/js/core/ephemeris/text.js';
 import { addMonths } from '../../app/js/core/time/calendar.js';
 import { jdToInstant } from '../../app/js/core/time/julian.js';
 import { createObservationsService } from '../../app/js/services/observations.js';
-import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
+import { expect, holdDatabase, holdJobs, landDatabase, landJobs, seed, test } from './fixtures.js';
 
 const SAMPLE = readVectorText('import/sample.txt');
 const MERGE_NEW = readVectorText('import/merge-new.txt');
@@ -313,6 +313,31 @@ test('a tab per result; Edit settings, then Calculate replaces the tab; New ephe
 	await page.keyboard.press('Delete');
 	await expect(tabsOf(view)).toHaveText(['Settings']);
 	await expect(tabsOf(view).first()).toBeFocused();
+});
+
+test('at a phone\'s width a result\'s tab is in view as it opens, also one that arrived while the view was hidden', async ({ page }) => {
+	await page.setViewportSize({ width: 412, height: 839 });
+	const view = await open(page);
+	const calculate = view.getByRole('button', { name: 'Calculate' });
+	await calculate.click();
+	await expect(tabsOf(view)).toHaveCount(2);
+	await expect(tabsOf(view).nth(1)).toBeInViewport({ ratio: 0.99 });
+	await tabsOf(view).first().click();
+	await calculate.click();
+	await expect(tabsOf(view)).toHaveCount(3);
+	await expect(tabsOf(view).nth(2)).toBeInViewport({ ratio: 0.99 });
+
+	await tabsOf(view).first().click();
+	await holdJobs(page);
+	await calculate.click();
+	await expect(page.locator('.shell-status__job')).toBeVisible();
+	await page.locator('.shell-nav a[href="#/database"]').click();
+	await expect(view).toBeHidden();
+	await landJobs(page);
+	await expect(page.locator('.shell-status__job')).toBeHidden();
+	await page.locator('.shell-nav a[href="#/ephemeris"]').click();
+	await expect(tabsOf(view)).toHaveCount(4);
+	await expect(tabsOf(view).nth(3)).toBeInViewport({ ratio: 0.99 });
 });
 
 test('closing the tab being edited goes back to the new form', async ({ page }) => {
