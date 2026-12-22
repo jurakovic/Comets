@@ -1,6 +1,7 @@
 // The graph chart in a real browser, mounted alone over the Help view: its canvas in the screen's
-// own pixels and at their size, its lines on whole ones in their exact colours, the theme's colours followed live,
-// the tooltips of what lies under the pointer, and its image.
+// own pixels and at their size, its lines on whole ones in their exact colours, a draw for each
+// zoom step, the theme's colours followed live, the tooltips of what lies under the pointer, and
+// its image.
 import { expect, test } from './fixtures.js';
 import { drain } from '../helpers/generators.js';
 import { GRAPH, graphCase } from '../helpers/graph.js';
@@ -171,6 +172,40 @@ for (const height of ['80%', '465.2px']) {
 		expect(ticks).toEqual(Array.from({ length: 11 }, () => ({ rows: width, black: true })));
 	});
 }
+
+test('a zoom step, which changes both the size and the ratio, draws once, and so does a change of either', async ({ page, isMobile }) => {
+	const canvas = await mountChart(page, SUN_DISTANCE, '465.2px');
+	await canvas.evaluate(element => {
+		// each draw paints the background first
+		const context = /** @type {CanvasRenderingContext2D} */ (/** @type {HTMLCanvasElement} */ (element).getContext('2d'));
+		const { fillRect } = context;
+		Object.assign(window, { draws: 0 });
+		context.fillRect = (...area) => {
+			/** @type {any} */ (window).draws++;
+			fillRect.apply(context, area);
+		};
+	});
+	/** the draws a change makes until the canvas is so many pixels wide and nothing more is reported */
+	const draws = async (/** @type {() => Promise<unknown>} */ change, /** @type {number} */ pixels) => {
+		await page.evaluate(() => { /** @type {any} */ (window).draws = 0; });
+		await change();
+		await expect.poll(() => canvas.evaluate(c => /** @type {HTMLCanvasElement} */ (c).width)).toBe(Math.round(pixels));
+		await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+		return page.evaluate(() => /** @type {any} */ (window).draws);
+	};
+	const session = await page.context().newCDPSession(page);
+	const { width, height } = /** @type {{ width: number, height: number }} */ (page.viewportSize());
+	const initial = await page.evaluate(() => devicePixelRatio);
+	/** the page at a zoom: fewer CSS pixels across the same screen, each of more device pixels */
+	const zoom = (/** @type {number} */ factor) => session.send('Emulation.setDeviceMetricsOverride',
+		{ width: Math.round(width / factor), height, deviceScaleFactor: initial * factor, mobile: isMobile });
+
+	expect(await draws(() => zoom(1.25), Math.round(width / 1.25) * initial * 1.25), 'both').toBe(1);
+	const narrow = () => page.evaluate(() => { /** @type {HTMLElement} */ (document.getElementById('probe')).style.width = '200px'; });
+	expect(await draws(narrow, 200 * initial * 1.25), 'the size alone').toBe(1);
+	// the box keeps its CSS size
+	expect(await draws(() => zoom(1.5), 200 * initial * 1.5), 'the ratio alone').toBe(1);
+});
 
 const { min: START, max: END } = SUN_DISTANCE.timeAxis;
 /** the lines moved to the ends of the time axis, the edges of the plot */

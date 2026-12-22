@@ -191,19 +191,31 @@ export function createGraphChart(model) {
 	const canvas = el('canvas', { class: 'graph-chart__canvas', role: 'img', 'aria-label': [model.valueAxis.title, model.title ?? ''].filter(Boolean).join(', ') });
 	const tooltip = el('div', { class: 'graph-chart__tooltip', role: 'tooltip', hidden: true });
 	const element = el('div', { class: 'graph-chart' }, canvas, tooltip);
-	/** the element's size when last drawn, in CSS pixels */
+	/** what the last draw was for: the element's size in CSS pixels, and the device pixel ratio */
 	let box = { width: 0, height: 0 };
+	let ratio = 0;
 	/** @type {GraphLayout | null} */
 	let layout = null;
 	let drawnTheme = '';
 	/** what the tooltip shows, kept while the pointer stays over the same */
 	let shown = '';
 
+	/**
+	 * draws for the size and the ratio the chart shows at, unless it is drawn for them: a zoom step
+	 * changes both, and reports them in either order
+	 */
+	function follow() {
+		const { width, height } = element.getBoundingClientRect();
+		if (width === box.width && height === box.height && devicePixelRatio === ratio) return;
+		box = { width, height };
+		draw();
+	}
+
 	function draw() {
 		hideTooltip();
+		ratio = devicePixelRatio;
 		const context = canvas.getContext('2d');
 		// a pixel of its own per device pixel
-		const ratio = devicePixelRatio;
 		const width = Math.round(box.width * ratio);
 		const height = Math.round(box.height * ratio);
 		// hidden, or not laid out yet
@@ -267,10 +279,7 @@ export function createGraphChart(model) {
 		if (event.pointerType !== 'touch') hideTooltip();
 	});
 
-	const resizes = new ResizeObserver(([entry]) => {
-		box = { width: entry.contentRect.width, height: entry.contentRect.height };
-		draw();
-	});
+	const resizes = new ResizeObserver(follow);
 	resizes.observe(element);
 	/** @type {() => void} */
 	let stopResolution = () => {};
@@ -280,7 +289,7 @@ export function createGraphChart(model) {
 		const changed = () => {
 			stopResolution();
 			watchResolution();
-			draw();
+			follow();
 		};
 		media.addEventListener('change', changed);
 		stopResolution = () => media.removeEventListener('change', changed);
@@ -293,12 +302,8 @@ export function createGraphChart(model) {
 	return {
 		element,
 		image(/** @type {string} */ type) {
-			// at the size it shows, also before the observer has reported it
-			const { width, height } = element.getBoundingClientRect();
-			if (width !== box.width || height !== box.height) {
-				box = { width, height };
-				draw();
-			}
+			// as it shows, also before a change of its size or of the ratio is reported
+			follow();
 			if (!layout) return Promise.resolve(null);
 			return new Promise(resolve => canvas.toBlob(resolve, type));
 		},
