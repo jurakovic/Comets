@@ -4,8 +4,10 @@ import { createStore, readonly } from '../../lib/store.js';
 
 /** @typedef {import('./routes.js').Route} Route */
 
-/** the history state's key for how many entries back from a dialog route's the last view's is */
-const ENTRIES = 'overlayEntries';
+/**
+ * the part of the Navigation API used here, which the DOM types lack
+ * @typedef {{ readonly currentEntry: NavigationHistoryEntry | null, entries(): NavigationHistoryEntry[] }} HistoryList
+ */
 
 /**
  * @typedef {object} View
@@ -34,6 +36,22 @@ export function parseRoute(hash, keys, fallback) {
 }
 
 /**
+ * how many history entries back from a dialog route's the last view's is, or 0 where the app has none before
+ * @param {readonly Pick<NavigationHistoryEntry, 'url' | 'sameDocument'>[]} entries oldest first
+ * @param {number} current the index of the one shown
+ * @param {(hash: string) => boolean} isDialog whether a hash names a dialog route
+ */
+export function entriesToView(entries, current, isDialog) {
+	for (let at = current - 1; at >= 0; at--) {
+		const { url, sameDocument } = entries[at];
+		// going back to another document's would leave the app
+		if (!sameDocument || !url) return 0;
+		if (!isDialog(new URL(url).hash)) return current - at;
+	}
+	return 0;
+}
+
+/**
  * @param {object} options
  * @param {readonly Route[]} options.routes
  * @param {string} options.fallback the route an empty or unknown hash opens
@@ -56,17 +74,11 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	// whether a navigation from a view opened the dialog route, so that leaving it goes back to a view's
 	// entry, where there is one before; otherwise leaving it replaces the hash
 	let returnable = false;
-	// how many history entries back from the one the hash names the last view's is: 0 on a view's own,
-	// 1 on the dialog route's first, one more on each a hash change made under it (#/update, then
-	// #/update?automatic), and Infinity where the app started on the dialog route, with no view's before
-	let entries = 0;
 	// whether leaving the dialog route is under way: by Back, which is asynchronous, and a second Back
 	// would go one entry too far, or by a navigation to a view, which closes it once that view shows.
 	// It stays set while a view is shown, until the next navigation to a dialog route, so it means
 	// something only while one is open
 	let leaving = false;
-	// the hash the latest navigation followed
-	let followed = '';
 	let navigation = 0;
 
 	/** @param {Route} route */
@@ -125,15 +137,18 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		return { key: fallback, params: new URLSearchParams(), view: await viewOf(routeOf(fallback)), overtaken: false };
 	}
 
+	/** @param {string} hash */
+	const isDialog = hash => Boolean(routeOf(parseRoute(hash, keys, fallback).key).overlay);
+
 	/**
-	 * counts a dialog route's entry, and keeps the count in its history state, where Back, Forward and
-	 * a reload find it again
-	 * @param {number} count for an entry that keeps none
+	 * how many history entries back from the dialog route's the last view's is, or 0 where there is none.
+	 * The browser's own list tells it, since no hashchange tells every entry: a navigation to the dialog's
+	 * own URL fires none, though in Chromium one that an extension or a test makes adds an entry
 	 */
-	function countEntry(count) {
-		const kept = history.state?.[ENTRIES];
-		entries = typeof kept === 'number' ? kept : count;
-		if (kept !== entries) history.replaceState({ ...history.state, [ENTRIES]: entries }, '');
+	function entriesBack() {
+		const list = /** @type {Window & { navigation?: HistoryList }} */ (window).navigation;
+		// a browser without the list has none to go back to
+		return list?.currentEntry ? entriesToView(list.entries(), list.currentEntry.index, isDialog) : 0;
 	}
 
 	function closeOverlay() {
@@ -169,15 +184,11 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	async function go(byNavigation) {
 		const { key, params, canonical } = parseRoute(location.hash, keys, fallback);
 		if (!canonical) history.replaceState(null, '', `#/${key}`);
-		followed = location.hash;
 		const route = routeOf(key);
 		const previous = current.get();
 		const ticket = ++navigation;
-		// the entry is counted as the navigation begins: a later one may overtake it before its view
-		// shows, and the entry stays
 		if (route.overlay) {
 			leaving = false;
-			countEntry(byNavigation ? entries + 1 : Infinity);
 			const [view, under] = await Promise.all([viewOf(route), viewUnder()]);
 			// a later navigation has begun
 			if (ticket !== navigation) return;
@@ -196,7 +207,6 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			view.show(params);
 		} else {
 			leaving = true;
-			entries = 0;
 			coming = { key, params };
 			/** @type {View} */
 			let view;
@@ -230,12 +240,6 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		 */
 		start() {
 			addEventListener('hashchange', () => { navigate(true).catch(reportError); });
-			// where the hash stays the same there is no hashchange. A navigation to the hash followed already,
-			// such as a second click on the dialog route's link while it loads, replaces the entry and drops
-			// its history state, except in Chromium: the count is stored again. A jump between two of the
-			// dialog route's entries with the same hash, as from the browser's history menu, reaches an entry
-			// with a count of its own, in every browser: that count is taken
-			addEventListener('popstate', () => { if (entries && location.hash === followed) countEntry(entries); });
 			return navigate(false);
 		},
 		/** settles once no navigation is under way, counting those that begin while it waits */
@@ -248,14 +252,16 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			} while (awaited !== latest);
 		},
 		/**
-		 * leaves a dialog route for the view under it: Back to the last view's entry, when a navigation
-		 * from a view opened it and there is one before, otherwise by replacing the hash
+		 * leaves a dialog route for the view under it: Back to the last view's entry, past every one of the
+		 * dialog route's, when a navigation from a view opened it and there is one before, otherwise by
+		 * replacing the hash
 		 */
 		leaveOverlay() {
 			if (!overlay || leaving) return;
 			leaving = true;
-			if (returnable && entries !== Infinity) {
-				history.go(-entries);
+			const back = returnable ? entriesBack() : 0;
+			if (back) {
+				history.go(-back);
 				return;
 			}
 			history.replaceState(null, '', `#/${underlying}`);
