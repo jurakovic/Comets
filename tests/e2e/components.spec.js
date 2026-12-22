@@ -507,6 +507,8 @@ test.describe('the result tabs', () => {
 
 		// a result added while the tabs are hidden, as with their view
 		await styled('display: none');
+		// drawn hidden first: the tabs hidden and shown within one frame did not change for the page
+		await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 		await run(page, 'tabs.add("A result while hidden", content("four"))');
 		await styled('width: 300px; height: 200px');
 		await expect(tabs.nth(3)).toBeInViewport(whole);
