@@ -1,5 +1,5 @@
 // The graph chart in a real browser, mounted alone over the Help view: its canvas in the screen's
-// own pixels, its lines on whole ones in their exact colours, the theme's colours followed live,
+// own pixels and at their size, its lines on whole ones in their exact colours, the theme's colours followed live,
 // the tooltips of what lies under the pointer, and its image.
 import { expect, test } from './fixtures.js';
 import { drain } from '../helpers/generators.js';
@@ -105,23 +105,32 @@ const find = (canvas, kind, line) => canvas.evaluate((element, { kind, line }) =
 /** @param {number} jd */
 const timeText = jd => formatDate(instantToParts(jdToInstant(jd)), DATE_FULL);
 
-test('the canvas has a pixel per device pixel, also after a resize', async ({ page }) => {
-	const canvas = await mountChart(page, SUN_DISTANCE);
-	const size = () => canvas.evaluate(element => {
-		const c = /** @type {HTMLCanvasElement} */ (element);
-		const { width, height } = c.getBoundingClientRect();
-		return { pixels: [c.width, c.height], css: [width, height], ratio: devicePixelRatio };
-	});
-	const before = await size();
-	expect(Math.abs(before.pixels[0] - before.css[0] * before.ratio)).toBeLessThanOrEqual(1);
-	expect(Math.abs(before.pixels[1] - before.css[1] * before.ratio)).toBeLessThanOrEqual(1);
-	await page.evaluate(() => { /** @type {HTMLElement} */ (document.getElementById('probe')).style.width = '300px'; });
-	await expect.poll(async () => Math.abs((await size()).pixels[0] - 300 * before.ratio)).toBeLessThanOrEqual(1);
-});
-
 // heights that are not a whole number of device pixels: four fifths of the phone's page, and the
 // chart's in the Graph view on the desktop
 for (const height of ['80%', '465.2px']) {
+	test(`the canvas has the box's device pixels and is shown at their size, also after a resize, at a height of ${height}`, async ({ page }) => {
+		const canvas = await mountChart(page, SUN_DISTANCE, height);
+		const size = () => canvas.evaluate(element => {
+			const c = /** @type {HTMLCanvasElement} */ (element);
+			const { width, height } = c.getBoundingClientRect();
+			const box = /** @type {HTMLElement} */ (document.getElementById('probe')).getBoundingClientRect();
+			return {
+				pixels: [c.width, c.height],
+				nearest: [box.width, box.height].map(side => Math.round(side * devicePixelRatio)),
+				// off the pixels' own size by the layout's rounding alone, to 1/64 px
+				off: Math.max(Math.abs(width - c.width / devicePixelRatio), Math.abs(height - c.height / devicePixelRatio))
+			};
+		});
+		const before = await size();
+		expect(before.pixels).toEqual(before.nearest);
+		expect(before.off).toBeLessThanOrEqual(1 / 64);
+		await page.evaluate(() => { /** @type {HTMLElement} */ (document.getElementById('probe')).style.width = '300.3px'; });
+		await expect.poll(async () => (await size()).pixels[0]).not.toBe(before.pixels[0]);
+		const after = await size();
+		expect(after.pixels).toEqual(after.nearest);
+		expect(after.off).toBeLessThanOrEqual(1 / 64);
+	});
+
 	test(`the value axis and its ticks are whole device pixels, across and down, at a height of ${height}`, async ({ page }) => {
 		const canvas = await mountChart(page, SUN_DISTANCE, height);
 		const { ratio, axis, ticks } = await canvas.evaluate(element => {
