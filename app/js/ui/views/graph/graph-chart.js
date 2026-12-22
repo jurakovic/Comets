@@ -41,16 +41,20 @@ function themeOf(element) {
 }
 
 /**
- * lines a whole number of device pixels wide on whole device pixels, so that they stay sharp; the
- * canvas' pixels per CSS pixel across and down differ where its sides round differently
- * @param {number} across device pixels per CSS pixel
+ * where lines a whole number of device pixels wide lie on whole ones, so that they stay sharp; in
+ * device pixels, for drawing without the canvas' scale: under it a 1 px line is a hairline with the
+ * coverage of both ratios together, so off its colour where either is a little under 1
+ * @param {number} across device pixels per CSS pixel; it differs from down where the canvas' sides
+ *   round differently
  * @param {number} down
  */
 function pixelGrid(across, down) {
-	const device = Math.max(1, Math.round(across));
-	const offset = device % 2 === 1 ? 0.5 : 0;
-	const snap = (/** @type {number} */ ratio) => (/** @type {number} */ v) => (Math.round(v * ratio - offset) + offset) / ratio;
-	return { width: device / across, x: snap(across), y: snap(down) };
+	const width = Math.max(1, Math.round(across));
+	const half = width / 2;
+	const offset = width % 2 === 1 ? 0.5 : 0;
+	// the middle of the line at a CSS position
+	const snap = (/** @type {number} */ ratio) => (/** @type {number} */ v) => Math.round(v * ratio - offset) + offset;
+	return { across, down, width, half, x: snap(across), y: snap(down) };
 }
 
 /**
@@ -86,29 +90,33 @@ function paintFrame(context, layout, theme, grid) {
 	context.fillText(valueTitle.text, 0, 0);
 	context.restore();
 
+	const { half } = grid;
 	const left = grid.x(area.left);
 	const top = grid.y(area.top);
+	context.save();
+	context.resetTransform();
 	context.beginPath();
-	context.moveTo(grid.x(area.left + area.width), top);
+	context.moveTo(grid.x(area.left + area.width) + half, top);
 	context.lineTo(left, top);
-	context.lineTo(left, grid.y(area.top + area.height));
+	context.lineTo(left, grid.y(area.top + area.height) + half);
 	for (const tick of layout.timeTicks) {
-		context.moveTo(grid.x(tick.x), top - tickLength);
+		context.moveTo(grid.x(tick.x), grid.y(area.top - tickLength) - half);
 		context.lineTo(grid.x(tick.x), top);
 	}
 	for (const tick of layout.valueTicks) {
-		context.moveTo(left - tickLength, grid.y(tick.y));
+		context.moveTo(grid.x(area.left - tickLength) - half, grid.y(tick.y));
 		context.lineTo(left, grid.y(tick.y));
 	}
 	context.strokeStyle = theme.text;
 	context.lineWidth = grid.width;
 	context.stroke();
+	context.restore();
 }
 
 /**
  * what a series traces on the plot, by its kind
  * @typedef {object} Painting
- * @property {CanvasRenderingContext2D} context
+ * @property {CanvasRenderingContext2D} context in device pixels, as the grid
  * @property {ReturnType<typeof projection>} at
  * @property {ReturnType<typeof pixelGrid>} grid
  * @property {Map<ReadonlyArray<number>, Float64Array>} xs the value series' x on the chart, which
@@ -121,19 +129,20 @@ function paintFrame(context, layout, theme, grid) {
  */
 function verticalLine({ x, y }, { context, at, grid }) {
 	const left = grid.x(at.x(x[0]));
-	context.moveTo(left, at.y(y[0]));
-	context.lineTo(left, at.y(y[1]));
+	context.moveTo(left, grid.y(at.y(y[0])) - grid.half);
+	context.lineTo(left, grid.y(at.y(y[1])) + grid.half);
 	context.lineWidth = grid.width;
 }
 
 /** @type {Readonly<Record<GraphSeries['kind'], (series: GraphSeries, painting: Painting) => void>>} */
 const PAINTERS = Object.freeze({
-	value(series, { context, at, xs }) {
+	value(series, { context, at, grid, xs }) {
 		let x = xs.get(series.x);
 		if (!x) {
 			x = Float64Array.from(series.x, at.x);
 			xs.set(series.x, x);
 		}
+		context.scale(grid.across, grid.down);
 		traceCurve(context, x, Float64Array.from(series.y, at.y));
 		context.lineWidth = 1;
 	},
@@ -150,18 +159,23 @@ const PAINTERS = Object.freeze({
  */
 function paintSeries(context, model, { area }, grid) {
 	const painting = { context, at: projection(model, area), grid, xs: new Map() };
+	const { half } = grid;
+	const left = grid.x(area.left) - half;
+	const top = grid.y(area.top) - half;
 	context.save();
+	context.resetTransform();
 	// a line on the plot's edge is drawn whole
-	const half = grid.width / 2;
 	context.beginPath();
-	context.rect(area.left - half, area.top - half, area.width + 2 * half, area.height + 2 * half);
+	context.rect(left, top, grid.x(area.left + area.width) + half - left, grid.y(area.top + area.height) + half - top);
 	context.clip();
 	context.lineJoin = 'round';
 	for (const series of model.series) {
+		context.save();
 		context.beginPath();
 		PAINTERS[series.kind](series, painting);
 		context.strokeStyle = series.color;
 		context.stroke();
+		context.restore();
 	}
 	context.restore();
 }

@@ -1,6 +1,6 @@
 // The graph chart in a real browser, mounted alone over the Help view: its canvas in the screen's
-// own pixels, the theme's colours followed live, the tooltips of what lies under the pointer, and
-// its image.
+// own pixels, its lines on whole ones in their exact colours, the theme's colours followed live,
+// the tooltips of what lies under the pointer, and its image.
 import { expect, test } from './fixtures.js';
 import { drain } from '../helpers/generators.js';
 import { GRAPH, graphCase } from '../helpers/graph.js';
@@ -23,24 +23,24 @@ function modelOf(id) {
 const SUN_DISTANCE = modelOf('03-sundistance-single-12P');
 
 /**
- * mounts a chart of the model in a box over the top four fifths of the page, and waits until it
- * is drawn
+ * mounts a chart of the model in a box over the top of the page, and waits until it is drawn
  * @param {import('@playwright/test').Page} page
  * @param {object} model
+ * @param {string} [height] the box's, by default four fifths of the page's
  */
-async function mountChart(page, model) {
+async function mountChart(page, model, height = '80%') {
 	await page.goto('./#/help');
 	await page.locator('[data-view="help"]').waitFor();
-	await page.evaluate(async model => {
+	await page.evaluate(async ({ model, height }) => {
 		const { createGraphChart } = await import(new URL('js/ui/views/graph/graph-chart.js', location.href).href);
 		const box = document.createElement('div');
 		box.id = 'probe';
-		box.style.cssText = 'position: fixed; left: 0; top: 0; width: 100%; height: 80%; z-index: 10';
+		box.style.cssText = `position: fixed; left: 0; top: 0; width: 100%; height: ${height}; z-index: 10`;
 		const chart = createGraphChart(model);
 		box.append(chart.element);
 		document.body.append(box);
 		Object.assign(window, { chart });
-	}, model);
+	}, { model, height });
 	const canvas = page.locator('#probe canvas');
 	// drawn: the background is opaque
 	await expect.poll(() => canvas.evaluate(c => /** @type {HTMLCanvasElement} */ (c).getContext('2d')?.getImageData(0, 0, 1, 1).data[3])).toBe(255);
@@ -119,46 +119,76 @@ test('the canvas has a pixel per device pixel, also after a resize', async ({ pa
 	await expect.poll(async () => Math.abs((await size()).pixels[0] - 300 * before.ratio)).toBeLessThanOrEqual(1);
 });
 
-test('the value axis and its ticks are whole device pixels, across and down', async ({ page }) => {
-	// the box's height, four fifths of the phone's, is not a whole number of device pixels
-	const canvas = await mountChart(page, SUN_DISTANCE);
-	const { ratio, axis, ticks } = await canvas.evaluate(element => {
-		const c = /** @type {HTMLCanvasElement} */ (element);
-		const { data } = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, 0, c.width, c.height);
-		const is = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ value) =>
-			[0, 1, 2].every(k => data[(y * c.width + x) * 4 + k] === value);
-		// the value axis: the black run left of the plot, from the right in the middle row
-		const row = Math.floor(c.height / 2);
-		let right = Math.floor(c.width * 0.9);
-		while (right > 0 && !is(right, row, 0)) right--;
-		let left = right;
-		while (left > 0 && is(left - 1, row, 0)) left--;
-		// from its top to its bottom, the plot's, below the time labels
-		let top = row;
-		while (top > 0 && is(left, top - 1, 0)) top--;
-		let bottom = row;
-		while (bottom < c.height - 1 && is(left, bottom + 1, 0)) bottom++;
-		// its ticks, down a column between the axis and the labels: a run of black rows each
-		/** @type {Array<{ rows: number, black: boolean }>} */
-		const ticks = [];
-		const column = left - Math.round(2 * devicePixelRatio);
-		const end = Math.min(c.height, bottom + 4);
-		for (let y = Math.max(0, top - 4); y < end; y++) {
-			if (is(column, y, 255)) continue;
-			const tick = { rows: 0, black: true };
-			for (; y < end && !is(column, y, 255); y++) {
-				tick.rows++;
-				tick.black &&= is(column, y, 0);
+// heights that are not a whole number of device pixels: four fifths of the phone's page, and the
+// chart's in the Graph view on the desktop
+for (const height of ['80%', '465.2px']) {
+	test(`the value axis and its ticks are whole device pixels, across and down, at a height of ${height}`, async ({ page }) => {
+		const canvas = await mountChart(page, SUN_DISTANCE, height);
+		const { ratio, axis, ticks } = await canvas.evaluate(element => {
+			const c = /** @type {HTMLCanvasElement} */ (element);
+			const { data } = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, 0, c.width, c.height);
+			const is = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ value) =>
+				[0, 1, 2].every(k => data[(y * c.width + x) * 4 + k] === value);
+			// the value axis: the black run left of the plot, from the right in the middle row
+			const row = Math.floor(c.height / 2);
+			let right = Math.floor(c.width * 0.9);
+			while (right > 0 && !is(right, row, 0)) right--;
+			let left = right;
+			while (left > 0 && is(left - 1, row, 0)) left--;
+			// from its top to its bottom, the plot's, below the time labels
+			let top = row;
+			while (top > 0 && is(left, top - 1, 0)) top--;
+			let bottom = row;
+			while (bottom < c.height - 1 && is(left, bottom + 1, 0)) bottom++;
+			// its ticks, down a column between the axis and the labels: a run of black rows each
+			/** @type {Array<{ rows: number, black: boolean }>} */
+			const ticks = [];
+			const column = left - Math.round(2 * devicePixelRatio);
+			const end = Math.min(c.height, bottom + 4);
+			for (let y = Math.max(0, top - 4); y < end; y++) {
+				if (is(column, y, 255)) continue;
+				const tick = { rows: 0, black: true };
+				for (; y < end && !is(column, y, 255); y++) {
+					tick.rows++;
+					tick.black &&= is(column, y, 0);
+				}
+				ticks.push(tick);
 			}
-			ticks.push(tick);
-		}
-		return { ratio: devicePixelRatio, axis: right - left + 1, ticks };
+			return { ratio: devicePixelRatio, axis: right - left + 1, ticks };
+		});
+		const width = Math.max(1, Math.round(ratio));
+		expect(axis).toBe(width);
+		// 0 to 20 AU every 2
+		expect(ticks).toEqual(Array.from({ length: 11 }, () => ({ rows: width, black: true })));
 	});
-	const width = Math.max(1, Math.round(ratio));
-	expect(axis).toBe(width);
-	// 0 to 20 AU every 2
-	expect(ticks).toEqual(Array.from({ length: 11 }, () => ({ rows: width, black: true })));
-});
+}
+
+const { min: START, max: END } = SUN_DISTANCE.timeAxis;
+/** the lines moved to the ends of the time axis, the edges of the plot */
+const AT_ENDS = { ...SUN_DISTANCE, series: SUN_DISTANCE.series.map(series => series.kind === 'value' ? series
+	: { ...series, x: series.kind === 'now' ? [END, END] : [START, START] }) };
+
+for (const [where, model] of /** @type {Array<[string, object]>} */ ([['within', SUN_DISTANCE], ['at the ends of', AT_ENDS]])) {
+	test(`the perihelion and now lines ${where} the time axis are whole device pixels, in exactly their colours`, async ({ page }) => {
+		const canvas = await mountChart(page, model, '465.2px');
+		const { ratio, lines } = await canvas.evaluate(element => {
+			const c = /** @type {HTMLCanvasElement} */ (element);
+			const { data } = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, Math.floor(c.height / 2), c.width, 1);
+			const colours = Array.from({ length: c.width }, (_, x) => data.slice(x * 4, x * 4 + 3).join());
+			return {
+				ratio: devicePixelRatio,
+				// along the middle row: the pixels of each line's colour, and what is beside them
+				lines: ['65,105,225', '50,205,50'].map(colour => {
+					const first = colours.indexOf(colour);
+					const last = colours.lastIndexOf(colour);
+					return { width: last - first + 1, whole: colours.slice(first, last + 1).every(c => c === colour), beside: [colours[first - 1], colours[last + 1]] };
+				})
+			};
+		});
+		const line = { width: Math.max(1, Math.round(ratio)), whole: true, beside: ['255,255,255', '255,255,255'] };
+		expect(lines).toEqual([line, line]);
+	});
+}
 
 test('the background and the text follow the theme as it changes', async ({ page }) => {
 	const canvas = await mountChart(page, SUN_DISTANCE);
