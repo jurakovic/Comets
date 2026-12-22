@@ -136,6 +136,15 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		view.hide();
 	}
 
+	/**
+	 * tells the navigation and the page title the route shown
+	 * @param {string} key
+	 */
+	function announce(key) {
+		document.title = `${routeOf(key).title} - Comets`;
+		current.set(key);
+	}
+
 	/** @type {Promise<void>} settles when the latest navigation has, either way */
 	let latest = Promise.resolve();
 
@@ -168,7 +177,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			}
 			const opening = overlay !== view;
 			if (opening) {
-				// the entry before is a view's: the one overtaken, or the one shown
+				// the entry before is a view's: the one overtaken, the one shown, or one that failed to
+				// load since
 				returnable = byNavigation && (under?.overtaken || (previous !== null && !routeOf(previous).overlay));
 				closeOverlay();
 				if (!view.element.isConnected) document.body.append(view.element);
@@ -178,15 +188,25 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			view.show(params);
 		} else {
 			coming = { key, params };
-			const view = await viewOf(route);
+			/** @type {View} */
+			let view;
+			try {
+				view = await viewOf(route);
+			} catch (error) {
+				// the dialog route is left all the same, for the view under it
+				if (overlay && ticket === navigation) {
+					closeOverlay();
+					announce(underlying);
+				}
+				throw error;
+			}
 			if (ticket !== navigation) return;
 			closeOverlay();
 			showInOutlet(view, params);
 			underlying = key;
 			coming = null;
 		}
-		document.title = `${route.title} - Comets`;
-		current.set(key);
+		announce(key);
 	}
 
 	return Object.freeze({

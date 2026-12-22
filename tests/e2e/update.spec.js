@@ -290,12 +290,25 @@ for (const starting of [false, true]) {
 	test.describe(() => {
 		test.use({ expectedErrors: /Failed to load resource|dynamically imported module/ });
 
-		test(`the dialog opened while a view loads ${from} shows over the Database view when that view fails`, async ({ page }) => {
+		test(`the dialog opened while a view loads ${from} shows over the Database view when that view fails, and Close and Esc go back there`, async ({ page }) => {
 			const graphView = await openOverLoadingGraph(page, starting);
 			graphView.fail();
-			await expect(dialogOf(page)).toBeVisible();
+			const dialog = dialogOf(page);
+			await expect(dialog).toBeVisible();
 			await expect(page.locator('[data-view="database"]')).toBeVisible();
 			await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*graph-view\.js/);
+			const backOnDatabase = async () => {
+				await expect(dialog).toBeHidden();
+				await expect(page.locator('.shell-nav a[href="#/database"]')).toHaveAttribute('aria-current', 'page');
+				await expect(page).toHaveTitle('Database - Comets');
+				await expect(page.locator('[data-view="database"]')).toBeVisible();
+			};
+			await dialog.getByRole('button', { name: 'Close' }).click();
+			await backOnDatabase();
+			await page.locator('.shell-nav a[href="#/update"]').click();
+			await expect(dialog).toBeVisible();
+			await page.keyboard.press('Escape');
+			await backOnDatabase();
 		});
 	});
 }
