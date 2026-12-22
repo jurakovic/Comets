@@ -338,18 +338,47 @@ test('the dialog\'s link clicked twice while it loads: Back to its entry, then C
 	const link = page.locator('.shell-nav a[href="#/update"]');
 	await link.click();
 	await link.click();
-	// the second click replaces the entry; Chromium keeps its history state, where the other browsers
-	// drop it before the popstate
-	await page.evaluate(() => {
-		history.replaceState(null, '');
-		dispatchEvent(new PopStateEvent('popstate', { state: null }));
-	});
 	await page.goto('./#/update?automatic');
 	updateView.land();
 	const dialog = dialogOf(page);
 	await expect(dialog.getByLabel('Choose file')).toBeDisabled();
 	await page.evaluate(() => history.back());
 	await expect(dialog.getByLabel('Choose file')).toBeEnabled();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/#\/graph$/);
+});
+
+test('the dialog\'s own URL navigated to while it is open: one Close goes back to the view', async ({ page }) => {
+	await page.goto('./#/graph');
+	await page.locator('.shell-nav a[href="#/update"]').click();
+	const dialog = dialogOf(page);
+	await expect(dialog).toBeVisible();
+	// an entry with the same hash, which fires no hashchange, as an extension's navigation adds it
+	const entries = await page.evaluate(() => history.length);
+	await page.goto('./#/update');
+	expect(await page.evaluate(() => history.length), 'history entries').toBe(entries + 1);
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/#\/graph$/);
+	await expect(page.locator('[data-view="graph"]')).toBeVisible();
+});
+
+test('a jump between two of the dialog\'s entries with the same hash: Close goes back to the view', async ({ page }) => {
+	await answerMpc(page, NEW);
+	await page.goto('./#/graph');
+	await page.locator('.shell-nav a[href="#/update"]').click();
+	const dialog = dialogOf(page);
+	await expect(dialog).toBeVisible();
+	await page.goto('./#/update?automatic');
+	await expect(dialog.getByLabel('Choose file')).toBeDisabled();
+	await page.goto('./#/update');
+	await expect(dialog.getByLabel('Choose file')).toBeEnabled();
+	// as from the browser's history menu; the hash stays, so no hashchange tells of it
+	await page.evaluate(() => new Promise(resolve => {
+		addEventListener('popstate', resolve, { once: true });
+		history.go(-2);
+	}));
 	await dialog.getByRole('button', { name: 'Close' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(page).toHaveURL(/#\/graph$/);
