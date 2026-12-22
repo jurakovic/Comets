@@ -1,7 +1,7 @@
 // The shell around the views: the status area, the theme from settings, the start-up question,
 // dialogs, notifications and Help.
 import { readFileSync } from 'node:fs';
-import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
+import { expect, holdDatabase, holdFile, landDatabase, seed, test } from './fixtures.js';
 
 const SAMPLE = readFileSync(new URL('../vectors/data/import/sample.txt', import.meta.url), 'utf8');
 const NOW = new Date('2026-10-18T12:00:00Z');
@@ -41,17 +41,11 @@ test('the stored theme applies before the first paint, and stays while the app s
 			if (themes.at(-1) !== theme) themes.push(theme);
 		}).observe(document, { subtree: true, attributeFilter: ['data-theme'] });
 	});
-	/** @type {() => void} */
-	let release = () => {};
-	const held = new Promise(resolve => { release = () => resolve(undefined); });
-	await page.route('**/js/main.js', async route => {
-		await held;
-		await route.continue();
-	});
+	const main = await holdFile(page, 'js/main.js');
 	await page.reload({ waitUntil: 'commit' });
 	// the app's modules have not run yet
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-	release();
+	main.land();
 	await expect(page.locator('.shell-status__count')).toHaveText('Comets: 0');
 	expect(await page.evaluate(() => /** @type {{ themes: unknown }} */ (/** @type {unknown} */ (window)).themes)).toEqual(['light']);
 });
@@ -114,13 +108,7 @@ test.describe('the update question at start-up', () => {
 
 	test('Update opened while start-up runs: the question waits for it, and is above it', async ({ page }) => {
 		await holdDatabase(page);
-		/** @type {() => void} */
-		let release = () => {};
-		const held = new Promise(resolve => { release = () => resolve(undefined); });
-		await page.route('**/js/ui/views/update/update-view.js', async route => {
-			await held;
-			await route.continue();
-		});
+		const updateView = await holdFile(page, 'js/ui/views/update/update-view.js');
 		await page.reload();
 		const view = page.locator('[data-view="database"]');
 		await expect(view).toHaveAttribute('aria-busy', 'true');
@@ -128,7 +116,7 @@ test.describe('the update question at start-up', () => {
 		// start-up ends while the Update dialog is still loading
 		await landDatabase(page);
 		await expect(view).toHaveAttribute('aria-busy', 'false');
-		release();
+		updateView.land();
 		const update = page.getByRole('dialog', { name: 'Update' });
 		await expect(update).toBeVisible();
 		const dialog = page.getByRole('alertdialog', { name: 'Last update was 10 days ago. Update now?' });

@@ -1,6 +1,7 @@
 // Shared setup for the browser tests: requests that leave the local server are refused unless a
 // test answers them, and any script error fails the test unless it expects it; the views in the
-// navigation (VIEWS); stored data (seed); IndexedDB's open held (holdDatabase, landDatabase).
+// navigation (VIEWS); stored data (seed); IndexedDB's open held (holdDatabase, landDatabase), and a
+// file of the app (holdFile).
 import { test as base, expect } from '@playwright/test';
 
 export const test = base.extend({
@@ -82,3 +83,21 @@ export async function holdDatabase(page) {
  * @param {import('@playwright/test').Page} page
  */
 export const landDatabase = page => page.evaluate(() => /** @type {any} */ (window).landDatabase());
+
+/**
+ * from now on, a file of the app is answered only once the test lets it land, or fail
+ * @param {import('@playwright/test').Page} page
+ * @param {string} path under app/
+ * @returns {Promise<{ land: () => void, fail: () => void }>}
+ */
+export async function holdFile(page, path) {
+	/** @type {(landed: boolean) => void} */
+	let settle = () => {};
+	/** @type {Promise<boolean>} */
+	const settled = new Promise(resolve => { settle = resolve; });
+	await page.route(`**/app/${path}`, async route => {
+		if (await settled) await route.continue();
+		else await route.abort();
+	});
+	return { land: () => settle(true), fail: () => settle(false) };
+}
