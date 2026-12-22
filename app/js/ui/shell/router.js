@@ -65,6 +65,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	// It stays set while a view is shown, until the next navigation to a dialog route, so it means
 	// something only while one is open
 	let leaving = false;
+	// the hash the latest navigation followed
+	let followed = '';
 	let navigation = 0;
 
 	/** @param {Route} route */
@@ -124,13 +126,13 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	}
 
 	/**
-	 * counts a dialog route's entry: a new one, the one the app started on, or one reached again by
-	 * Back, Forward or a reload, whose count is kept in its history state
-	 * @param {boolean} byNavigation
+	 * counts a dialog route's entry, and keeps the count in its history state, where Back, Forward and
+	 * a reload find it again
+	 * @param {number} count for an entry that keeps none
 	 */
-	function countEntry(byNavigation) {
+	function countEntry(count) {
 		const kept = history.state?.[ENTRIES];
-		entries = typeof kept === 'number' ? kept : byNavigation ? entries + 1 : Infinity;
+		entries = typeof kept === 'number' ? kept : count;
 		if (kept !== entries) history.replaceState({ ...history.state, [ENTRIES]: entries }, '');
 	}
 
@@ -167,6 +169,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	async function go(byNavigation) {
 		const { key, params, canonical } = parseRoute(location.hash, keys, fallback);
 		if (!canonical) history.replaceState(null, '', `#/${key}`);
+		followed = location.hash;
 		const route = routeOf(key);
 		const previous = current.get();
 		const ticket = ++navigation;
@@ -174,7 +177,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		// shows, and the entry stays
 		if (route.overlay) {
 			leaving = false;
-			countEntry(byNavigation);
+			countEntry(byNavigation ? entries + 1 : Infinity);
 			const [view, under] = await Promise.all([viewOf(route), viewUnder()]);
 			// a later navigation has begun
 			if (ticket !== navigation) return;
@@ -227,6 +230,12 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		 */
 		start() {
 			addEventListener('hashchange', () => { navigate(true).catch(reportError); });
+			// where the hash stays the same there is no hashchange. A navigation to the hash followed already,
+			// such as a second click on the dialog route's link while it loads, replaces the entry and drops
+			// its history state, except in Chromium: the count is stored again. A jump between two of the
+			// dialog route's entries with the same hash, as from the browser's history menu, reaches an entry
+			// with a count of its own, in every browser: that count is taken
+			addEventListener('popstate', () => { if (entries && location.hash === followed) countEntry(entries); });
 			return navigate(false);
 		},
 		/** settles once no navigation is under way, counting those that begin while it waits */

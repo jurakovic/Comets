@@ -330,6 +330,31 @@ test('the dialog navigated to twice before it has loaded: one Close goes back to
 	await expect(page).toHaveTitle('Graph - Comets');
 });
 
+test('the dialog\'s link clicked twice while it loads: Back to its entry, then Close, goes back to the view', async ({ page }) => {
+	await answerMpc(page, NEW);
+	const updateView = await holdFile(page, 'js/ui/views/update/update-view.js');
+	await page.goto('./#/graph');
+	await expect(page.locator('[data-view="graph"]')).toBeVisible();
+	const link = page.locator('.shell-nav a[href="#/update"]');
+	await link.click();
+	await link.click();
+	// the second click replaces the entry; Chromium keeps its history state, where the other browsers
+	// drop it before the popstate
+	await page.evaluate(() => {
+		history.replaceState(null, '');
+		dispatchEvent(new PopStateEvent('popstate', { state: null }));
+	});
+	await page.goto('./#/update?automatic');
+	updateView.land();
+	const dialog = dialogOf(page);
+	await expect(dialog.getByLabel('Choose file')).toBeDisabled();
+	await page.evaluate(() => history.back());
+	await expect(dialog.getByLabel('Choose file')).toBeEnabled();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/#\/graph$/);
+});
+
 test('Close while a view navigated to from the dialog loads leaves for that view', async ({ page }) => {
 	const graphView = await holdFile(page, 'js/ui/views/graph/graph-view.js');
 	await page.goto('./');
