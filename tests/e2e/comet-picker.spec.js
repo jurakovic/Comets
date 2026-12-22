@@ -1,6 +1,7 @@
 // The comet picker mounted alone on the page, over the sample collection at the vectors' clock: its
-// entries and choice, the tooltip, quick select, the sort, Filter over the whole database, and the
-// Perihelion Date preset of a date picker beside it following the chosen comet.
+// entries and choice, the tooltip, quick select, the sort, Filter over the whole database, the
+// Perihelion Date preset of a date picker beside it following the chosen comet, and closing what it
+// has open.
 import { readFileSync } from 'node:fs';
 import { expect, test } from './fixtures.js';
 
@@ -239,4 +240,26 @@ test('a list set by the owner keeps the choice as a new list keeps it', async ({
 	await expect(combo).toBeDisabled();
 	expect(await presets(page)).not.toContain('Perihelion Date');
 	expect(await changes(page)).toEqual([]);
+});
+
+test('close closes Filter, keeping what it applied, or the menu open', async ({ page }) => {
+	const picker = await mountPicker(page);
+	const close = () => page.evaluate(() => /** @type {any} */ (window).picker.close());
+	for (const name of ['Quick select', 'Sort by']) {
+		await picker.getByRole('button', { name }).click();
+		await expect(page.getByRole('menu', { name })).toBeVisible();
+		await close();
+		await expect(page.getByRole('menu', { name })).toBeHidden();
+		await expect(picker.getByRole('button', { name })).toBeFocused();
+	}
+	await picker.getByRole('button', { name: 'Filter' }).click();
+	const dialog = page.getByRole('dialog', { name: /^Database/ });
+	await dialog.getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' }).pressSequentially('halley');
+	await close();
+	await expect(dialog).toHaveCount(0);
+	await expect(picker.getByRole('button', { name: 'Filter' })).toBeFocused();
+	await expect(comboOf(picker).getByRole('option')).toHaveText(['[ALL COMETS (1)]', '1P/Halley']);
+	// with nothing open it does nothing
+	await close();
+	await expect(picker.getByRole('button', { name: 'Filter' })).toBeFocused();
 });

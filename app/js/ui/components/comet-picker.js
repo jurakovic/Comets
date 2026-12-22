@@ -27,6 +27,8 @@ import { createSortMenu } from './sort-menu.js';
  * @property {(list: Readonly<PickerList>, choice?: Readonly<PickerChoice>) => void} setList a list
  *   as the owner sets it, with the choice it keeps as a new list keeps one (the current choice
  *   when none is given); no onChange
+ * @property {() => void} close closes Filter, with a date editor open over it, or a menu, if one is
+ *   open; the filters applied stay
  */
 
 let ids = 0;
@@ -68,6 +70,8 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 	let chosen = NO_CHOICE;
 	/** @type {ReadonlyArray<Comet> | null} the comets the entries show */
 	let shown = null;
+	/** @type {(() => void) | null} closes Filter, while it is open */
+	let closeFilter = null;
 
 	const nowJd = () => instantToJd(now());
 
@@ -136,8 +140,6 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 	function filter() {
 		const opened = chosen;
 		const title = el('h2', { id: `${id}-filter-title`, class: 'comet-picker__filter-title' }, databaseTitle(current.comets.length, database().length));
-		/** @type {() => void} */
-		let close = () => {};
 		const panel = createFiltersPanel({
 			filters: current.filters,
 			now,
@@ -150,11 +152,15 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 				title.textContent = databaseTitle(result.value.comets.length, comets.length);
 				return valid(result.value.filters);
 			},
-			onClose: () => close()
+			onClose: () => closeFilter?.()
 		});
 		const dialog = el('dialog', { class: 'comet-picker__filter', 'aria-labelledby': title.id }, title, panel.element);
 		// Esc closes it natively; the focus goes back to Filter
-		close = openModal(dialog);
+		const closeDialog = openModal(dialog, { onClose: () => { closeFilter = null; } });
+		closeFilter = () => {
+			panel.closeEditor();
+			closeDialog();
+		};
 	}
 
 	select.addEventListener('change', () => changed(choiceAt(current.comets, select.selectedIndex)));
@@ -167,6 +173,11 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 		element,
 		choice: () => chosen,
 		list: () => current,
-		setList: (next, keep = chosen) => show(next, keep)
+		setList: (next, keep = chosen) => show(next, keep),
+		close() {
+			closeFilter?.();
+			quick.close();
+			sortMenu.close();
+		}
 	});
 }

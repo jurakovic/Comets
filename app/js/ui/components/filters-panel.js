@@ -18,6 +18,7 @@ import { createNumberField } from './number-field.js';
  * @property {HTMLFormElement} element
  * @property {(filters: ReadonlyArray<Filter>) => void} setFilters shows filters as the owner sets
  *   them: nothing is applied, and no error is shown
+ * @property {() => void} closeEditor closes a row's date editor, as Cancel does, if one is open
  */
 
 /**
@@ -27,6 +28,7 @@ import { createNumberField } from './number-field.js';
  * @property {(row: Readonly<PanelRow>) => void} sync the checkbox, the compares, the editor shown and the unit
  * @property {(index: number) => void} place names the row by its place
  * @property {(message: string | null) => void} error shows a message by the row, or none
+ * @property {() => void} closeEditor its date editor, if it is open
  * @property {() => void} focusEditor
  * @property {() => void} focusRemove
  * @property {() => void} focusProperty
@@ -174,6 +176,7 @@ export function createFiltersPanel({ filters, now, timeZone, apply, onClose, lab
 				field.setAttribute('aria-invalid', 'true');
 				field.setAttribute('aria-describedby', message.id);
 			},
+			closeEditor: () => date.close(),
 			focusEditor() {
 				const field = editor();
 				(field.matches('button, input') ? field : field.querySelector('button'))?.focus();
@@ -213,6 +216,9 @@ export function createFiltersPanel({ filters, now, timeZone, apply, onClose, lab
 		element,
 		setFilters(/** @type {ReadonlyArray<Filter>} */ next) {
 			build(panelRows(next, now()));
+		},
+		closeEditor() {
+			for (const view of views) view.closeEditor();
 		}
 	});
 }

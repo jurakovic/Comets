@@ -13,6 +13,7 @@ import { createResultTabs } from './result-tabs.js';
  * @property {HTMLElement} element
  * @property {() => Draft} draft what the form holds now
  * @property {(draft: Draft) => void} fill shows a draft
+ * @property {() => void} closePopups closes the dialog or menu open over the form, if one is
  * @property {(running: boolean) => void} setRunning whether a calculation runs
  * @property {(title: string | null) => void} setEditing the result Calculate replaces; null for a new one
  */
@@ -88,6 +89,9 @@ export function createCalculationTabs({ form, actions, onRemove = () => {} }) {
 			running = null;
 			form.setRunning(false);
 		}
+		// a dialog or menu open over the form would go on changing it once it shows another draft, or
+		// is hidden; the focus goes back to the form, and from there to the tab selected
+		form.closePopups();
 		const replaced = target === null ? undefined : results.get(target);
 		if (target !== null && replaced) {
 			results.set(target, { draft, result });

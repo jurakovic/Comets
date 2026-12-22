@@ -41,6 +41,8 @@ import { el } from '../../dom.js';
  * @property {(draft: Readonly<GraphDraft>) => void} fill shows a draft, its list read again if the
  *   database has changed since; no error shows
  * @property {() => void} follow reads the picker's list again if the database has changed since
+ * @property {() => void} closePopups closes the date editor, Filter or the menu open over the form,
+ *   if one is; what a date editor held is dropped
  * @property {(running: boolean) => void} setRunning Calculate waits, and Cancel shows, while a
  *   calculation runs
  * @property {(title: string | null) => void} setEditing the result Calculate replaces; null for a new one
@@ -257,6 +259,9 @@ export function createGraphForm({ draft, database, value, now, timeZone, default
 		draft: current,
 		fill,
 		follow,
+		closePopups() {
+			for (const component of [start, end, picker]) component.close();
+		},
 		setRunning(/** @type {boolean} */ on) {
 			running = on;
 			cancel.hidden = !on;
