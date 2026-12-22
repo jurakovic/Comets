@@ -1,9 +1,9 @@
 // What the Ephemeris and Graph views share, their calculation tabs and the comet picker in their
 // form, over the sample collection at the vectors' clock: a run that ends while a dialog or menu of
-// the form is open, one whose edited tab was closed meanwhile, and an import that changes the comet
-// chosen.
+// the form is open, one whose edited tab was closed meanwhile, an import that changes the comet
+// chosen, and the stored database loading while Filter is open.
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
-import { expect, holdJobs, landJobs, seed, test } from './fixtures.js';
+import { expect, holdDatabase, holdJobs, landDatabase, landJobs, seed, test } from './fixtures.js';
 
 const SAMPLE = readVectorText('import/sample.txt');
 const MERGE_NEW = readVectorText('import/merge-new.txt');
@@ -165,6 +165,26 @@ for (const { route, title } of [{ route: 'ephemeris', title: 'Ephemeris' }, { ro
 			await expect(view.getByText(`Editing ${title} - 2P/Encke`)).toBeVisible();
 			expect(await shownOf(combo)).toBe('2P/Encke');
 			await expect(combo).toHaveAttribute('title', /^2P\/Encke\n[^]*\nq: 0\.338700 AU\n/);
+		});
+
+		test('Filter opened before the stored database has loaded counts its comets once it lands', async ({ page }) => {
+			await page.clock.setFixedTime(new Date(VECTOR_NOW));
+			await seed(page, { database: SAMPLE });
+			await holdDatabase(page);
+			await page.goto(`./#/${route}`);
+			await page.reload();
+			const view = page.locator(`[data-view="${route}"]`);
+			await view.getByRole('button', { name: 'Filter' }).click();
+			const dialog = page.getByRole('dialog', { name: /^Database/ });
+			const heading = dialog.getByRole('heading');
+			await expect(heading).toHaveText('Database (0 comets)');
+			// a filter applied meanwhile runs over the database as it loads
+			await dialog.getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' }).fill('halley');
+			await landDatabase(page);
+			await expect(comboOf(view).getByRole('option')).toHaveText(['[ALL COMETS (1)]', '1P/Halley']);
+			await expect(heading).toHaveText('Database (1/34 comets)');
+			await dialog.getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' }).fill('');
+			await expect(heading).toHaveText('Database (34 comets)');
 		});
 	});
 }
