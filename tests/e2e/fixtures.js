@@ -1,7 +1,7 @@
 // Shared setup for the browser tests: requests that leave the local server are refused unless a
 // test answers them, and any script error fails the test unless it expects it; the views in the
 // navigation (VIEWS); stored data (seed); IndexedDB's open held (holdDatabase, landDatabase), and a
-// file of the app (holdFile).
+// file of the app (holdFile); whether the app takes a key from the browser (takesKey).
 import { test as base, expect } from '@playwright/test';
 
 export const test = base.extend({
@@ -101,3 +101,16 @@ export async function holdFile(page, path) {
 	});
 	return { land: () => settle(true), fail: () => settle(false) };
 }
+
+/**
+ * a keydown on an element, by script, so that no browser action follows: whether the app took it,
+ * and so kept it from the browser
+ * @param {import('@playwright/test').Locator} locator
+ * @param {KeyboardEventInit} press the key, with the modifiers held
+ * @returns {Promise<boolean>}
+ */
+export const takesKey = (locator, press) => locator.evaluate(
+	(element, press) => !element.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...press })), press);
+
+/** the modifiers, one held at a time, as takesKey's press names them */
+export const MODIFIERS = /** @type {const} */ (['altKey', 'ctrlKey', 'metaKey', 'shiftKey']);

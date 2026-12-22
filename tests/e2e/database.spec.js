@@ -1,7 +1,7 @@
 // The Database view: the empty state, the list and its keys, the sort menu, Reset, Delete, an
 // import that keeps the selected comet, the details tabs and the Ephemeris tab's live block.
 import { readFileSync } from 'node:fs';
-import { expect, seed, test } from './fixtures.js';
+import { expect, MODIFIERS, seed, takesKey, test } from './fixtures.js';
 
 /** @param {string} path a file under tests/vectors/data */
 const vector = path => readFileSync(new URL(`../vectors/data/${path}`, import.meta.url), 'utf8');
@@ -177,6 +177,19 @@ test.describe('with the sample collection', () => {
 		await expect(viewOf(page).getByRole('tabpanel').locator('dd[data-key="Tn"]')).toHaveText('01.08.2061. 12:31:23');
 		await viewOf(page).getByRole('tab', { name: 'Ephemeris' }).press('ArrowRight');
 		await expect(viewOf(page).getByRole('tab', { name: 'Orbital elements' })).toBeFocused();
+	});
+
+	test('the details tabs leave a key with a modifier to the browser, as Alt+← is Back', async ({ page }) => {
+		const tab = viewOf(page).getByRole('tab', { name: 'Ephemeris' });
+		await expect(tab).toHaveAttribute('aria-selected', 'true');
+		for (const modifier of MODIFIERS) {
+			for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+				expect(await takesKey(tab, { key, [modifier]: true }), `${modifier} ${key}`).toBe(false);
+			}
+		}
+		await expect(tab).toHaveAttribute('aria-selected', 'true');
+		expect(await takesKey(tab, { key: 'ArrowRight' })).toBe(true);
+		await expect(viewOf(page).getByRole('tab', { name: 'Orbital elements' })).toHaveAttribute('aria-selected', 'true');
 	});
 });
 

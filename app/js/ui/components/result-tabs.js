@@ -107,6 +107,8 @@ export function createResultTabs({ label, name, content, onClose = () => {} }) {
 	}
 
 	list.addEventListener('keydown', event => {
+		// a combination is the browser's, as Alt+← is Back
+		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 		const index = tabs.indexOf(active);
 		/** @type {Record<string, () => number>} */
 		const moves = { ArrowRight: () => index + 1, ArrowLeft: () => index - 1, Home: () => 0, End: () => tabs.length - 1 };

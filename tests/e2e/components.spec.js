@@ -1,6 +1,6 @@
 // The shared components in a real browser, each mounted alone on the page: the number field, the
 // sort menu, the date picker with its editor and presets, and the result tabs.
-import { expect, test } from './fixtures.js';
+import { expect, MODIFIERS, takesKey, test } from './fixtures.js';
 
 /**
  * mounts a number field over the Help view and records what it reports
@@ -447,6 +447,21 @@ test.describe('the result tabs', () => {
 		await expect(tabs).toHaveText(['Settings']);
 		await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
 		expect(await closed(page)).toEqual([2, 1, 3]);
+	});
+
+	test('a key with a modifier is left to the browser, as Alt+← is Back', async ({ page }) => {
+		const list = await mountTabs(page);
+		const tabs = list.getByRole('tab');
+		await run(page, 'tabs.add("First", content("one")); tabs.add("Second", content("two")); tabs.select(1)');
+		for (const modifier of MODIFIERS) {
+			for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete']) {
+				expect(await takesKey(tabs.nth(1), { key, [modifier]: true }), `${modifier} ${key}`).toBe(false);
+			}
+		}
+		await expect(tabs).toHaveText(['Settings', 'First', 'Second']);
+		await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+		expect(await takesKey(tabs.nth(1), { key: 'ArrowRight' })).toBe(true);
+		await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
 	});
 
 	test('a result added or replaced while a tab has the focus takes it, so that Delete closes the tab it is on', async ({ page }) => {
