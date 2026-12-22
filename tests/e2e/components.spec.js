@@ -514,9 +514,13 @@ test.describe('the result tabs', () => {
 		await expect(tabs.nth(3)).toBeInViewport(whole);
 		await styled('width: 200px; height: 200px');
 		await expect(tabs.nth(3)).toBeInViewport(whole);
-		// a tab wider than the list shows its start
+		// a tab wider than the list shows its start, within the pixel a scroll position is rounded by
 		await styled('width: 100px; height: 200px');
-		await expect.poll(async () => Math.round((await tabs.nth(3).boundingBox())?.x ?? 0)).toBe(Math.round((await list.boundingBox())?.x ?? -1));
+		await expect.poll(async () => {
+			const tab = await tabs.nth(3).boundingBox();
+			const shown = await list.boundingBox();
+			return tab && shown ? Math.abs(tab.x - shown.x) : Infinity;
+		}).toBeLessThan(1);
 	});
 
 	test('a panel leaves room for the focus outline of the controls at its edges, and its content in line with the tabs', async ({ page }) => {
