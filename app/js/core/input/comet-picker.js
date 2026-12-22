@@ -95,7 +95,8 @@ export function choiceAt(comets, index) {
 
 /**
  * the choice once the picker shows a new list (`SelectCometControl.DataBind`): multiple mode
- * stays, and so does the comet chosen while an equal one is in the list; otherwise the brightest
+ * stays, and so does the comet chosen while the list has an equal one or one with its full name;
+ * otherwise the brightest
  * @param {ReadonlyArray<Comet>} comets the new list
  * @param {Readonly<PickerChoice>} previous
  * @param {ValueAccessor} value

@@ -1,10 +1,13 @@
-// What the Ephemeris and Graph views share, their calculation tabs, over the sample collection at
-// the vectors' clock: a run that ends while a dialog or menu of the form is open, and one whose
-// edited tab was closed meanwhile.
+// What the Ephemeris and Graph views share, their calculation tabs and the comet picker in their
+// form, over the sample collection at the vectors' clock: a run that ends while a dialog or menu of
+// the form is open, one whose edited tab was closed meanwhile, and an import that changes the comet
+// chosen.
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
 import { expect, holdJobs, landJobs, seed, test } from './fixtures.js';
 
 const SAMPLE = readVectorText('import/sample.txt');
+const MERGE_NEW = readVectorText('import/merge-new.txt');
+const MPC_URL = 'https://minorplanetcenter.net/iau/Ephemerides/Comets/Soft00Cmt.txt';
 /** the sample's brightest comet at the vectors' clock, which a new form chooses */
 const BRIGHTEST = 'C/2026 T99 (Parabola Test)';
 
@@ -133,6 +136,35 @@ for (const { route, title } of [{ route: 'ephemeris', title: 'Ephemeris' }, { ro
 			await tabsOf(view).first().click();
 			await expect(view.getByText('Editing')).toBeHidden();
 			expect(await shownOf(comboOf(view))).toBe('2P/Encke');
+		});
+
+		test('an import that changes the comet chosen keeps it in the form, and in a result\'s settings', async ({ page }) => {
+			await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: MERGE_NEW }));
+			const view = await open(page);
+			const combo = comboOf(view);
+			await combo.selectOption({ label: '2P/Encke' });
+			await expect(combo).toHaveAttribute('title', /^2P\/Encke\n[^]*\nq: 0\.338603 AU\n/);
+			await view.getByRole('button', { name: 'Calculate' }).click();
+			await expect(tabsOf(view)).toHaveText(['Settings', `${title} - 2P/Encke`]);
+			await tabsOf(view).first().click();
+
+			// 21P comes in, and 2P's perihelion distance changes
+			await page.locator('.shell-nav a[href="#/update"]').click();
+			const dialog = page.getByRole('dialog', { name: 'Update' });
+			await dialog.getByRole('button', { name: 'Download' }).click();
+			await dialog.getByRole('button', { name: 'Import' }).click();
+			await expect(dialog).toHaveCount(0);
+			await expect(combo.getByRole('option').first()).toHaveText('[ALL COMETS (35)]');
+			expect(await shownOf(combo)).toBe('2P/Encke');
+			await expect(combo).toHaveAttribute('title', /^2P\/Encke\n[^]*\nq: 0\.338700 AU\n/);
+
+			// the result's settings hold 2P as it was, and their list is read again as they come back
+			await combo.selectOption({ label: '12P/Pons-Brooks' });
+			await tabsOf(view).nth(1).click();
+			await view.getByRole('button', { name: 'Edit settings' }).click();
+			await expect(view.getByText(`Editing ${title} - 2P/Encke`)).toBeVisible();
+			expect(await shownOf(combo)).toBe('2P/Encke');
+			await expect(combo).toHaveAttribute('title', /^2P\/Encke\n[^]*\nq: 0\.338700 AU\n/);
 		});
 	});
 }

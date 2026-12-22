@@ -55,8 +55,9 @@ export function quickSelect(comets, key, value, nowJd) {
 }
 
 /**
- * the comet a picker selects when it gets a new list: the one selected before when an equal comet
- * is in the list, otherwise the brightest
+ * the comet a picker selects when it gets a new list: the one selected before, as the equal comet
+ * in the list or, after an import changed its elements, the first with its full name, where the
+ * desktop looks only for an equal one; otherwise the brightest
  * @param {ReadonlyArray<Comet>} comets
  * @param {Comet | null} previous
  * @param {ValueAccessor} value
@@ -64,7 +65,7 @@ export function quickSelect(comets, key, value, nowJd) {
  * @returns {Comet | null} the list's own record; null for an empty list
  */
 export function rebindSelection(comets, previous, value, nowJd) {
-	const kept = previous && comets.find(comet => sameComet(comet, previous));
+	const kept = previous && (comets.find(comet => sameComet(comet, previous)) ?? comets.find(comet => comet.full === previous.full));
 	return kept ?? quickSelect(comets, 'Brightest', value, nowJd);
 }
 

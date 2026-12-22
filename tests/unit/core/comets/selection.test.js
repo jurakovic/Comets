@@ -46,9 +46,17 @@ test('rebinding keeps the selected comet when an equal one is in the new list', 
 	assert.equal(rebindSelection([b, again, c], a, value, 0), again);
 });
 
-test('otherwise it selects the brightest', () => {
+test('otherwise the first with its full name, as after an import that changed its elements', () => {
 	const changed = comet('a', 3.5);
-	assert.equal(rebindSelection([a, b, c], changed, value, 0), b);
+	values.set(changed, { CurrentMag: 9, CurrentEarthDist: 0.5, CurrentSunDist: 2, Tn: 100 });
+	assert.equal(rebindSelection([b, changed, c], a, value, 0), changed);
+	// two of one name: the equal one, though it is not the first; with none equal, the first
+	assert.equal(rebindSelection([b, changed, a], a, value, 0), a);
+	assert.equal(rebindSelection([b, changed, a], comet('a', 4), value, 0), changed);
+});
+
+test('otherwise the brightest', () => {
+	assert.equal(rebindSelection([b, c], a, value, 0), b);
 	assert.equal(rebindSelection([a, c], null, value, 0), c);
 	assert.equal(rebindSelection([], a, value, 0), null);
 });
