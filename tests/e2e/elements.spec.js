@@ -56,24 +56,26 @@ async function saved(page, save) {
 	return { name: download.suggestedFilename(), text: toLf(text) };
 }
 
-test('each export format: its title, and its text and saved file equal to its vector', async ({ page }) => {
-	const view = await open(page);
-	const format = formatOf(view);
+test('the formats are the vectors\' ones, MPC at first', async ({ page }) => {
+	const format = formatOf(await open(page));
 	await expect(format.getByRole('option')).toHaveText(EXPORTS.map(({ typeName }) => typeName));
 	await expect(format).toHaveValue('MPC');
-	for (const { type, typeName, file } of EXPORTS) {
-		await test.step(typeName, async () => {
-			const { software, extension } = formatByKey(type);
-			await format.selectOption({ label: typeName });
-			await expect(view.getByRole('heading', { level: 1 })).toHaveText(`Orbital Elements (${software})`);
-			const expected = readVectorText(file);
-			expect(await textOf(view).textContent()).toBe(expected);
-			const { name, text } = await saved(page, () => view.getByRole('button', { name: 'Save' }).click());
-			expect(name).toBe(`${type}_2026-10-18_120000${extension}`);
-			expect(text).toBe(expected);
-		});
-	}
 });
+
+// a test each, since headless Chromium drops a page's downloads after ten in quick succession
+for (const { type, typeName, file } of EXPORTS) {
+	test(`${typeName}: its title, and its text and saved file equal to its vector`, async ({ page }) => {
+		const view = await open(page);
+		const { software, extension } = formatByKey(type);
+		await formatOf(view).selectOption({ label: typeName });
+		await expect(view.getByRole('heading', { level: 1 })).toHaveText(`Orbital Elements (${software})`);
+		const expected = readVectorText(file);
+		expect(await textOf(view).textContent()).toBe(expected);
+		const { name, text } = await saved(page, () => view.getByRole('button', { name: 'Save' }).click());
+		expect(name).toBe(`${type}_2026-10-18_120000${extension}`);
+		expect(text).toBe(expected);
+	});
+}
 
 test.describe('in a time zone ahead of UTC', () => {
 	test.use({ timezoneId: 'Europe/Zagreb' });
