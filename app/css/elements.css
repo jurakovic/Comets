@@ -1,0 +1,57 @@
+/* The Elements view: the format's <select>, Save and Copy over the text, which scrolls in its own box. */
+.elements-view {
+	display: grid;
+	grid-template-rows: auto auto minmax(0, 1fr);
+	gap: var(--space-3);
+	height: 100%;
+	min-height: 420px;
+}
+
+.elements-view h1 {
+	margin: 0;
+	font-size: 22px;
+}
+
+.elements-view__tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.elements-view__format {
+	min-width: 0;
+	padding: var(--space-1) var(--space-2);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-bg);
+	color: var(--color-text);
+	font: inherit;
+}
+
+.elements-view__text {
+	min-height: 0;
+	margin: 0;
+	padding: var(--space-2) var(--space-3);
+	overflow: auto;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-surface);
+	font: 13px/1.4 var(--font-mono);
+	tab-size: 8;
+	white-space: pre;
+}
+
+.elements-view__text:focus-visible {
+	outline-offset: -2px;
+}
+
+@media (width < 720px) {
+	.elements-view {
+		height: auto;
+	}
+
+	.elements-view__text {
+		max-height: 70vh;
+	}
+}
