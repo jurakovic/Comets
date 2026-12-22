@@ -313,6 +313,73 @@ for (const starting of [false, true]) {
 	});
 }
 
+test('the dialog navigated to twice before it has loaded: one Close goes back to the view', async ({ page }) => {
+	await answerMpc(page, NEW);
+	const updateView = await holdFile(page, 'js/ui/views/update/update-view.js');
+	await page.goto('./#/graph');
+	await expect(page.locator('[data-view="graph"]')).toBeVisible();
+	// two history entries, the first one's navigation overtaken by the second
+	await page.goto('./#/update');
+	await page.goto('./#/update?automatic');
+	updateView.land();
+	const dialog = dialogOf(page);
+	await expect(dialog.getByLabel('Choose file')).toBeDisabled();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/#\/graph$/);
+	await expect(page).toHaveTitle('Graph - Comets');
+});
+
+test('Close while a view navigated to from the dialog loads leaves for that view', async ({ page }) => {
+	const graphView = await holdFile(page, 'js/ui/views/graph/graph-view.js');
+	await page.goto('./');
+	await page.locator('.shell-nav a[href="#/update"]').click();
+	const dialog = dialogOf(page);
+	await expect(dialog).toBeVisible();
+	let loads = 0;
+	page.on('load', () => { loads += 1; });
+	await page.goto('./#/graph');
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	graphView.land();
+	await expect(page.locator('[data-view="graph"]')).toBeVisible();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/#\/graph$/);
+	await expect(page).toHaveTitle('Graph - Comets');
+	expect(loads, 'reloads of the page').toBe(0);
+});
+
+test('the dialog navigated to again while a view navigated to from it loads: one Close goes back to that view', async ({ page }) => {
+	await answerMpc(page, NEW);
+	const graphView = await holdFile(page, 'js/ui/views/graph/graph-view.js');
+	await page.goto('./');
+	await page.locator('.shell-nav a[href="#/update"]').click();
+	const dialog = dialogOf(page);
+	await expect(dialog).toBeVisible();
+	await page.goto('./#/graph');
+	await page.goto('./#/update?automatic');
+	graphView.land();
+	await expect(dialog.getByLabel('Choose file')).toBeDisabled();
+	await expect(page.locator('[data-view="graph"]')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/#\/graph$/);
+});
+
+test('Back into the dialog the app started on: Close goes to the view under it', async ({ page }) => {
+	await page.goto('./#/update');
+	const dialog = dialogOf(page);
+	await expect(dialog).toBeVisible();
+	await page.goto('./#/graph');
+	await expect(dialog).toBeHidden();
+	// by script, since the browser's Back may skip an entry left without a gesture
+	await page.evaluate(() => history.back());
+	await expect(dialog).toBeVisible();
+	await expect(page.locator('[data-view="graph"]')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/#\/graph$/);
+});
+
 test('Yes to the start-up question over an open dialog: Close goes back to the view, and so do Back and Forward', async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2026-10-18T12:00:00Z'));
 	await answerMpc(page, NEW);
