@@ -2,7 +2,7 @@
 // stored database, a local file, errors, Cancel, automatic mode, the dialog route over the view and
 // the import result browser, with the MPC URL answered from the vectors.
 import { readFileSync } from 'node:fs';
-import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
+import { expect, holdDatabase, holdFile, landDatabase, seed, test } from './fixtures.js';
 
 const MPC_URL = 'https://minorplanetcenter.net/iau/Ephemerides/Comets/Soft00Cmt.txt';
 /** @param {string} path a file under tests/vectors/data */
@@ -245,6 +245,73 @@ test('the dialog stays over the view it was opened from; Esc and Close go back t
 	await expect(dialogOf(page)).toBeHidden();
 	await expect(page).toHaveURL(/#\/database$/);
 });
+
+/**
+ * the Update dialog opened from the navigation while the Graph view, navigated to before it, is
+ * still loading
+ * @param {import('@playwright/test').Page} page
+ * @param {boolean} starting the app starts on the Graph view, rather than going to it from the Database view
+ */
+async function openOverLoadingGraph(page, starting) {
+	const graphView = await holdFile(page, 'js/ui/views/graph/graph-view.js');
+	if (starting) {
+		await page.goto('./#/graph');
+	} else {
+		await page.goto('./');
+		await expect(page.locator('[data-view="database"]')).toBeVisible();
+		await page.locator('.shell-nav a[href="#/graph"]').click();
+	}
+	await page.locator('.shell-nav a[href="#/update"]').click();
+	await expect(page).toHaveURL(/#\/update$/);
+	return graphView;
+}
+
+for (const starting of [false, true]) {
+	const from = starting ? 'as the app starts' : 'from another view';
+
+	test(`the dialog opened while a view loads ${from} shows over that view, and goes back to it`, async ({ page }) => {
+		const graphView = await openOverLoadingGraph(page, starting);
+		graphView.land();
+		const dialog = dialogOf(page);
+		await expect(dialog).toBeVisible();
+		await expect(page.locator('[data-view="graph"]')).toBeVisible();
+		await expect(page.locator('.shell-view > :not([hidden])')).toHaveCount(1);
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+		await expect(page).toHaveURL(/#\/graph$/);
+		await expect(page).toHaveTitle('Graph - Comets');
+		await expect(page.locator('[data-view="graph"]')).toBeVisible();
+		// back past its entry, which Forward finds again
+		await page.goForward();
+		await expect(dialog).toBeVisible();
+		await expect(page.locator('[data-view="graph"]')).toBeVisible();
+	});
+
+	test.describe(() => {
+		test.use({ expectedErrors: /Failed to load resource|dynamically imported module/ });
+
+		test(`the dialog opened while a view loads ${from} shows over the Database view when that view fails, and Close and Esc go back there`, async ({ page }) => {
+			const graphView = await openOverLoadingGraph(page, starting);
+			graphView.fail();
+			const dialog = dialogOf(page);
+			await expect(dialog).toBeVisible();
+			await expect(page.locator('[data-view="database"]')).toBeVisible();
+			await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*graph-view\.js/);
+			const backOnDatabase = async () => {
+				await expect(dialog).toBeHidden();
+				await expect(page.locator('.shell-nav a[href="#/database"]')).toHaveAttribute('aria-current', 'page');
+				await expect(page).toHaveTitle('Database - Comets');
+				await expect(page.locator('[data-view="database"]')).toBeVisible();
+			};
+			await dialog.getByRole('button', { name: 'Close' }).click();
+			await backOnDatabase();
+			await page.locator('.shell-nav a[href="#/update"]').click();
+			await expect(dialog).toBeVisible();
+			await page.keyboard.press('Escape');
+			await backOnDatabase();
+		});
+	});
+}
 
 test('Yes to the start-up question over an open dialog: Close goes back to the view, and so do Back and Forward', async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2026-10-18T12:00:00Z'));

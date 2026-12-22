@@ -51,6 +51,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	let overlay = null;
 	/** the route of the view in the outlet */
 	let underlying = fallback;
+	/** @type {{ key: string, params: URLSearchParams } | null} the view navigated to last, until it shows */
+	let coming = null;
 	// whether the dialog route was reached from a view by a navigation, which Back undoes
 	let returnable = false;
 	// the history entries Back undoes: the dialog route's first, and each one a hash change made
@@ -99,6 +101,24 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	}
 
 	/**
+	 * the view to put under a dialog route: the one navigated to last if it is still to show, whose
+	 * navigation the dialog route's overtakes; otherwise the default one if none is shown (a reload
+	 * or a link opened the dialog route), or null, which leaves the view shown
+	 */
+	async function viewUnder() {
+		if (coming) {
+			const { key, params } = coming;
+			try {
+				return { key, params, view: await viewOf(routeOf(key)), overtaken: true };
+			} catch {
+				// the failure is its own navigation's to report
+			}
+		}
+		if (shown) return null;
+		return { key: fallback, params: new URLSearchParams(), view: await viewOf(routeOf(fallback)), overtaken: false };
+	}
+
+	/**
 	 * the entry shown is the dialog route's first, a new one, or one Back or Forward reached; its
 	 * count is kept in its history state, which the traversals bring back
 	 * @param {boolean} opening
@@ -114,6 +134,15 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		const view = overlay;
 		overlay = null;
 		view.hide();
+	}
+
+	/**
+	 * tells the navigation and the page title the route shown
+	 * @param {string} key
+	 */
+	function announce(key) {
+		document.title = `${routeOf(key).title} - Comets`;
+		current.set(key);
 	}
 
 	/** @type {Promise<void>} settles when the latest navigation has, either way */
@@ -138,18 +167,19 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		const previous = current.get();
 		const ticket = ++navigation;
 		if (route.overlay) {
-			// opened by a reload or a link: the default view goes under it
-			const base = shown ? null : routeOf(fallback);
-			const [view, baseView] = await Promise.all([viewOf(route), base ? viewOf(base) : null]);
-			// a later navigation finished first
+			const [view, under] = await Promise.all([viewOf(route), viewUnder()]);
+			// a later navigation has begun
 			if (ticket !== navigation) return;
-			if (baseView && !shown) {
-				showInOutlet(baseView, new URLSearchParams());
-				underlying = fallback;
+			if (under) {
+				showInOutlet(under.view, under.params);
+				underlying = under.key;
+				coming = null;
 			}
 			const opening = overlay !== view;
 			if (opening) {
-				returnable = byNavigation && previous !== null && !routeOf(previous).overlay;
+				// the entry before is a view's: the one overtaken, the one shown, or one that failed to
+				// load since
+				returnable = byNavigation && (under?.overtaken || (previous !== null && !routeOf(previous).overlay));
 				closeOverlay();
 				if (!view.element.isConnected) document.body.append(view.element);
 				overlay = view;
@@ -157,14 +187,26 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			if (returnable) countEntry(opening);
 			view.show(params);
 		} else {
-			const view = await viewOf(route);
+			coming = { key, params };
+			/** @type {View} */
+			let view;
+			try {
+				view = await viewOf(route);
+			} catch (error) {
+				// the dialog route is left all the same, for the view under it
+				if (overlay && ticket === navigation) {
+					closeOverlay();
+					announce(underlying);
+				}
+				throw error;
+			}
 			if (ticket !== navigation) return;
 			closeOverlay();
 			showInOutlet(view, params);
 			underlying = key;
+			coming = null;
 		}
-		document.title = `${route.title} - Comets`;
-		current.set(key);
+		announce(key);
 	}
 
 	return Object.freeze({

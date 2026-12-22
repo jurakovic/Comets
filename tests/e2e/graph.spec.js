@@ -94,7 +94,7 @@ const corner = canvas => canvas.evaluate(c => [...(/** @type {HTMLCanvasElement}
 
 /**
  * the now line's point on the canvas' middle row, in CSS pixels from its corner: the first pixel
- * of the default now colour, LimeGreen, within the little a 1 px line's coverage changes it
+ * of the default now colour, LimeGreen
  * @param {import('@playwright/test').Locator} canvas
  * @returns {Promise<{ x: number, y: number } | null>}
  */
@@ -105,7 +105,7 @@ const nowLineOf = canvas => canvas.evaluate(element => {
 	const { data } = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, row, c.width, 1);
 	const green = [50, 205, 50];
 	for (let k = 0; k < c.width; k++) {
-		if (green.every((value, i) => Math.abs(data[k * 4 + i] - value) <= 2)) return { x: (k + 0.5) / ratio, y: (row + 0.5) / ratio };
+		if (green.every((value, i) => data[k * 4 + i] === value)) return { x: (k + 0.5) / ratio, y: (row + 0.5) / ratio };
 	}
 	return null;
 });
