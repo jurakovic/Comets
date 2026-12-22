@@ -340,6 +340,27 @@ test('at a phone\'s width a result\'s tab is in view as it opens, also one that 
 	await expect(tabsOf(view).nth(3)).toBeInViewport({ ratio: 0.99 });
 });
 
+test('a refused clipboard is told, and Ctrl+S on the Settings tab saves nothing', async ({ page }) => {
+	const view = await open(page);
+	/** @type {string[]} */
+	const downloads = [];
+	page.on('download', download => downloads.push(download.suggestedFilename()));
+	await view.getByRole('button', { name: 'Calculate' }).click();
+	await page.evaluate(() => {
+		navigator.clipboard.writeText = () => Promise.reject(new DOMException('refused', 'NotAllowedError'));
+	});
+	await expect(page.locator('#notices')).toBeEmpty();
+	await view.getByRole('button', { name: 'Copy' }).click();
+	await expect(page.locator('#notices')).toContainText('The ephemeris could not be copied.');
+
+	await tabsOf(view).first().click();
+	await page.keyboard.press('Control+s');
+	// the result's tab again: only this save downloads
+	await tabsOf(view).nth(1).click();
+	await saved(page, () => page.keyboard.press('Control+s'));
+	expect(downloads).toEqual(['Comets_Ephemeris_2026-10-18_120000.txt']);
+});
+
 test('closing the tab being edited goes back to the new form', async ({ page }) => {
 	const view = await open(page);
 	await view.getByRole('button', { name: 'Calculate' }).click();

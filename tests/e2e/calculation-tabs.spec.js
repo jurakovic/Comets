@@ -1,5 +1,6 @@
 // What the Ephemeris and Graph views share, their calculation tabs, over the sample collection at
-// the vectors' clock: a run that ends while a dialog or menu of the form is open.
+// the vectors' clock: a run that ends while a dialog or menu of the form is open, and one whose
+// edited tab was closed meanwhile.
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
 import { expect, holdJobs, landJobs, seed, test } from './fixtures.js';
 
@@ -117,6 +118,21 @@ for (const { route, title } of [{ route: 'ephemeris', title: 'Ephemeris' }, { ro
 			await expect(tabsOf(view).nth(1)).toBeFocused();
 			await page.keyboard.press('ArrowLeft');
 			await expect(comboOf(view).getByRole('option')).toHaveText(['[ALL COMETS (1)]', '1P/Halley']);
+		});
+
+		test('a run whose edited tab was closed meanwhile opens a new tab, and the new form stays', async ({ page }) => {
+			const view = await openEditing(page);
+			await tabsOf(view).nth(1).click();
+			await page.keyboard.press('Delete');
+			await expect(tabsOf(view)).toHaveText(['Settings']);
+			expect(await shownOf(comboOf(view))).toBe(BRIGHTEST);
+			await comboOf(view).selectOption({ label: '2P/Encke' });
+			await landJobs(page);
+			await expect(tabsOf(view)).toHaveText(['Settings', `${title} - 1P/Halley`]);
+			await expect(tabsOf(view).nth(1)).toHaveAttribute('aria-selected', 'true');
+			await tabsOf(view).first().click();
+			await expect(view.getByText('Editing')).toBeHidden();
+			expect(await shownOf(comboOf(view))).toBe('2P/Encke');
 		});
 	});
 }
