@@ -51,6 +51,10 @@ test('a new list keeps multiple mode and the comet chosen while it is in the lis
 	// an equal comet, as after an import replaced the record: the list's own record
 	const twin = comet('c', 2);
 	assert.equal(rebindChoice([twin, a], { all: false, comet: c }, value, 0).comet, twin);
+	// an import that changed the comet's elements: the one with its full name
+	const changed = comet('c', 2.5);
+	values.set(changed, { CurrentMag: 7, Tn: 2461000.5 });
+	assert.equal(rebindChoice([b, changed], { all: false, comet: c }, value, 0).comet, changed);
 	assert.equal(rebindChoice([a, c, d], { all: false, comet: b }, value, 0).comet, d);
 	assert.equal(rebindChoice([a, c, d], NO_CHOICE, value, 0).comet, d);
 	// an empty list chooses nothing, multiple mode included

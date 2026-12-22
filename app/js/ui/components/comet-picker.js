@@ -38,7 +38,7 @@ let ids = 0;
  * @param {Readonly<PickerList>} options.list the list to start with
  * @param {Readonly<PickerChoice>} [options.choice] kept as a new list keeps it; otherwise the brightest
  * @param {() => ReadonlyArray<Comet>} options.database the main collection, which Filter
- *   filters, read at each apply
+ *   filters and its title counts, read at each apply and each new list
  * @param {import('../../core/comets/properties.js').ValueAccessor} options.value
  * @param {() => number} options.now for Closest to perihelion, and the filters' dates
  * @param {() => string} options.timeZone the filters' date pickers' local time
@@ -63,6 +63,8 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 	const sortMenu = createSortMenu({ sort: () => current.sort, onSort: sort => relist(sortPickerList(current, sort, value), chosen) });
 	const element = el('div', { class: 'comet-picker', role: 'group', 'aria-label': label },
 		select, el('div', { class: 'comet-picker__tools' }, quick.element, filterButton, sortMenu.element));
+	// Filter's, one for every time it opens, so that it counts a list set while Filter is open too
+	const filterTitle = el('h2', { id: `${id}-filter-title`, class: 'comet-picker__filter-title' });
 
 	/** @type {Readonly<PickerList>} */
 	let current = list;
@@ -107,6 +109,7 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 		// nothing to choose from an empty list, nor to select quickly
 		select.disabled = next.comets.length === 0;
 		quick.button.disabled = next.comets.length === 0;
+		filterTitle.textContent = databaseTitle(next.comets.length, database().length);
 		choose(rebindChoice(next.comets, previous, value, nowJd()));
 	}
 
@@ -139,22 +142,19 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 	// each list keeps, as the desktop kept it for the list its Database dialog gave on OK
 	function filter() {
 		const opened = chosen;
-		const title = el('h2', { id: `${id}-filter-title`, class: 'comet-picker__filter-title' }, databaseTitle(current.comets.length, database().length));
 		const panel = createFiltersPanel({
 			filters: current.filters,
 			now,
 			timeZone,
 			apply(rows) {
-				const comets = database();
-				const result = filterPickerList(comets, rows, current.sort, value);
+				const result = filterPickerList(database(), rows, current.sort, value);
 				if (!result.ok) return result;
 				relist(result.value, opened);
-				title.textContent = databaseTitle(result.value.comets.length, comets.length);
 				return valid(result.value.filters);
 			},
 			onClose: () => closeFilter?.()
 		});
-		const dialog = el('dialog', { class: 'comet-picker__filter', 'aria-labelledby': title.id }, title, panel.element);
+		const dialog = el('dialog', { class: 'comet-picker__filter', 'aria-labelledby': filterTitle.id }, filterTitle, panel.element);
 		// Esc closes it natively; the focus goes back to Filter
 		const closeDialog = openModal(dialog, { onClose: () => { closeFilter = null; } });
 		closeFilter = () => {
