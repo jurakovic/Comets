@@ -517,6 +517,29 @@ test.describe('the result tabs', () => {
 		await expect.poll(async () => Math.round((await tabs.nth(3).boundingBox())?.x ?? 0)).toBe(Math.round((await list.boundingBox())?.x ?? -1));
 	});
 
+	test('a panel leaves room for the focus outline of the controls at its edges, and its content in line with the tabs', async ({ page }) => {
+		const list = await mountTabs(page);
+		await list.getByRole('tab').first().focus();
+		await page.keyboard.press('Tab');
+		const panel = page.getByRole('tabpanel');
+		await expect(panel.getByRole('button')).toBeFocused();
+		const { button, outline, box, tabs } = await panel.evaluate(element => {
+			const focused = /** @type {HTMLElement} */ (document.activeElement);
+			const { outlineWidth, outlineOffset } = getComputedStyle(focused);
+			/** @param {Element} e */
+			const edges = e => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom }; };
+			return {
+				button: edges(focused), outline: parseFloat(outlineWidth) + parseFloat(outlineOffset),
+				box: edges(element), tabs: edges(/** @type {Element} */ (element.parentElement))
+			};
+		});
+		expect(outline).toBe(4);
+		expect(button.left - box.left).toBeGreaterThanOrEqual(outline);
+		expect(box.bottom - button.bottom).toBeGreaterThanOrEqual(outline);
+		expect(button.left).toBe(tabs.left);
+		expect(box.right - tabs.right).toBeGreaterThanOrEqual(outline);
+	});
+
 	test('a panel hidden with the focus in it hands the focus to the new tab; a focus outside the tabs stays', async ({ page }) => {
 		const list = await mountTabs(page);
 		const tabs = list.getByRole('tab');
