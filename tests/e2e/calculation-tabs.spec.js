@@ -1,0 +1,138 @@
+// What the Ephemeris and Graph views share, their calculation tabs, over the sample collection at
+// the vectors' clock: a run that ends while a dialog or menu of the form is open, and one whose
+// edited tab was closed meanwhile.
+import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
+import { expect, holdJobs, landJobs, seed, test } from './fixtures.js';
+
+const SAMPLE = readVectorText('import/sample.txt');
+/** the sample's brightest comet at the vectors' clock, which a new form chooses */
+const BRIGHTEST = 'C/2026 T99 (Parabola Test)';
+
+/** @param {import('@playwright/test').Locator} view */
+const comboOf = view => view.getByRole('combobox', { name: 'Comet' });
+/** @param {import('@playwright/test').Locator} combo the text of the entry shown */
+const shownOf = combo => combo.evaluate(select => /** @type {HTMLSelectElement} */ (select).selectedOptions[0]?.text ?? null);
+/** @param {import('@playwright/test').Locator} view */
+const tabsOf = view => view.getByRole('tablist', { name: 'Results' }).getByRole('tab');
+/** @param {import('@playwright/test').Locator} view */
+const startOf = view => view.getByRole('group', { name: 'Start', exact: true });
+
+for (const { route, title } of [{ route: 'ephemeris', title: 'Ephemeris' }, { route: 'graph', title: 'Magnitude graph' }]) {
+	test.describe(`the ${route} view`, () => {
+		/**
+		 * the view over the stored sample
+		 * @param {import('@playwright/test').Page} page
+		 */
+		async function open(page) {
+			await page.clock.setFixedTime(new Date(VECTOR_NOW));
+			await seed(page, { database: SAMPLE });
+			await page.goto(`./#/${route}`);
+			const view = page.locator(`[data-view="${route}"]`);
+			await expect(comboOf(view).getByRole('option')).toHaveCount(35);
+			return view;
+		}
+
+		/**
+		 * the view with 1P's result under edit, its Calculate running until landJobs, and the new
+		 * form, with the brightest comet chosen, kept
+		 * @param {import('@playwright/test').Page} page
+		 */
+		async function openEditing(page) {
+			const view = await open(page);
+			await comboOf(view).selectOption({ label: '1P/Halley' });
+			await view.getByRole('button', { name: 'Calculate' }).click();
+			await expect(tabsOf(view)).toHaveText(['Settings', `${title} - 1P/Halley`]);
+			await tabsOf(view).first().click();
+			await comboOf(view).selectOption({ label: BRIGHTEST });
+			await tabsOf(view).nth(1).click();
+			await view.getByRole('button', { name: 'Edit settings' }).click();
+			await holdJobs(page);
+			await view.getByRole('button', { name: 'Calculate' }).click();
+			await expect(page.locator('.shell-status__job')).toBeVisible();
+			return view;
+		}
+
+		test('a run that ends under Filter closes it: the kept new form is as it was, and the result\'s tab has the focus', async ({ page }) => {
+			const view = await openEditing(page);
+			await view.getByRole('button', { name: 'Filter' }).click();
+			const dialog = page.getByRole('dialog', { name: /^Database/ });
+			await dialog.getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' }).pressSequentially('halley');
+			await expect(dialog.getByRole('heading')).toHaveText('Database (1/34 comets)');
+			await landJobs(page);
+			await expect(dialog).toHaveCount(0);
+			await expect(tabsOf(view).nth(1)).toHaveAttribute('aria-selected', 'true');
+			await expect(tabsOf(view).nth(1)).toBeFocused();
+			await page.keyboard.press('ArrowLeft');
+			await expect(comboOf(view).getByRole('option')).toHaveCount(35);
+			expect(await shownOf(comboOf(view))).toBe(BRIGHTEST);
+		});
+
+		test('a run that ends under Start\'s editor drops its date, and closes an open presets menu', async ({ page }) => {
+			const view = await openEditing(page);
+			const start = startOf(view).getByRole('button').first();
+			const before = await start.textContent();
+			await start.click();
+			const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+			await editor.getByRole('textbox', { name: 'Year' }).fill('1999');
+			await landJobs(page);
+			await expect(editor).toHaveCount(0);
+			await expect(tabsOf(view).nth(1)).toBeFocused();
+			await page.keyboard.press('ArrowLeft');
+			await expect(start).toHaveText(/** @type {string} */ (before));
+
+			// the menu's presets are worked out from the date of the form under edit
+			await tabsOf(view).nth(1).click();
+			await view.getByRole('button', { name: 'Edit settings' }).click();
+			await holdJobs(page);
+			await view.getByRole('button', { name: 'Calculate' }).click();
+			await startOf(view).getByRole('button', { name: 'Date presets' }).click();
+			const menu = page.getByRole('menu', { name: 'Date presets' });
+			await expect(menu.getByRole('menuitem', { name: 'Today' })).toBeVisible();
+			await landJobs(page);
+			await expect(tabsOf(view).nth(1)).toBeFocused();
+			await page.keyboard.press('ArrowLeft');
+			await expect(view.getByRole('button', { name: 'Calculate' })).toBeVisible();
+			await expect(menu).toHaveCount(0);
+		});
+
+		test('without an edit, a run that ends under a date editor of Filter closes both and keeps the filters applied', async ({ page }) => {
+			const view = await open(page);
+			await holdJobs(page);
+			await view.getByRole('button', { name: 'Calculate' }).click();
+			await expect(page.locator('.shell-status__job')).toBeVisible();
+			await view.getByRole('button', { name: 'Filter' }).click();
+			const dialog = page.getByRole('dialog', { name: /^Database/ });
+			const row = dialog.getByRole('group', { name: 'Filter 1', exact: true });
+			await row.getByRole('textbox', { name: 'Value' }).pressSequentially('halley');
+			await expect(dialog.getByRole('heading')).toHaveText('Database (1/34 comets)');
+			await dialog.getByRole('button', { name: 'Add filter' }).click();
+			const added = dialog.getByRole('group', { name: /^Filter \d+$/ }).last();
+			await added.getByRole('combobox', { name: 'Property' }).selectOption({ label: 'Perihelion date' });
+			await added.getByRole('group', { name: 'Value' }).getByRole('button').first().click();
+			const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+			await expect(editor).toBeVisible();
+			await landJobs(page);
+			await expect(tabsOf(view)).toHaveText(['Settings', `${title} - ${BRIGHTEST}`]);
+			await expect(editor).toHaveCount(0);
+			await expect(dialog).toHaveCount(0);
+			await expect(tabsOf(view).nth(1)).toBeFocused();
+			await page.keyboard.press('ArrowLeft');
+			await expect(comboOf(view).getByRole('option')).toHaveText(['[ALL COMETS (1)]', '1P/Halley']);
+		});
+
+		test('a run whose edited tab was closed meanwhile opens a new tab, and the new form stays', async ({ page }) => {
+			const view = await openEditing(page);
+			await tabsOf(view).nth(1).click();
+			await page.keyboard.press('Delete');
+			await expect(tabsOf(view)).toHaveText(['Settings']);
+			expect(await shownOf(comboOf(view))).toBe(BRIGHTEST);
+			await comboOf(view).selectOption({ label: '2P/Encke' });
+			await landJobs(page);
+			await expect(tabsOf(view)).toHaveText(['Settings', `${title} - 1P/Halley`]);
+			await expect(tabsOf(view).nth(1)).toHaveAttribute('aria-selected', 'true');
+			await tabsOf(view).first().click();
+			await expect(view.getByText('Editing')).toBeHidden();
+			expect(await shownOf(comboOf(view))).toBe('2P/Encke');
+		});
+	});
+}

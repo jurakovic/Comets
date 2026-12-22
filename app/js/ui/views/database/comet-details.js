@@ -75,6 +75,8 @@ export function createCometDetails({ value, clock, observer }) {
 
 	tabs.forEach(({ tab }, index) => tab.addEventListener('click', () => choose(index)));
 	tablist.addEventListener('keydown', event => {
+		// a combination is the browser's, as Alt+← is Back
+		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 		/** @type {Record<string, () => number>} */
 		const moves = { ArrowRight: () => active + 1, ArrowLeft: () => active - 1, Home: () => 0, End: () => tabs.length - 1 };
 		const move = moves[event.key];

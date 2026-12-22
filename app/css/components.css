@@ -1,5 +1,6 @@
 /* The shared components: menus and the sort menu, buttons, number and text fields, the date picker
-   and its editor, the filters panel, the comet picker and its Filter dialog, the result tabs. */
+   and its editor, the filters panel, the comet picker and its Filter dialog, the result tabs and
+   the calculation tabs. */
 .menu {
 	display: inline-block;
 }
@@ -434,9 +435,26 @@ a.button {
 	outline-offset: -2px;
 }
 
+/* wider and taller than its content by the outline of a focused control, which it would cut off at
+   its edges; the margins keep the content where it is */
 .result-tabs__panel {
 	min-width: 0;
 	min-height: 0;
-	padding-top: var(--space-3);
+	margin: 0 calc(-1 * var(--space-1)) calc(-1 * var(--space-1));
+	padding: var(--space-3) var(--space-1) var(--space-1);
 	overflow: auto;
+}
+
+/* calculation tabs: a result's toolbar over its content, which fills the rest */
+.calculation-tabs__result {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	gap: var(--space-2);
+	height: 100%;
+}
+
+.calculation-tabs__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
 }

@@ -74,7 +74,17 @@ export function createResultTabs({ label, name, content, onClose = () => {} }) {
 			tab.tabIndex = selected ? 0 : -1;
 			panel.hidden = !selected;
 		}
+		reveal();
 		if (focused) entry.tab.focus();
+	}
+
+	// scrolls the list to the tab selected, or to its start when it is wider than the list; not
+	// scrollIntoView, which would scroll the page to it too. Hidden, the list has no size
+	function reveal() {
+		const shown = list.getBoundingClientRect();
+		const { left, right } = active.tab.getBoundingClientRect();
+		if (left < shown.left) list.scrollLeft += left - shown.left;
+		else if (right > shown.right) list.scrollLeft += Math.min(right - shown.right, left - shown.left);
 	}
 
 	/** @param {number} id */
@@ -107,6 +117,8 @@ export function createResultTabs({ label, name, content, onClose = () => {} }) {
 	}
 
 	list.addEventListener('keydown', event => {
+		// a combination is the browser's, as Alt+← is Back
+		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 		const index = tabs.indexOf(active);
 		/** @type {Record<string, () => number>} */
 		const moves = { ArrowRight: () => index + 1, ArrowLeft: () => index - 1, Home: () => 0, End: () => tabs.length - 1 };
@@ -127,6 +139,8 @@ export function createResultTabs({ label, name, content, onClose = () => {} }) {
 	list.append(first.tab);
 	element.append(first.panel);
 	choose(first);
+	// shown again, with a result that arrived while it was hidden, or narrower than it was
+	new ResizeObserver(reveal).observe(list);
 
 	return Object.freeze({
 		element,

@@ -1,6 +1,6 @@
 // The shared components in a real browser, each mounted alone on the page: the number field, the
 // sort menu, the date picker with its editor and presets, and the result tabs.
-import { expect, test } from './fixtures.js';
+import { expect, MODIFIERS, takesKey, test } from './fixtures.js';
 
 /**
  * mounts a number field over the Help view and records what it reports
@@ -449,6 +449,21 @@ test.describe('the result tabs', () => {
 		expect(await closed(page)).toEqual([2, 1, 3]);
 	});
 
+	test('a key with a modifier is left to the browser, as Alt+← is Back', async ({ page }) => {
+		const list = await mountTabs(page);
+		const tabs = list.getByRole('tab');
+		await run(page, 'tabs.add("First", content("one")); tabs.add("Second", content("two")); tabs.select(1)');
+		for (const modifier of MODIFIERS) {
+			for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete']) {
+				expect(await takesKey(tabs.nth(1), { key, [modifier]: true }), `${modifier} ${key}`).toBe(false);
+			}
+		}
+		await expect(tabs).toHaveText(['Settings', 'First', 'Second']);
+		await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+		expect(await takesKey(tabs.nth(1), { key: 'ArrowRight' })).toBe(true);
+		await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+	});
+
 	test('a result added or replaced while a tab has the focus takes it, so that Delete closes the tab it is on', async ({ page }) => {
 		const list = await mountTabs(page);
 		const tabs = list.getByRole('tab');
@@ -469,6 +484,66 @@ test.describe('the result tabs', () => {
 		await page.keyboard.press('ArrowRight');
 		await expect(tabs.nth(2)).toBeFocused();
 		await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+	});
+
+	test('the tab selected is scrolled into view, also when the tabs show again or get narrower; the page stays', async ({ page }) => {
+		const list = await mountTabs(page);
+		const tabs = list.getByRole('tab');
+		// all of a tab but the fraction of a pixel a scroll position is rounded by
+		const whole = { ratio: 0.99 };
+		/** @param {string} style of the tabs' element */
+		const styled = style => page.evaluate(style => { /** @type {any} */ (window).tabs.element.style = style; }, style);
+		await styled('width: 300px; height: 200px; margin-top: 200vh');
+		await run(page, 'tabs.add("A title of some length", content("one")); tabs.add("Another title as long", content("two"))');
+		await page.evaluate(() => scrollTo(0, 0));
+		await run(page, 'tabs.add("A third, the longest title", content("three"))');
+		expect(await page.evaluate(() => scrollY)).toBe(0);
+		await list.scrollIntoViewIfNeeded();
+		await expect(tabs.nth(3)).toBeInViewport(whole);
+		await run(page, 'tabs.select(1)');
+		await expect(tabs.nth(1)).toBeInViewport(whole);
+		await run(page, 'tabs.close(1)');
+		await expect(tabs.first()).toBeInViewport(whole);
+
+		// a result added while the tabs are hidden, as with their view
+		await styled('display: none');
+		// drawn hidden first: the tabs hidden and shown within one frame did not change for the page
+		await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+		await run(page, 'tabs.add("A result while hidden", content("four"))');
+		await styled('width: 300px; height: 200px');
+		await expect(tabs.nth(3)).toBeInViewport(whole);
+		await styled('width: 200px; height: 200px');
+		await expect(tabs.nth(3)).toBeInViewport(whole);
+		// a tab wider than the list shows its start, within the pixel a scroll position is rounded by
+		await styled('width: 100px; height: 200px');
+		await expect.poll(async () => {
+			const tab = await tabs.nth(3).boundingBox();
+			const shown = await list.boundingBox();
+			return tab && shown ? Math.abs(tab.x - shown.x) : Infinity;
+		}).toBeLessThan(1);
+	});
+
+	test('a panel leaves room for the focus outline of the controls at its edges, and its content in line with the tabs', async ({ page }) => {
+		const list = await mountTabs(page);
+		await list.getByRole('tab').first().focus();
+		await page.keyboard.press('Tab');
+		const panel = page.getByRole('tabpanel');
+		await expect(panel.getByRole('button')).toBeFocused();
+		const { button, outline, box, tabs } = await panel.evaluate(element => {
+			const focused = /** @type {HTMLElement} */ (document.activeElement);
+			const { outlineWidth, outlineOffset } = getComputedStyle(focused);
+			/** @param {Element} e */
+			const edges = e => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom }; };
+			return {
+				button: edges(focused), outline: parseFloat(outlineWidth) + parseFloat(outlineOffset),
+				box: edges(element), tabs: edges(/** @type {Element} */ (element.parentElement))
+			};
+		});
+		expect(outline).toBe(4);
+		expect(button.left - box.left).toBeGreaterThanOrEqual(outline);
+		expect(box.bottom - button.bottom).toBeGreaterThanOrEqual(outline);
+		expect(button.left).toBe(tabs.left);
+		expect(box.right - tabs.right).toBeGreaterThanOrEqual(outline);
 	});
 
 	test('a panel hidden with the focus in it hands the focus to the new tab; a focus outside the tabs stays', async ({ page }) => {

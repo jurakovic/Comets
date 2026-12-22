@@ -14,6 +14,7 @@ import { createPresetsMenu } from './date-presets.js';
  *   waits until it can be seen, since a live clock sets it every second
  * @property {(instant: number | null) => void} setPerihelionDate the Perihelion Date preset; null hides it
  * @property {() => Promise<void>} edit opens the editor, as the button does
+ * @property {() => void} close closes the editor, as Cancel does, or the presets menu, if one is open
  */
 
 /** local date parts by time zone, since a formatter is costly to build */
@@ -65,8 +66,13 @@ export function createDatePicker({ value, now, timeZone, onChange, defaultDate =
 
 	const menu = createPresetsMenu(() => ({ ...context(), value: current }), pick);
 
+	/** @type {AbortController | null} closes the editor, while it is open */
+	let editing = null;
+
 	async function edit() {
-		const result = await editDate({ value: current, local: localIn(timeZone()), presets: context });
+		editing = new AbortController();
+		const result = await editDate({ value: current, local: localIn(timeZone()), presets: context, signal: editing.signal });
+		editing = null;
 		if (result !== null) pick(result);
 	}
 
@@ -81,6 +87,10 @@ export function createDatePicker({ value, now, timeZone, onChange, defaultDate =
 		value: () => current,
 		setValue: show,
 		setPerihelionDate(/** @type {number | null} */ instant) { perihelion = instant; },
-		edit
+		edit,
+		close() {
+			editing?.abort();
+			menu.close();
+		}
 	});
 }
