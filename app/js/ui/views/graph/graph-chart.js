@@ -13,7 +13,8 @@ import { watchTheme } from '../../shell/theme.js';
 
 /**
  * @typedef {object} GraphChart
- * @property {HTMLElement} element fills the box its owner gives it
+ * @property {HTMLElement} element fills the box its owner gives it, its canvas to the nearest
+ *   device pixel
  * @property {(type: string) => Promise<Blob | null>} image the chart as it shows, a pixel per device
  *   pixel, encoded as the media type (`image/png`, `image/jpeg`); null while it is hidden
  * @property {() => void} destroy stops following the size, the screen and the theme
@@ -42,19 +43,20 @@ function themeOf(element) {
 
 /**
  * where lines a whole number of device pixels wide lie on whole ones, so that they stay sharp; in
- * device pixels, for drawing without the canvas' scale: under it a 1 px line is a hairline with the
- * coverage of both ratios together, so off its colour where either is a little under 1
- * @param {number} across device pixels per CSS pixel; it differs from down where the canvas' sides
- *   round differently
- * @param {number} down
+ * device pixels, for drawing without the canvas' scale: under it the rounding of a line's width and
+ * place spills a little of its colour into the pixel beside it
+ * @param {number} ratio device pixels per CSS pixel
  */
-function pixelGrid(across, down) {
-	const width = Math.max(1, Math.round(across));
-	const half = width / 2;
+function pixelGrid(ratio) {
+	const width = Math.max(1, Math.round(ratio));
 	const offset = width % 2 === 1 ? 0.5 : 0;
-	// the middle of the line at a CSS position
-	const snap = (/** @type {number} */ ratio) => (/** @type {number} */ v) => Math.round(v * ratio - offset) + offset;
-	return { across, down, width, half, x: snap(across), y: snap(down) };
+	return {
+		ratio,
+		width,
+		half: width / 2,
+		// the middle of the line at a CSS position, across or down
+		snap: (/** @type {number} */ v) => Math.round(v * ratio - offset) + offset
+	};
 }
 
 /**
@@ -90,22 +92,22 @@ function paintFrame(context, layout, theme, grid) {
 	context.fillText(valueTitle.text, 0, 0);
 	context.restore();
 
-	const { half } = grid;
-	const left = grid.x(area.left);
-	const top = grid.y(area.top);
+	const { half, snap } = grid;
+	const left = snap(area.left);
+	const top = snap(area.top);
 	context.save();
 	context.resetTransform();
 	context.beginPath();
-	context.moveTo(grid.x(area.left + area.width) + half, top);
+	context.moveTo(snap(area.left + area.width) + half, top);
 	context.lineTo(left, top);
-	context.lineTo(left, grid.y(area.top + area.height) + half);
+	context.lineTo(left, snap(area.top + area.height) + half);
 	for (const tick of layout.timeTicks) {
-		context.moveTo(grid.x(tick.x), grid.y(area.top - tickLength) - half);
-		context.lineTo(grid.x(tick.x), top);
+		context.moveTo(snap(tick.x), snap(area.top - tickLength) - half);
+		context.lineTo(snap(tick.x), top);
 	}
 	for (const tick of layout.valueTicks) {
-		context.moveTo(grid.x(area.left - tickLength) - half, grid.y(tick.y));
-		context.lineTo(left, grid.y(tick.y));
+		context.moveTo(snap(area.left - tickLength) - half, snap(tick.y));
+		context.lineTo(left, snap(tick.y));
 	}
 	context.strokeStyle = theme.text;
 	context.lineWidth = grid.width;
@@ -127,11 +129,11 @@ function paintFrame(context, layout, theme, grid) {
  * @param {GraphSeries} series
  * @param {Painting} painting
  */
-function verticalLine({ x, y }, { context, at, grid }) {
-	const left = grid.x(at.x(x[0]));
-	context.moveTo(left, grid.y(at.y(y[0])) - grid.half);
-	context.lineTo(left, grid.y(at.y(y[1])) + grid.half);
-	context.lineWidth = grid.width;
+function verticalLine({ x, y }, { context, at, grid: { width, half, snap } }) {
+	const left = snap(at.x(x[0]));
+	context.moveTo(left, snap(at.y(y[0])) - half);
+	context.lineTo(left, snap(at.y(y[1])) + half);
+	context.lineWidth = width;
 }
 
 /** @type {Readonly<Record<GraphSeries['kind'], (series: GraphSeries, painting: Painting) => void>>} */
@@ -142,7 +144,7 @@ const PAINTERS = Object.freeze({
 			x = Float64Array.from(series.x, at.x);
 			xs.set(series.x, x);
 		}
-		context.scale(grid.across, grid.down);
+		context.scale(grid.ratio, grid.ratio);
 		traceCurve(context, x, Float64Array.from(series.y, at.y));
 		context.lineWidth = 1;
 	},
@@ -159,14 +161,14 @@ const PAINTERS = Object.freeze({
  */
 function paintSeries(context, model, { area }, grid) {
 	const painting = { context, at: projection(model, area), grid, xs: new Map() };
-	const { half } = grid;
-	const left = grid.x(area.left) - half;
-	const top = grid.y(area.top) - half;
+	const { half, snap } = grid;
+	const left = snap(area.left) - half;
+	const top = snap(area.top) - half;
 	context.save();
 	context.resetTransform();
 	// a line on the plot's edge is drawn whole
 	context.beginPath();
-	context.rect(left, top, grid.x(area.left + area.width) + half - left, grid.y(area.top + area.height) + half - top);
+	context.rect(left, top, snap(area.left + area.width) + half - left, snap(area.top + area.height) + half - top);
 	context.clip();
 	context.lineJoin = 'round';
 	for (const series of model.series) {
@@ -189,20 +191,33 @@ export function createGraphChart(model) {
 	const canvas = el('canvas', { class: 'graph-chart__canvas', role: 'img', 'aria-label': [model.valueAxis.title, model.title ?? ''].filter(Boolean).join(', ') });
 	const tooltip = el('div', { class: 'graph-chart__tooltip', role: 'tooltip', hidden: true });
 	const element = el('div', { class: 'graph-chart' }, canvas, tooltip);
-	/** the size drawn, in CSS pixels */
+	/** what the last draw was for: the element's size in CSS pixels, and the device pixel ratio */
 	let box = { width: 0, height: 0 };
+	let ratio = 0;
 	/** @type {GraphLayout | null} */
 	let layout = null;
 	let drawnTheme = '';
 	/** what the tooltip shows, kept while the pointer stays over the same */
 	let shown = '';
 
+	/**
+	 * draws for the size and the ratio the chart shows at, unless it is drawn for them: a zoom step
+	 * changes both, and reports them in either order
+	 */
+	function follow() {
+		const { width, height } = element.getBoundingClientRect();
+		if (width === box.width && height === box.height && devicePixelRatio === ratio) return;
+		box = { width, height };
+		draw();
+	}
+
 	function draw() {
 		hideTooltip();
+		ratio = devicePixelRatio;
 		const context = canvas.getContext('2d');
 		// a pixel of its own per device pixel
-		const width = Math.round(box.width * devicePixelRatio);
-		const height = Math.round(box.height * devicePixelRatio);
+		const width = Math.round(box.width * ratio);
+		const height = Math.round(box.height * ratio);
 		// hidden, or not laid out yet
 		if (!context || width === 0 || height === 0) {
 			layout = null;
@@ -212,18 +227,21 @@ export function createGraphChart(model) {
 		drawnTheme = JSON.stringify(theme);
 		canvas.width = width;
 		canvas.height = height;
-		const across = canvas.width / box.width;
-		const down = canvas.height / box.height;
-		context.setTransform(across, 0, 0, down, 0, 0);
+		// shown at the size of its own pixels: at the box's, whose edges can lie within a device pixel,
+		// the browser would stretch them over one more or one fewer
+		const size = { width: width / ratio, height: height / ratio };
+		canvas.style.width = `${size.width}px`;
+		canvas.style.height = `${size.height}px`;
 		context.fillStyle = theme.background;
-		context.fillRect(0, 0, box.width, box.height);
+		context.fillRect(0, 0, width, height);
+		context.scale(ratio, ratio);
 		context.font = `${LABEL_SIZE}px ${theme.font}`;
-		layout = graphLayout(model, box, {
+		layout = graphLayout(model, size, {
 			width: text => context.measureText(text).width,
 			lineHeight: Math.ceil(LABEL_SIZE * LINE_HEIGHT),
 			titleHeight: Math.ceil(TITLE_SIZE * LINE_HEIGHT)
 		});
-		const grid = pixelGrid(across, down);
+		const grid = pixelGrid(ratio);
 		paintFrame(context, layout, theme, grid);
 		paintSeries(context, model, layout, grid);
 	}
@@ -261,11 +279,8 @@ export function createGraphChart(model) {
 		if (event.pointerType !== 'touch') hideTooltip();
 	});
 
-	const resizes = new ResizeObserver(([entry]) => {
-		box = { width: entry.contentRect.width, height: entry.contentRect.height };
-		draw();
-	});
-	resizes.observe(canvas);
+	const resizes = new ResizeObserver(follow);
+	resizes.observe(element);
 	/** @type {() => void} */
 	let stopResolution = () => {};
 	// the device pixel ratio changes with the zoom, and from one screen to another
@@ -274,7 +289,7 @@ export function createGraphChart(model) {
 		const changed = () => {
 			stopResolution();
 			watchResolution();
-			draw();
+			follow();
 		};
 		media.addEventListener('change', changed);
 		stopResolution = () => media.removeEventListener('change', changed);
@@ -287,12 +302,8 @@ export function createGraphChart(model) {
 	return {
 		element,
 		image(/** @type {string} */ type) {
-			// at the size it shows, also before the observer has reported it
-			const { width, height } = canvas.getBoundingClientRect();
-			if (width !== box.width || height !== box.height) {
-				box = { width, height };
-				draw();
-			}
+			// as it shows, also before a change of its size or of the ratio is reported
+			follow();
 			if (!layout) return Promise.resolve(null);
 			return new Promise(resolve => canvas.toBlob(resolve, type));
 		},

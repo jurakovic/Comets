@@ -1,7 +1,8 @@
 // The Graph view over the sample collection at the vectors' clock: the settings form and its
 // errors, the long-calculation question, Cancel, the now line at the time Calculate is pressed,
-// each case of graph.json drawn as its model, result tabs with Edit settings, Save as PNG or JPEG
-// and Close, a hidden chart drawn again when shown, and the comet picker following the database.
+// each case of graph.json drawn as its model, the three colours, result tabs with Edit settings,
+// Save as PNG or JPEG and Close, a hidden chart drawn again when shown, the chart in a short
+// window, and the comet picker following the database.
 import { readFileSync } from 'node:fs';
 import { drain } from '../helpers/generators.js';
 import { GRAPH, graphCase } from '../helpers/graph.js';
@@ -197,6 +198,44 @@ for (const { id, settings: vector } of GRAPH.cases) {
 		expect(same).toBe(true);
 	});
 }
+
+test('the chart is drawn in the three colours chosen, and Edit settings shows them again', async ({ page }) => {
+	const view = await open(page);
+	const inputs = ['Value colour', 'Perihelion line colour', 'Now line colour'].map(name => view.getByLabel(name));
+	const choose = async (/** @type {string[]} */ colours) => {
+		for (const [k, input] of inputs.entries()) await input.fill(colours[k]);
+	};
+	const expectChosen = async (/** @type {string[]} */ colours) => {
+		for (const [k, input] of inputs.entries()) await expect(input).toHaveValue(colours[k]);
+	};
+	const chosen = ['#0000ff', '#ff8c00', '#c000c0'];
+	await choose(chosen);
+	await view.getByRole('button', { name: 'Calculate' }).click();
+	const canvas = chartOf(view);
+	await drawn(canvas);
+	const found = await canvas.evaluate(element => {
+		const c = /** @type {HTMLCanvasElement} */ (element);
+		const { data } = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, 0, c.width, c.height);
+		const pixels = Array.from({ length: data.length / 4 }, (_, k) => data.subarray(k * 4, k * 4 + 3));
+		return {
+			// antialiased: blue over white
+			value: pixels.some(([red, green, blue]) => red === green && blue - red > 100),
+			perihelion: pixels.some(pixel => pixel.join() === '255,140,0'),
+			now: pixels.some(pixel => pixel.join() === '192,0,192')
+		};
+	});
+	expect(found).toEqual({ value: true, perihelion: true, now: true });
+
+	// the new form goes on to others, which come back after the result's
+	await tabsOf(view).first().click();
+	const others = ['#112233', '#445566', '#778899'];
+	await choose(others);
+	await tabsOf(view).nth(1).click();
+	await view.getByRole('button', { name: 'Edit settings' }).click();
+	await expectChosen(chosen);
+	await view.getByRole('button', { name: 'New graph' }).click();
+	await expectChosen(others);
+});
 
 test('errors show by their fields, the first focused, and follow the fields once shown; nothing is calculated', async ({ page }) => {
 	const view = await open(page);
@@ -420,6 +459,32 @@ test('a chart hidden in its tab or with the view draws again when shown, in the 
 	expect(await corner(first)).toEqual([55, 55, 55]);
 	await page.locator('.shell-nav a[href="#/graph"]').click();
 	await expect.poll(() => corner(chartOf(view))).toEqual([255, 255, 255]);
+});
+
+test('in a short window the whole chart lies in its box, and the page scrolls to its end', async ({ page }) => {
+	// a 1366 px laptop at 250 % zoom
+	await page.setViewportSize({ width: 546, height: 260 });
+	const view = await open(page);
+	await view.getByRole('button', { name: 'Calculate' }).click();
+	const canvas = chartOf(view);
+	await drawn(canvas);
+	const { chart, box, outer, reached } = await canvas.evaluate(element => {
+		element.scrollIntoView({ block: 'end' });
+		const { left, bottom, height } = element.getBoundingClientRect();
+		const box = /** @type {HTMLElement} */ (element.closest('.graph-view__chart'));
+		return {
+			chart: { bottom, height },
+			// within its border
+			box: { bottom: box.getBoundingClientRect().bottom - box.clientTop, height: box.clientHeight },
+			outer: box.offsetHeight,
+			reached: document.elementFromPoint(left + 10, bottom - 2) === element
+		};
+	});
+	// the box's least height; the canvas fills it to the nearest device pixel
+	expect(outer).toBe(240);
+	expect(Math.abs(chart.height - box.height)).toBeLessThan(1);
+	expect(Math.abs(chart.bottom - box.bottom)).toBeLessThan(1);
+	expect(reached).toBe(true);
 });
 
 test('closing the tab being edited goes back to the new form', async ({ page }) => {

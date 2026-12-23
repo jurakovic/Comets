@@ -1,6 +1,6 @@
 /* The Graph view: the settings form in the first tab, its groups side by side where they fit, and
-   each result's chart, which fills the rest of its tab; then the graph chart itself, whose canvas
-   fills the box its owner gives it, with the tooltip floating over it. */
+   each result's chart, which fills the rest of its tab; then the graph chart itself, which fills
+   the box its owner gives it, with the tooltip floating over its canvas. */
 .graph-view {
 	display: grid;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -132,8 +132,9 @@
 	gap: var(--space-2);
 }
 
+/* never too low to read: in a short window the page scrolls to the rest of it */
 .graph-view__chart {
-	min-height: 0;
+	min-height: 240px;
 	overflow: hidden;
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius);
@@ -153,18 +154,19 @@
 	}
 }
 
+/* the canvas' own background, where the canvas ends a device pixel before the box */
 .graph-chart {
 	position: relative;
 	height: 100%;
-	min-height: 240px;
+	background: var(--color-graph-bg);
 }
 
-/* placed, so that its size is the box's and never its own pixels' */
+/* the chart gives it the size of its own pixels, the box's to the nearest device pixel; placed, so
+   that it never sizes the box */
 .graph-chart__canvas {
 	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
+	top: 0;
+	left: 0;
 }
 
 .graph-chart__tooltip {
