@@ -105,9 +105,10 @@ test('the grid from above: a line each way at every step, from edge to edge', ()
 test('the lines through the Sun give way to the axes', () => {
 	assert.deepEqual(places(100, { extent: 9 }), [-9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 	assert.deepEqual(places(100, { extent: 9, axes: true }), [-9, -8, -7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-	// also where rounding leaves the middle line a hair off the Sun
-	const near = (/** @type {boolean} */ axes) => places(1000, { extent: 3, axes }).filter(u => Math.abs(u) < 0.05).length;
-	assert.deepEqual([near(false), near(true)], [1, 0]);
+	// also where rounding leaves the middle line a hair off the Sun: −0.3 + 3 · 0.1 is not 0
+	const near = (/** @type {boolean} */ axes) => places(1000, { extent: 0.3, axes }).filter(u => Math.abs(u) < 1e-6);
+	assert.deepEqual(near(false).map(u => u !== 0), [true]);
+	assert.deepEqual(near(true), []);
 });
 
 test('the grid\'s step: about 50 px between lines at the zoom, within the steps there are', () => {
