@@ -2,7 +2,7 @@
 
 /** `dd.MM.yyyy. HH:mm:ss`: date pickers, the database view, graph tooltips */
 export const DATE_FULL = 'dd.MM.yyyy. HH:mm:ss';
-/** `dd MMM yyyy HH:mm:ss`: perihelion dates in texts, date preset labels */
+/** `dd MMM yyyy HH:mm:ss`: perihelion dates in texts, date preset labels, the orbit viewer's date */
 export const DATE_PERIHELION = 'dd MMM yyyy HH:mm:ss';
 /** `dd.MM.yyyy HH:mm`: ephemeris rows */
 export const DATE_EPHEMERIS = 'dd.MM.yyyy HH:mm';
