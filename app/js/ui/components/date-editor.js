@@ -4,7 +4,7 @@
 import {
 	collectFields, DATE_FIELDS, EDITOR_TITLE, fieldTexts, fittedDay, JD_RANGE, jdFieldDate, localText, okDate, partsOf, stepDate
 } from '../../core/input/date.js';
-import { el } from '../dom.js';
+import { el, modifierHeld } from '../dom.js';
 import { createPresetsMenu } from './date-presets.js';
 import { openModal } from './modal.js';
 import { createNumberField } from './number-field.js';
@@ -114,7 +114,7 @@ export function editDate({ value, local, presets, signal }) {
 		function stepWith(input, key) {
 			input.addEventListener('keydown', event => {
 				if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-				if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+				if (modifierHeld(event)) return;
 				event.preventDefault();
 				const next = stepDate(selected, key, event.key === 'ArrowUp' ? 1 : -1);
 				if (next === null) return;

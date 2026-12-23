@@ -3,7 +3,7 @@
 import {
 	acceptsText, deleteFrom, inputModeOf, insertInto, matchesPattern, normalizeTyped, numberOf, stepText
 } from '../../core/input/number.js';
-import { el } from '../dom.js';
+import { el, modifierHeld } from '../dom.js';
 
 /** @typedef {import('../../core/input/number.js').NumberRange} NumberRange */
 
@@ -92,7 +92,7 @@ export function createNumberField({ range, text = '', label, step, markOutOfRang
 	});
 	element.addEventListener('keydown', event => {
 		const stepping = step ?? current.decimals === 0;
-		if (!stepping || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (!stepping || modifierHeld(event)) return;
 		if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
 		const next = stepText(element.value, current, event.key === 'ArrowUp' ? 1 : -1);
 		if (next === null) return;

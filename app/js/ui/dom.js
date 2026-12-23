@@ -32,6 +32,15 @@ export function query(selector, root = document) {
 }
 
 /**
+ * whether a key press has a modifier held: Alt, Ctrl, Meta (⌘) or Shift
+ * @param {Readonly<Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>>} press
+ * @returns {boolean}
+ */
+export function modifierHeld(press) {
+	return press.altKey || press.ctrlKey || press.metaKey || press.shiftKey;
+}
+
+/**
  * offers data to the user as a file to save, under the name given
  * @param {string} name
  * @param {Blob} data

@@ -1,6 +1,6 @@
 // Result tabs: a tab list whose first tab is the owner's own (the settings of a calculation), then
 // a tab per result, which the owner adds, replaces and closes. INTERNALS.md, How the UI is written.
-import { el } from '../dom.js';
+import { el, modifierHeld } from '../dom.js';
 
 /**
  * @typedef {object} ResultTabs
@@ -118,7 +118,7 @@ export function createResultTabs({ label, name, content, onClose = () => {} }) {
 
 	list.addEventListener('keydown', event => {
 		// a combination is the browser's, as Alt+← is Back
-		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (modifierHeld(event)) return;
 		const index = tabs.indexOf(active);
 		/** @type {Record<string, () => number>} */
 		const moves = { ArrowRight: () => index + 1, ArrowLeft: () => index - 1, Home: () => 0, End: () => tabs.length - 1 };
