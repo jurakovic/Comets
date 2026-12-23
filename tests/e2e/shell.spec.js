@@ -1,5 +1,5 @@
-// The shell: routes, navigation, and views kept between visits.
-import { expect, test, VIEWS } from './fixtures.js';
+// The shell: routes, navigation, views kept between visits, and a view that fails to load.
+import { expect, holdFile, test, VIEWS } from './fixtures.js';
 
 test('an empty hash opens the Database view', async ({ page }) => {
 	await page.goto('./');
@@ -39,6 +39,38 @@ test('a view is created once and kept', async ({ page }) => {
 	await page.goto('./#/database');
 	await page.goto('./#/graph');
 	await expect(page.locator('[data-view="graph"]')).toHaveCount(1);
+});
+
+test.describe('a view that fails to load', () => {
+	test.use({ expectedErrors: /Failed to load resource|dynamically imported module/ });
+
+	test('leaves the view before it shown, and its link clicked again tries again', async ({ page }) => {
+		await page.route('**/js/ui/views/graph/graph-view.js', route => route.abort(), { times: 1 });
+		await page.goto('./#/elements');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		const link = page.locator('.shell-nav a[href="#/graph"]');
+		await link.click();
+		await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*graph-view\.js/);
+		await expect(page).toHaveURL(/#\/graph$/);
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		await expect(page).toHaveTitle('Elements - Comets');
+		await link.click();
+		await expect(page.locator('[data-view="graph"]')).toBeVisible();
+		await expect(page.locator('[data-view="elements"]')).toBeHidden();
+		await expect(page).toHaveTitle('Graph - Comets');
+		await expect(link).toHaveAttribute('aria-current', 'page');
+		await expect(page.getByRole('alert')).toHaveCount(1);
+	});
+
+	test('is reported once when its link is clicked twice while it loads', async ({ page }) => {
+		const graphView = await holdFile(page, 'js/ui/views/graph/graph-view.js');
+		await page.goto('./#/elements');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		await page.locator('.shell-nav a[href="#/graph"]').dblclick();
+		graphView.fail();
+		await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*graph-view\.js/);
+		await expect(page.getByRole('alert')).toHaveCount(1);
+	});
 });
 
 test('no view makes the page wider than the window', async ({ page }) => {

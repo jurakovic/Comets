@@ -175,15 +175,29 @@ export function createRouter({ routes, fallback, outlet, context }) {
 
 	/** @type {Promise<void>} settles when the latest navigation has, either way */
 	let latest = Promise.resolve();
+	/** whether the latest navigation failed, so that the route the hash names isn't the one shown */
+	let failed = false;
 
 	/**
 	 * @param {boolean} byNavigation
 	 * @returns {Promise<void>} rejects when the route's view fails to load
 	 */
 	function navigate(byNavigation) {
+		failed = false;
 		const going = go(byNavigation);
-		latest = going.then(() => {}, () => {});
+		const ticket = navigation;
+		latest = going.then(() => {}, () => { if (ticket === navigation) failed = true; });
 		return going;
+	}
+
+	/**
+	 * whether a click follows a link in this page to the address it is already at
+	 * @param {MouseEvent} event
+	 */
+	function followsToSame(event) {
+		// with a modifier the link opens elsewhere
+		if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
+		return event.target instanceof Element && event.target.closest('a')?.href === location.href;
 	}
 
 	/** @param {boolean} byNavigation */
@@ -245,7 +259,10 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		 * @returns {Promise<void>} rejects when its view fails to load, as a later navigation reports
 		 */
 		start() {
-			addEventListener('hashchange', () => { navigate(true).catch(reportError); });
+			const follow = () => { navigate(true).catch(reportError); };
+			addEventListener('hashchange', follow);
+			// a link to the hash already in the address fires no hashchange, but is to try a failed load again
+			addEventListener('click', event => { if (failed && followsToSame(event)) follow(); });
 			return navigate(false);
 		},
 		/** settles once no navigation is under way, counting those that begin while it waits */
