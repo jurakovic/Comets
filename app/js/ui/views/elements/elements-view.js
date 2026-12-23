@@ -27,7 +27,10 @@ export function createElementsView({ selection, notify, clock }) {
 	/** the text shown, with CRLF line endings */
 	let text = '';
 
-	/** the selection in the format chosen */
+	/**
+	 * the selection in the format chosen, written again as either changes and as the view shows; the
+	 * desktop writes it only as the format changes, so an open form keeps the text of an older selection
+	 */
 	function render() {
 		const { comets } = selection.state.get();
 		title.textContent = elementsTitle(format.value);
@@ -43,6 +46,10 @@ export function createElementsView({ selection, notify, clock }) {
 		output.scrollTo(0, 0);
 	}
 
+	/**
+	 * the text shown, as a file; nothing is said after it, where the desktop says "Export complete.",
+	 * since the page does not hear whether the browser saved the file
+	 */
 	function save() {
 		if (selection.state.get().comets.length === 0) return;
 		saveFile(elementsFileName(format.value, localPartsIn(clock.timeZone())(clock.now())), new Blob([text], { type: 'text/plain' }));
