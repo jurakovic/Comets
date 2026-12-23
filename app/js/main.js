@@ -80,7 +80,7 @@ followTheme(settings.settings);
 query('#nav').append(createNav(ROUTES, router.current, { update: lastUpdate }).element);
 query('#status').append(createStatus({ selection: selection.state, jobs }).element);
 // a view that fails to load is reported at once, and the start goes on
-router.start().catch(reportError);
+router.start();
 
 const { prompt, failures } = await startup.start();
 // a load that failed is reported, and the question is asked all the same
