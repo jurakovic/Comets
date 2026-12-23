@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { createComet } from '../../../../app/js/core/comets/comet.js';
 import { LONG_CALCULATION_STEPS } from '../../../../app/js/core/ephemeris/settings.js';
 import {
-	asksLongCalculation, calculationInput, canCalculate, cometsOf, fieldsOf, graphFileName, IMAGE_FORMATS, limitOf, settingsOf, typedLimit
+	asksLongCalculation, calculationInput, cometsOf, fieldsOf, graphFileName, IMAGE_FORMATS, limitOf, settingsOf, typedLimit
 } from '../../../../app/js/core/graph/form.js';
 import { defaultGraphSettings, validateGraphSettings } from '../../../../app/js/core/graph/settings.js';
-import { ALL_COMETS, NO_CHOICE } from '../../../../app/js/core/input/comet-picker.js';
+import { ALL_COMETS } from '../../../../app/js/core/input/comet-picker.js';
 
 /** @param {string} full */
 const comet = full => {
@@ -57,9 +57,7 @@ test('the fields of settings, and the settings of fields, both ways', () => {
 	assert.deepEqual(fieldsOf(typed).maximum, { checked: false, text: '20.5' });
 });
 
-test('Calculate runs over the chosen comet, or the list in multiple mode; not while nothing is chosen', () => {
-	assert.equal(canCalculate(NO_CHOICE), false);
-	assert.equal(canCalculate(ALL_COMETS), true);
+test('Calculate runs over the chosen comet, or the list in multiple mode', () => {
 	assert.deepEqual(cometsOf({ all: false, comet: b }, list), [b]);
 	assert.equal(cometsOf(ALL_COMETS, list), list.comets);
 });

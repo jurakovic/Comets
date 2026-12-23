@@ -166,6 +166,25 @@ test.describe('the sort menu', () => {
 		await expect(button).toBeFocused();
 	});
 
+	test('a key with a modifier is left to the browser, as Alt+Home is the home page; Shift+Tab closes it', async ({ page }) => {
+		await page.getByRole('button', { name: 'Sort by' }).click();
+		const menu = page.getByRole('menu', { name: 'Sort by' });
+		await expect(menu.getByRole('menuitemradio', { name: 'Designation' })).toBeFocused();
+		// from the second entry, each key would move the focus
+		await page.keyboard.press('ArrowDown');
+		const second = menu.getByRole('menuitemradio', { name: 'Discoverer' });
+		for (const modifier of MODIFIERS) {
+			for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+				expect(await takesKey(second, { key, [modifier]: true }), `${modifier} ${key}`).toBe(false);
+			}
+		}
+		await expect(second).toBeFocused();
+		expect(await takesKey(second, { key: 'Home' })).toBe(true);
+		await expect(menu.getByRole('menuitemradio', { name: 'Designation' })).toBeFocused();
+		await page.keyboard.press('Shift+Tab');
+		await expect(menu).toBeHidden();
+	});
+
 	test('stays within the window', async ({ page }) => {
 		await page.getByRole('button', { name: 'Sort by' }).click();
 		const box = await page.getByRole('menu', { name: 'Sort by' }).boundingBox();

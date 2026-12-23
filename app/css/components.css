@@ -1,6 +1,6 @@
 /* The shared components: menus and the sort menu, buttons, number and text fields, the date picker
-   and its editor, the filters panel, the comet picker and its Filter dialog, the result tabs and
-   the calculation tabs. */
+   and its editor, the filters panel, the comet picker and its Filter dialog, the result tabs, the
+   calculation tabs and the calculation form. */
 .menu {
 	display: inline-block;
 }
@@ -457,4 +457,106 @@ a.button {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-2);
+}
+
+/* the calculation form: its groups side by side where they fit */
+.calculation-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.calculation-form__groups {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: var(--space-3);
+}
+
+.calculation-form__group {
+	min-width: 0;
+	margin: 0;
+	padding: var(--space-2) var(--space-3) var(--space-3);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+}
+
+.calculation-form__group legend {
+	padding: 0 var(--space-1);
+	color: var(--color-muted);
+}
+
+.calculation-form__group--comet {
+	flex: 1 1 100%;
+}
+
+.calculation-form__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.calculation-form__row + .calculation-form__row {
+	margin-top: var(--space-2);
+}
+
+.calculation-form__label {
+	min-width: 3rem;
+}
+
+.calculation-form__check {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.calculation-form__box {
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	accent-color: var(--color-accent);
+}
+
+/* a checkbox, then its number field, over its error */
+.calculation-form__checked-number {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--space-1) var(--space-4);
+}
+
+.calculation-form__checked-number + .calculation-form__checked-number {
+	margin-top: var(--space-2);
+}
+
+.calculation-form__number {
+	width: 7ch;
+	text-align: right;
+}
+
+.calculation-form__error {
+	grid-column: 1 / -1;
+	flex-basis: 100%;
+	margin: 0;
+	color: var(--color-error);
+}
+
+.calculation-form__editing {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	margin: 0;
+}
+
+.calculation-form__actions {
+	display: flex;
+	gap: var(--space-2);
+}
+
+@media (width < 720px) {
+	.calculation-form__group {
+		flex: 1 1 100%;
+	}
 }

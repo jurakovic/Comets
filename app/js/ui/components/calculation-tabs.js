@@ -1,22 +1,9 @@
-// Calculation tabs: result tabs whose first tab is a settings form. They run its calculation, one
-// at a time, open each result in a tab under its toolbar, and keep the new form while the form
+// Calculation tabs: result tabs whose first tab is a calculation form. They run its calculation,
+// one at a time, open each result in a tab under its toolbar, and keep the new form while the form
 // edits a result. The Ephemeris and Graph views are these. INTERNALS.md, How the UI is written.
 import { el } from '../dom.js';
 import { isAbort } from '../shell/errors.js';
 import { createResultTabs } from './result-tabs.js';
-
-/**
- * the settings form, as the tabs use it; its owner makes it, with buttons that call run, cancel and
- * stopEditing here
- * @template Draft
- * @typedef {object} CalculationForm
- * @property {HTMLElement} element
- * @property {() => Draft} draft what the form holds now
- * @property {(draft: Draft) => void} fill shows a draft
- * @property {() => void} closePopups closes the dialog or menu open over the form, if one is
- * @property {(running: boolean) => void} setRunning whether a calculation runs
- * @property {(title: string | null) => void} setEditing the result Calculate replaces; null for a new one
- */
 
 /**
  * what a calculation gives, with whatever else its owner's actions need
@@ -51,7 +38,8 @@ import { createResultTabs } from './result-tabs.js';
  * @template Draft
  * @template {CalculationResult} Result
  * @param {object} options
- * @param {CalculationForm<Draft>} options.form
+ * @param {import('./calculation-form.js').CalculationForm<Draft>} options.form its owner makes it, with
+ *   buttons that call run, cancel and stopEditing here
  * @param {ReadonlyArray<ResultAction<Result>>} options.actions between Edit settings and Close
  * @param {(result: Result) => void} [options.onRemove] a result replaced or closed
  * @returns {CalculationTabs<Draft, Result>}
