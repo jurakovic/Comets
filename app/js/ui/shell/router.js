@@ -209,6 +209,9 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		return going;
 	}
 
+	/** shows the route the hash names now, a failure reported */
+	const follow = () => { navigate(true).catch(reportError); };
+
 	/**
 	 * whether a click follows a link in this page to the address it is already at
 	 * @param {MouseEvent} event
@@ -270,11 +273,19 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		 * @returns {Promise<void>} rejects when its view fails to load, as a later navigation reports
 		 */
 		start() {
-			const follow = () => { navigate(true).catch(reportError); };
 			addEventListener('hashchange', follow);
 			// a link to the hash already in the address fires no hashchange, but is to try a failed load again
 			addEventListener('click', event => { if (failed && followsToSame(event)) follow(); });
 			return navigate(false);
+		},
+		/**
+		 * navigates to a route, as a link to it does: by the hash, or, where the address already has it, by
+		 * trying a failed load again
+		 * @param {string} hash
+		 */
+		open(hash) {
+			if (location.hash !== hash) location.hash = hash;
+			else if (failed) follow();
 		},
 		/** settles once no navigation is under way, counting those that begin while it waits */
 		async idle() {

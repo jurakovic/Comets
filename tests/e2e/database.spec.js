@@ -27,7 +27,7 @@ test('an empty database has nothing to delete, and offers the download, which op
 	await expect(viewOf(page).getByText('The database is empty.')).toBeVisible();
 	await expect(listOf(page)).toBeHidden();
 	await expect(viewOf(page).getByRole('button', { name: 'Delete' })).toBeDisabled();
-	await viewOf(page).getByRole('button', { name: 'Download comet elements' }).click();
+	await viewOf(page).getByRole('link', { name: 'Download comet elements' }).click();
 	await expect(page).toHaveURL(/#\/update\?download$/);
 	const dialog = page.getByRole('dialog', { name: 'Update' });
 	await expect(dialog.locator('.update-view__counts')).toHaveText('34, 0, 0; 34');
@@ -35,6 +35,23 @@ test('an empty database has nothing to delete, and offers the download, which op
 	await dialog.getByRole('button', { name: 'Import' }).click();
 	await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
 	await expect(listOf(page).getByRole('option')).toHaveCount(34);
+});
+
+test.describe(() => {
+	test.use({ expectedErrors: /Failed to load resource|dynamically imported module/ });
+
+	test('the empty database\'s download opens Update and starts it when clicked again after Update failed to load', async ({ page }) => {
+		await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: SAMPLE }));
+		await page.route('**/js/ui/views/update/update-view.js', route => route.abort(), { times: 1 });
+		await page.goto('./');
+		const download = viewOf(page).getByRole('link', { name: 'Download comet elements' });
+		await download.click();
+		await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*update-view\.js/);
+		await expect(page).toHaveURL(/#\/update\?download$/);
+		await download.click();
+		await expect(page.getByRole('dialog', { name: 'Update' }).locator('.update-view__counts')).toHaveText('34, 0, 0; 34');
+		await expect(page.getByRole('alert')).toHaveCount(1);
+	});
 });
 
 test.describe('with the sample collection', () => {

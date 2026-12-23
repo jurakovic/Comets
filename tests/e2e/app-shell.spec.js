@@ -206,6 +206,23 @@ test.describe('a view that fails to load at start-up', () => {
 		await expect(page.getByRole('alertdialog')).toBeVisible();
 		await expect(page.getByRole('alert')).toHaveCount(1);
 	});
+
+	test('Yes to the question opens Update again when it failed to load from the same address', async ({ page }) => {
+		await page.clock.setFixedTime(NOW);
+		await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: SAMPLE }));
+		await seed(page, { settings: { lastUpdateDate: '2026-10-08T12:00:00.000Z' } });
+		await page.route('**/js/ui/views/update/update-view.js', route => route.abort(), { times: 1 });
+		// the app loaded anew at the address an earlier Yes left: from another page, since a change of the
+		// hash alone loads nothing
+		await page.goto('about:blank');
+		await page.goto('./#/update?automatic');
+		await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*update-view\.js/);
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
+		const update = page.getByRole('dialog', { name: 'Update' });
+		await expect(update.locator('.update-view__counts')).toHaveText('34, 0, 0; 34');
+		await expect(update.getByLabel('Choose file')).toBeDisabled();
+		await expect(page.getByRole('alert')).toHaveCount(1);
+	});
 });
 
 test('a fifth notice pushes out the oldest information notice, or the oldest error when all four are errors', async ({ page }) => {

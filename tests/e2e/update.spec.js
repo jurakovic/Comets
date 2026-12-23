@@ -73,7 +73,7 @@ test('before the stored database has loaded: no empty state, and an Import waits
 	await expect(view.getByRole('heading', { level: 1 })).toHaveText('Database');
 	await expect(view).toHaveAttribute('aria-busy', 'true');
 	await expect(view.getByText('The database is empty.')).toBeHidden();
-	await expect(view.getByRole('button', { name: 'Download comet elements' })).toBeHidden();
+	await expect(view.getByRole('link', { name: 'Download comet elements' })).toBeHidden();
 
 	await page.goto('./#/update');
 	const dialog = dialogOf(page);

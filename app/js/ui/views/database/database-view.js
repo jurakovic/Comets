@@ -52,9 +52,9 @@ export function createDatabaseView({ selection, database, settings, observations
 	const filtersButton = el('button', { type: 'button', class: 'button', 'aria-expanded': 'false', 'aria-controls': filters.element.id }, 'Filters ', filtersArrow);
 	const resetButton = el('button', { type: 'button', class: 'button' }, 'Reset');
 	const deleteButton = el('button', { type: 'button', class: 'button' }, 'Delete');
-	const downloadButton = el('button', { type: 'button', class: 'button button--primary' }, DOWNLOAD_ACTION);
+	const downloadLink = el('a', { class: 'button button--primary', href: DOWNLOAD_ROUTE }, DOWNLOAD_ACTION);
 	const empty = el('div', { class: 'database-view__empty', hidden: true },
-		el('p', {}, 'The database is empty.'), downloadButton);
+		el('p', {}, 'The database is empty.'), downloadLink);
 	const body = el('div', { class: 'database-view__body' }, list.element, details.element, filters.element);
 	// focusable, so that a click on an empty part of the view keeps the focus in it, where Esc closes
 	// the filters panel, rather than on the body
@@ -152,7 +152,6 @@ export function createDatabaseView({ selection, database, settings, observations
 	});
 	resetButton.addEventListener('click', () => selection.reset());
 	deleteButton.addEventListener('click', () => { remove(); });
-	downloadButton.addEventListener('click', () => { location.hash = DOWNLOAD_ROUTE; });
 
 	/** @type {(() => void) | null} */
 	let unsubscribe = null;
