@@ -104,7 +104,9 @@ export function createMenu({ label, name, entries, className = '' }) {
 			Home: () => 0,
 			End: () => all.length - 1
 		};
-		if (event.key in moves && all.length > 0) {
+		// an arrow, Home or End with a modifier is the browser's, as Alt+Home is the home page
+		const held = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+		if (event.key in moves && !held && all.length > 0) {
 			event.preventDefault();
 			all[moves[event.key]()].focus();
 		} else if (event.key === 'Escape') {
