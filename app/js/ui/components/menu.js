@@ -1,7 +1,7 @@
 // A menu under a button: a popover whose entries are built each time it opens, with the arrow
 // keys, Home and End among them, Esc to close, and focus back on the button. The sort menu, the
 // date presets and the comet picker's quick select are menus. INTERNALS.md, How the UI is written.
-import { el } from '../dom.js';
+import { el, modifierHeld } from '../dom.js';
 
 /**
  * an entry: an action, a choice marked when it is the current one (`checked`), or a separator
@@ -105,8 +105,7 @@ export function createMenu({ label, name, entries, className = '' }) {
 			End: () => all.length - 1
 		};
 		// an arrow, Home or End with a modifier is the browser's, as Alt+Home is the home page
-		const held = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
-		if (event.key in moves && !held && all.length > 0) {
+		if (event.key in moves && !modifierHeld(event) && all.length > 0) {
 			event.preventDefault();
 			all[moves[event.key]()].focus();
 		} else if (event.key === 'Escape') {

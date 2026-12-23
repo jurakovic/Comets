@@ -1,7 +1,7 @@
 // A comet's details: the Ephemeris tab (first) with its live block, and the Orbital elements tab
 // with JPL Info. What the rows say is core/comets/details.js. INTERNALS.md, Views.
 import { elementsRows, jplUrl, perihelionRows } from '../../../core/comets/details.js';
-import { el } from '../../dom.js';
+import { el, modifierHeld } from '../../dom.js';
 import { createLiveEphemeris } from './live-ephemeris.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
@@ -76,7 +76,7 @@ export function createCometDetails({ value, clock, observer }) {
 	tabs.forEach(({ tab }, index) => tab.addEventListener('click', () => choose(index)));
 	tablist.addEventListener('keydown', event => {
 		// a combination is the browser's, as Alt+← is Back
-		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (modifierHeld(event)) return;
 		/** @type {Record<string, () => number>} */
 		const moves = { ArrowRight: () => active + 1, ArrowLeft: () => active - 1, Home: () => 0, End: () => tabs.length - 1 };
 		const move = moves[event.key];

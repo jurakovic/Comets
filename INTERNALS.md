@@ -29,7 +29,7 @@ app/                        the web app, served as is (GitHub Pages: /Comets/app
     adapters/               ports implemented with browser APIs (storage, fetch, files, worker, clock, geolocation)
     workers/                Worker entry points
     ui/                     everything that touches the DOM
-      dom.js                small DOM helpers (el, query, saveFile)
+      dom.js                small DOM helpers (el, query, modifierHeld, saveFile)
       shell/                router, routes, context, navigation, last update, status area, dialogs, notifications, errors, theme, shortcuts
       components/           number field, date picker and its editor and presets, menu, sort menu, modal, filters panel, comet picker, result tabs, calculation tabs, calculation form
       views/                one folder per built view (database, ephemeris, graph, elements, update, settings, help), and the placeholder view
@@ -217,7 +217,7 @@ Ephemerides and graphs over many comets run off the main thread.
 
 | Level | Runs | Checks |
 |---|---|---|
-| Unit | `node --test "tests/unit/**/*.test.js"` | `lib/`, `core/`, `services/` with fakes from `tests/helpers/fakes.js`, the adapters with fake storage and fetch, the router's and shortcuts' pure parts |
+| Unit | `node --test "tests/unit/**/*.test.js"` | `lib/`, `core/`, `services/` with fakes from `tests/helpers/fakes.js`, the adapters with fake storage and fetch, the pure parts of the router, the shortcuts and the DOM helpers |
 | Vectors | `node --test "tests/vectors/**/*.test.js"` | every file of `tests/vectors/data` within its [tolerances](#tolerances); the ephemeris and graph jobs also through the `rpc` protocol |
 | End to end | Playwright: `npm run test:e2e` | the app in Chromium on a desktop and a Pixel 7, offline |
 | Screenshots | Playwright: `npm run screenshots` | every view in both themes at desktop and phone size over the sample collection at a fixed instant, with the empty database, the Orbital elements tab, the filters panel, the Update preview, the import result browser, and the Ephemeris and Graph views' errors and a result, written to `test-results/screenshots/` |
