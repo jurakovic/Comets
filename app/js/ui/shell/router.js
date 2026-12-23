@@ -36,17 +36,20 @@ export function parseRoute(hash, keys, fallback) {
 }
 
 /**
- * how many history entries back from a dialog route's the last view's is, or 0 where the app has none before
+ * how many history entries back from a dialog route's the last view's is, or 0 where the app has none
+ * before, or it names another view than the one under the dialog
  * @param {readonly Pick<NavigationHistoryEntry, 'url' | 'sameDocument'>[]} entries oldest first
  * @param {number} current the index of the one shown
  * @param {(hash: string) => boolean} isDialog whether a hash names a dialog route
+ * @param {(hash: string) => boolean} isUnder whether a hash names the view under the dialog
  */
-export function entriesToView(entries, current, isDialog) {
+export function entriesToView(entries, current, isDialog, isUnder) {
 	for (let at = current - 1; at >= 0; at--) {
 		const { url, sameDocument } = entries[at];
 		// going back to another document's would leave the app
 		if (!sameDocument || !url) return 0;
-		if (!isDialog(new URL(url).hash)) return current - at;
+		const { hash } = new URL(url);
+		if (!isDialog(hash)) return isUnder(hash) ? current - at : 0;
 	}
 	return 0;
 }
@@ -62,6 +65,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	const keys = routes.map(route => route.key);
 	/** @type {Map<string, Promise<View>>} */
 	const views = new Map();
+	/** @type {Map<string, number>} how many loads of each route's view have failed */
+	const failures = new Map();
 	const current = createStore(/** @type {string | null} */ (null));
 	/** @type {View | null} the view in the outlet */
 	let shown = null;
@@ -71,11 +76,12 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	let underlying = fallback;
 	/** @type {{ key: string, params: URLSearchParams } | null} the view navigated to last, until it shows */
 	let coming = null;
-	// whether a navigation from a view opened the dialog route, so that leaving it goes back to a view's
-	// entry, where there is one before; otherwise leaving it replaces the hash
+	// whether a navigation from a view opened the dialog route, so that leaving it goes back to the entry
+	// of the view under it, where that is the last view's before; otherwise leaving it replaces the hash
 	let returnable = false;
 	// whether leaving the dialog route is under way: by Back, which is asynchronous, and a second Back
-	// would go one entry too far, or by a navigation to a view, which closes it once that view shows.
+	// would go one entry too far, or by a navigation to a view, which closes it once that view shows,
+	// unless Esc has closed the <dialog> itself before.
 	// It stays set while a view is shown, until the next navigation to a dialog route, so it means
 	// something only while one is open
 	let leaving = false;
@@ -86,8 +92,9 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		let view = views.get(route.key);
 		if (!view) {
 			// a failed load is not kept, so the next visit tries again
-			view = route.load(context).catch(error => {
+			view = route.load(context, failures.get(route.key)).catch(error => {
 				views.delete(route.key);
+				failures.set(route.key, (failures.get(route.key) ?? 0) + 1);
 				throw error;
 			});
 			views.set(route.key, view);
@@ -138,17 +145,20 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	}
 
 	/** @param {string} hash */
-	const isDialog = hash => Boolean(routeOf(parseRoute(hash, keys, fallback).key).overlay);
+	const keyOf = hash => parseRoute(hash, keys, fallback).key;
 
 	/**
-	 * how many history entries back from the dialog route's the last view's is, or 0 where there is none.
-	 * The browser's own list tells it, since no hashchange tells every entry: a navigation to the dialog's
-	 * own URL fires none, though in Chromium one that an extension or a test makes adds an entry
+	 * how many history entries back from the dialog route's the last view's is, or 0 where there is none or
+	 * another view is under the dialog, as when that one failed to load, or Back opened the dialog from a
+	 * later view. The browser's own list tells it, since no hashchange tells every entry: a navigation to
+	 * the dialog's own URL fires none, though in Chromium one that an extension or a test makes adds an entry
 	 */
 	function entriesBack() {
 		const list = /** @type {Window & { navigation?: HistoryList }} */ (window).navigation;
 		// a browser without the list has none to go back to
-		return list?.currentEntry ? entriesToView(list.entries(), list.currentEntry.index, isDialog) : 0;
+		if (!list?.currentEntry) return 0;
+		return entriesToView(list.entries(), list.currentEntry.index,
+			hash => Boolean(routeOf(keyOf(hash)).overlay), hash => keyOf(hash) === underlying);
 	}
 
 	function closeOverlay() {
@@ -167,17 +177,52 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		current.set(key);
 	}
 
+	/**
+	 * the view a navigation loads; if it fails to load, the route shown is that of the view in the outlet, and
+	 * a dialog route over it closes
+	 * @param {Promise<View>} loading
+	 * @param {number} ticket the navigation's
+	 */
+	async function arrived(loading, ticket) {
+		try {
+			return await loading;
+		} catch (error) {
+			if (shown && ticket === navigation) {
+				closeOverlay();
+				announce(underlying);
+			}
+			throw error;
+		}
+	}
+
 	/** @type {Promise<void>} settles when the latest navigation has, either way */
 	let latest = Promise.resolve();
+	/** whether the latest navigation failed, so that the route the hash names isn't the one shown */
+	let failed = false;
 
 	/**
 	 * @param {boolean} byNavigation
 	 * @returns {Promise<void>} rejects when the route's view fails to load
 	 */
 	function navigate(byNavigation) {
+		failed = false;
 		const going = go(byNavigation);
-		latest = going.then(() => {}, () => {});
+		const ticket = navigation;
+		latest = going.then(() => {}, () => { if (ticket === navigation) failed = true; });
 		return going;
+	}
+
+	/** shows the route the hash names now, a failure reported */
+	const follow = () => { navigate(true).catch(reportError); };
+
+	/**
+	 * whether a click follows a link in this page to the address it is already at
+	 * @param {MouseEvent} event
+	 */
+	function followsToSame(event) {
+		// with a modifier the link opens elsewhere
+		if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
+		return event.target instanceof Element && event.target.closest('a')?.href === location.href;
 	}
 
 	/** @param {boolean} byNavigation */
@@ -187,16 +232,19 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		const route = routeOf(key);
 		const previous = current.get();
 		const ticket = ++navigation;
+		const loading = viewOf(route);
 		if (route.overlay) {
 			leaving = false;
-			const [view, under] = await Promise.all([viewOf(route), viewUnder()]);
-			// a later navigation has begun
-			if (ticket !== navigation) return;
-			if (under) {
+			// the view under the dialog shows with it, and also when the dialog itself fails to load
+			const [under] = await Promise.all([viewUnder(), loading.catch(() => {})]);
+			if (under && ticket === navigation) {
 				showInOutlet(under.view, under.params);
 				underlying = under.key;
 				coming = null;
 			}
+			const view = await arrived(loading, ticket);
+			// a later navigation has begun
+			if (ticket !== navigation) return;
 			if (overlay !== view) {
 				// from a view: the one overtaken, the one shown, or one that failed to load since
 				returnable = byNavigation && (under?.overtaken || (previous !== null && !routeOf(previous).overlay));
@@ -208,18 +256,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		} else {
 			leaving = true;
 			coming = { key, params };
-			/** @type {View} */
-			let view;
-			try {
-				view = await viewOf(route);
-			} catch (error) {
-				// the dialog route is left all the same, for the view under it
-				if (overlay && ticket === navigation) {
-					closeOverlay();
-					announce(underlying);
-				}
-				throw error;
-			}
+			const view = await arrived(loading, ticket);
 			if (ticket !== navigation) return;
 			closeOverlay();
 			showInOutlet(view, params);
@@ -239,8 +276,19 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		 * @returns {Promise<void>} rejects when its view fails to load, as a later navigation reports
 		 */
 		start() {
-			addEventListener('hashchange', () => { navigate(true).catch(reportError); });
+			addEventListener('hashchange', follow);
+			// a link to the hash already in the address fires no hashchange, but is to try a failed load again
+			addEventListener('click', event => { if (failed && followsToSame(event)) follow(); });
 			return navigate(false);
+		},
+		/**
+		 * navigates to a route, as a link to it does: by the hash, or, where the address already has it, by
+		 * trying a failed load again
+		 * @param {string} hash
+		 */
+		open(hash) {
+			if (location.hash !== hash) location.hash = hash;
+			else if (failed) follow();
 		},
 		/** settles once no navigation is under way, counting those that begin while it waits */
 		async idle() {
@@ -252,9 +300,9 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			} while (awaited !== latest);
 		},
 		/**
-		 * leaves a dialog route for the view under it: Back to the last view's entry, past every one of the
-		 * dialog route's, when a navigation from a view opened it and there is one before, otherwise by
-		 * replacing the hash
+		 * leaves a dialog route for the view under it: Back to that view's entry, past every one of the
+		 * dialog route's, when a navigation from a view opened it and the last view's entry before is that
+		 * view's, otherwise by replacing the hash. While leaving it is under way, it does nothing
 		 */
 		leaveOverlay() {
 			if (!overlay || leaving) return;
