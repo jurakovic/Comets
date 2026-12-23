@@ -173,6 +173,24 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		current.set(key);
 	}
 
+	/**
+	 * the view a navigation loads; if it fails to load, the route shown is that of the view in the outlet, and
+	 * a dialog route over it closes
+	 * @param {Promise<View>} loading
+	 * @param {number} ticket the navigation's
+	 */
+	async function arrived(loading, ticket) {
+		try {
+			return await loading;
+		} catch (error) {
+			if (shown && ticket === navigation) {
+				closeOverlay();
+				announce(underlying);
+			}
+			throw error;
+		}
+	}
+
 	/** @type {Promise<void>} settles when the latest navigation has, either way */
 	let latest = Promise.resolve();
 	/** whether the latest navigation failed, so that the route the hash names isn't the one shown */
@@ -207,16 +225,19 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		const route = routeOf(key);
 		const previous = current.get();
 		const ticket = ++navigation;
+		const loading = viewOf(route);
 		if (route.overlay) {
 			leaving = false;
-			const [view, under] = await Promise.all([viewOf(route), viewUnder()]);
-			// a later navigation has begun
-			if (ticket !== navigation) return;
-			if (under) {
+			// the view under the dialog shows with it, and also when the dialog itself fails to load
+			const [under] = await Promise.all([viewUnder(), loading.catch(() => {})]);
+			if (under && ticket === navigation) {
 				showInOutlet(under.view, under.params);
 				underlying = under.key;
 				coming = null;
 			}
+			const view = await arrived(loading, ticket);
+			// a later navigation has begun
+			if (ticket !== navigation) return;
 			if (overlay !== view) {
 				// from a view: the one overtaken, the one shown, or one that failed to load since
 				returnable = byNavigation && (under?.overtaken || (previous !== null && !routeOf(previous).overlay));
@@ -228,18 +249,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		} else {
 			leaving = true;
 			coming = { key, params };
-			/** @type {View} */
-			let view;
-			try {
-				view = await viewOf(route);
-			} catch (error) {
-				// the dialog route is left all the same, for the view under it
-				if (overlay && ticket === navigation) {
-					closeOverlay();
-					announce(underlying);
-				}
-				throw error;
-			}
+			const view = await arrived(loading, ticket);
 			if (ticket !== navigation) return;
 			closeOverlay();
 			showInOutlet(view, params);

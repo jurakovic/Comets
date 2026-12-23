@@ -319,6 +319,32 @@ for (const starting of [false, true]) {
 test.describe(() => {
 	test.use({ expectedErrors: /Failed to load resource|dynamically imported module/ });
 
+	for (const starting of [false, true]) {
+		const from = starting ? 'as the app starts on it' : 'over a view still loading';
+		const [key, title] = starting ? ['database', 'Database'] : ['graph', 'Graph'];
+
+		test(`the dialog that fails to load ${from}: the view under it shows without it, and its link tries again`, async ({ page }) => {
+			await page.route('**/js/ui/views/update/update-view.js', route => route.abort(), { times: 1 });
+			if (starting) await page.goto('./#/update');
+			else (await openOverLoadingGraph(page, true)).land();
+			const under = page.locator(`[data-view="${key}"]`);
+			const link = page.locator('.shell-nav a[href="#/update"]');
+			await expect(under).toBeVisible();
+			await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*update-view\.js/);
+			await expect(page.locator(`.shell-nav a[href="#/${key}"]`)).toHaveAttribute('aria-current', 'page');
+			await expect(page).toHaveTitle(`${title} - Comets`);
+			await link.click();
+			const dialog = dialogOf(page);
+			await expect(dialog).toBeVisible();
+			await expect(link).toHaveAttribute('aria-current', 'page');
+			await dialog.getByRole('button', { name: 'Close' }).click();
+			await expect(dialog).toBeHidden();
+			await expect(page).toHaveURL(new RegExp(`#/${key}$`));
+			await expect(under).toBeVisible();
+			await expect(page.getByRole('alert')).toHaveCount(1);
+		});
+	}
+
 	test('a view navigated to from the dialog that fails to load closes it, for the view under it', async ({ page }) => {
 		await page.route('**/js/ui/views/graph/graph-view.js', route => route.abort());
 		await page.goto('./#/elements');
