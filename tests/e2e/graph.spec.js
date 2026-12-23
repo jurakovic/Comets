@@ -341,7 +341,7 @@ test('a tab per result; Edit settings, then Calculate replaces the tab; New grap
 	const view = await open(page);
 	const combo = comboOf(view);
 	const calculate = view.getByRole('button', { name: 'Calculate' });
-	const editing = view.locator('.graph-form__editing');
+	const editing = view.locator('.calculation-form__editing');
 	await calculate.click();
 	await expect(tabsOf(view)).toHaveText(['Settings', `Magnitude graph - ${BRIGHTEST}`]);
 	await expect(view.getByRole('img', { name: `Magnitude, ${BRIGHTEST}`, exact: true })).toBeVisible();
@@ -495,7 +495,7 @@ test('closing the tab being edited goes back to the new form', async ({ page }) 
 	await comboOf(view).selectOption({ label: '2P/Encke' });
 	await tabsOf(view).nth(1).click();
 	await view.getByRole('button', { name: 'Close' }).click();
-	await expect(view.locator('.graph-form__editing')).toBeHidden();
+	await expect(view.locator('.calculation-form__editing')).toBeHidden();
 	expect(await shownOf(comboOf(view))).toBe(BRIGHTEST);
 });
 
@@ -538,7 +538,7 @@ test('the kept new form and a result\'s settings are read again over the databas
 	await expect(tabsOf(view)).toHaveText(['Settings', 'Magnitude graph - 1P/Halley']);
 	// the new form, which chose 1P too, is kept while the result is edited
 	await view.getByRole('button', { name: 'Edit settings' }).click();
-	await expect(view.locator('.graph-form__editing')).toBeVisible();
+	await expect(view.locator('.calculation-form__editing')).toBeVisible();
 
 	await page.locator('.shell-nav a[href="#/database"]').click();
 	const database = page.locator('[data-view="database"]');
@@ -553,7 +553,7 @@ test('the kept new form and a result\'s settings are read again over the databas
 
 	// New graph: the kept form, read again
 	await view.getByRole('button', { name: 'New graph' }).click();
-	await expect(view.locator('.graph-form__editing')).toBeHidden();
+	await expect(view.locator('.calculation-form__editing')).toBeHidden();
 	await expect(combo.getByRole('option')).toHaveCount(34);
 	await expect(halley).toHaveCount(0);
 	expect(await shownOf(combo)).toBe(BRIGHTEST);

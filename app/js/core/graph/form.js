@@ -7,8 +7,8 @@ import { numberOf } from '../input/number.js';
 import { instantToJd } from '../time/julian.js';
 import { graphCalculationSteps } from './settings.js';
 
-// Calculate waits for a choice, and runs over the comets it chooses, as for an ephemeris
-export { canCalculate, cometsOf } from '../ephemeris/form.js';
+// Calculate runs over the comets the choice gives, as for an ephemeris
+export { cometsOf } from '../ephemeris/form.js';
 
 /** @typedef {import('./settings.js').GraphSettings} GraphSettings */
 /** @typedef {import('./settings.js').LineOption} LineOption */
