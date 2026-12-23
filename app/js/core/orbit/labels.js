@@ -14,7 +14,8 @@ import { passesDateFilter } from './date-filter.js';
  * @property {number} x of the end it is aligned by, CSS pixels from the left of the canvas
  * @property {number} y of its top, CSS pixels from the top of the canvas
  * @property {'left' | 'right'} align
- * @property {'name' | 'info'} font of a body's name, or of the info texts
+ * @property {'name' | 'info' | 'axis'} font of a body's name, of the info texts, or of the name of
+ *   an axis' end
  * @property {string} color `#RRGGBB`
  */
 
