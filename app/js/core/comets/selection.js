@@ -1,5 +1,5 @@
-// Quick selection in the comet pickers (`GetCometBySelectionType`), and which comet stays selected
-// when a picker gets a new list.
+// Quick selection in the comet pickers (`GetCometBySelectionType`), and which comet of a new list is
+// the one chosen before.
 import { sameComet } from './comet.js';
 import { compareNumbers } from './sort.js';
 
@@ -55,9 +55,20 @@ export function quickSelect(comets, key, value, nowJd) {
 }
 
 /**
- * the comet a picker selects when it gets a new list: the one selected before, as the equal comet
- * in the list or, after an import changed its elements, the first with its full name, where the
- * desktop looks only for an equal one; otherwise the brightest
+ * a comet as a list has it, maybe as another record, since an import replaces the records: the
+ * equal comet or, when the import changed its elements, the first with its full name, where the
+ * desktop looks only for an equal one
+ * @param {ReadonlyArray<Comet>} comets
+ * @param {Comet} comet
+ * @returns {Comet | undefined} the list's own record
+ */
+export function findComet(comets, comet) {
+	return comets.find(other => sameComet(other, comet)) ?? comets.find(other => other.full === comet.full);
+}
+
+/**
+ * the comet a picker selects when it gets a new list: the one selected before, as the list has it
+ * (findComet); otherwise the brightest
  * @param {ReadonlyArray<Comet>} comets
  * @param {Comet | null} previous
  * @param {ValueAccessor} value
@@ -65,7 +76,7 @@ export function quickSelect(comets, key, value, nowJd) {
  * @returns {Comet | null} the list's own record; null for an empty list
  */
 export function rebindSelection(comets, previous, value, nowJd) {
-	const kept = previous && (comets.find(comet => sameComet(comet, previous)) ?? comets.find(comet => comet.full === previous.full));
+	const kept = previous && findComet(comets, previous);
 	return kept ?? quickSelect(comets, 'Brightest', value, nowJd);
 }
 
