@@ -44,8 +44,22 @@ test('a view is created once and kept', async ({ page }) => {
 test.describe('a view that fails to load', () => {
 	test.use({ expectedErrors: /Failed to load resource|dynamically imported module/ });
 
+	test('is tried again after each failure', async ({ page }) => {
+		await page.route('**/js/ui/views/graph/graph-view.js*', route => route.abort(), { times: 2 });
+		await page.goto('./#/elements');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		const link = page.locator('.shell-nav a[href="#/graph"]');
+		await link.click();
+		await expect(page.getByRole('alert')).toHaveCount(1);
+		await link.click();
+		await expect(page.getByRole('alert')).toHaveCount(2);
+		await link.click();
+		await expect(page.locator('[data-view="graph"]')).toBeVisible();
+	});
+
 	test('leaves the view before it shown, and its link clicked again tries again', async ({ page }) => {
-		await page.route('**/js/ui/views/graph/graph-view.js', route => route.abort(), { times: 1 });
+		// the module's own address fails every time, as in a browser that keeps a failed import()
+		await page.route('**/js/ui/views/graph/graph-view.js', route => route.abort());
 		await page.goto('./#/elements');
 		await expect(page.locator('[data-view="elements"]')).toBeVisible();
 		const link = page.locator('.shell-nav a[href="#/graph"]');

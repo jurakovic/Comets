@@ -65,6 +65,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	const keys = routes.map(route => route.key);
 	/** @type {Map<string, Promise<View>>} */
 	const views = new Map();
+	/** @type {Map<string, number>} how many loads of each route's view have failed */
+	const failures = new Map();
 	const current = createStore(/** @type {string | null} */ (null));
 	/** @type {View | null} the view in the outlet */
 	let shown = null;
@@ -90,8 +92,9 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		let view = views.get(route.key);
 		if (!view) {
 			// a failed load is not kept, so the next visit tries again
-			view = route.load(context).catch(error => {
+			view = route.load(context, failures.get(route.key)).catch(error => {
 				views.delete(route.key);
+				failures.set(route.key, (failures.get(route.key) ?? 0) + 1);
 				throw error;
 			});
 			views.set(route.key, view);
