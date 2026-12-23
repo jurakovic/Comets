@@ -441,12 +441,34 @@ test('Close while a view navigated to from the dialog loads leaves for that view
 	page.on('load', () => { loads += 1; });
 	await page.goto('./#/graph');
 	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeVisible();
 	graphView.land();
 	await expect(page.locator('[data-view="graph"]')).toBeVisible();
 	await expect(dialog).toBeHidden();
 	await expect(page).toHaveURL(/#\/graph$/);
 	await expect(page).toHaveTitle('Graph - Comets');
 	expect(loads, 'reloads of the page').toBe(0);
+});
+
+test('Esc while a view navigated to from the dialog loads closes the dialog at once, and the route follows when that view shows', async ({ page }) => {
+	const graphView = await holdFile(page, 'js/ui/views/graph/graph-view.js');
+	await page.goto('./#/elements');
+	await page.locator('.shell-nav a[href="#/update"]').click();
+	const dialog = dialogOf(page);
+	await expect(dialog).toBeVisible();
+	await page.goto('./#/graph');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(page.locator('[data-view="elements"]')).toBeVisible();
+	await expect(page).toHaveURL(/#\/graph$/);
+	await expect(page).toHaveTitle('Update - Comets');
+	await expect(page.locator('.shell-nav a[href="#/update"]')).toHaveAttribute('aria-current', 'page');
+	graphView.land();
+	await expect(page.locator('[data-view="graph"]')).toBeVisible();
+	await expect(page.locator('[data-view="elements"]')).toBeHidden();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/#\/graph$/);
+	await expect(page).toHaveTitle('Graph - Comets');
 });
 
 test('the dialog navigated to again while a view navigated to from it loads: one Close goes back to that view', async ({ page }) => {
