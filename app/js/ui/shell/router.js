@@ -36,17 +36,20 @@ export function parseRoute(hash, keys, fallback) {
 }
 
 /**
- * how many history entries back from a dialog route's the last view's is, or 0 where the app has none before
+ * how many history entries back from a dialog route's the last view's is, or 0 where the app has none
+ * before, or it names another view than the one under the dialog
  * @param {readonly Pick<NavigationHistoryEntry, 'url' | 'sameDocument'>[]} entries oldest first
  * @param {number} current the index of the one shown
  * @param {(hash: string) => boolean} isDialog whether a hash names a dialog route
+ * @param {(hash: string) => boolean} isUnder whether a hash names the view under the dialog
  */
-export function entriesToView(entries, current, isDialog) {
+export function entriesToView(entries, current, isDialog, isUnder) {
 	for (let at = current - 1; at >= 0; at--) {
 		const { url, sameDocument } = entries[at];
 		// going back to another document's would leave the app
 		if (!sameDocument || !url) return 0;
-		if (!isDialog(new URL(url).hash)) return current - at;
+		const { hash } = new URL(url);
+		if (!isDialog(hash)) return isUnder(hash) ? current - at : 0;
 	}
 	return 0;
 }
@@ -71,8 +74,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	let underlying = fallback;
 	/** @type {{ key: string, params: URLSearchParams } | null} the view navigated to last, until it shows */
 	let coming = null;
-	// whether a navigation from a view opened the dialog route, so that leaving it goes back to a view's
-	// entry, where there is one before; otherwise leaving it replaces the hash
+	// whether a navigation from a view opened the dialog route, so that leaving it goes back to the entry
+	// of the view under it, where that is the last view's before; otherwise leaving it replaces the hash
 	let returnable = false;
 	// whether leaving the dialog route is under way: by Back, which is asynchronous, and a second Back
 	// would go one entry too far, or by a navigation to a view, which closes it once that view shows.
@@ -138,17 +141,20 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	}
 
 	/** @param {string} hash */
-	const isDialog = hash => Boolean(routeOf(parseRoute(hash, keys, fallback).key).overlay);
+	const keyOf = hash => parseRoute(hash, keys, fallback).key;
 
 	/**
-	 * how many history entries back from the dialog route's the last view's is, or 0 where there is none.
-	 * The browser's own list tells it, since no hashchange tells every entry: a navigation to the dialog's
-	 * own URL fires none, though in Chromium one that an extension or a test makes adds an entry
+	 * how many history entries back from the dialog route's the last view's is, or 0 where there is none or
+	 * another view is under the dialog, as when that one failed to load, or Back opened the dialog from a
+	 * later view. The browser's own list tells it, since no hashchange tells every entry: a navigation to
+	 * the dialog's own URL fires none, though in Chromium one that an extension or a test makes adds an entry
 	 */
 	function entriesBack() {
 		const list = /** @type {Window & { navigation?: HistoryList }} */ (window).navigation;
 		// a browser without the list has none to go back to
-		return list?.currentEntry ? entriesToView(list.entries(), list.currentEntry.index, isDialog) : 0;
+		if (!list?.currentEntry) return 0;
+		return entriesToView(list.entries(), list.currentEntry.index,
+			hash => Boolean(routeOf(keyOf(hash)).overlay), hash => keyOf(hash) === underlying);
 	}
 
 	function closeOverlay() {
@@ -252,9 +258,9 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			} while (awaited !== latest);
 		},
 		/**
-		 * leaves a dialog route for the view under it: Back to the last view's entry, past every one of the
-		 * dialog route's, when a navigation from a view opened it and there is one before, otherwise by
-		 * replacing the hash
+		 * leaves a dialog route for the view under it: Back to that view's entry, past every one of the
+		 * dialog route's, when a navigation from a view opened it and the last view's entry before is that
+		 * view's, otherwise by replacing the hash
 		 */
 		leaveOverlay() {
 			if (!overlay || leaving) return;

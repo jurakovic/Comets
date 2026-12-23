@@ -299,6 +299,7 @@ for (const starting of [false, true]) {
 			await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*graph-view\.js/);
 			const backOnDatabase = async () => {
 				await expect(dialog).toBeHidden();
+				await expect(page).toHaveURL(/#\/database$/);
 				await expect(page.locator('.shell-nav a[href="#/database"]')).toHaveAttribute('aria-current', 'page');
 				await expect(page).toHaveTitle('Database - Comets');
 				await expect(page.locator('[data-view="database"]')).toBeVisible();
@@ -309,9 +310,29 @@ for (const starting of [false, true]) {
 			await expect(dialog).toBeVisible();
 			await page.keyboard.press('Escape');
 			await backOnDatabase();
+			// not back to the failed view, whose load would fail again
+			await expect(page.getByRole('alert')).toHaveCount(1);
 		});
 	});
 }
+
+test.describe(() => {
+	test.use({ expectedErrors: /Failed to load resource|dynamically imported module/ });
+
+	test('a view navigated to from the dialog that fails to load closes it, for the view under it', async ({ page }) => {
+		await page.route('**/js/ui/views/graph/graph-view.js', route => route.abort());
+		await page.goto('./#/elements');
+		await page.locator('.shell-nav a[href="#/update"]').click();
+		const dialog = dialogOf(page);
+		await expect(dialog).toBeVisible();
+		await page.goto('./#/graph');
+		await expect(dialog).toBeHidden();
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		await expect(page.locator('.shell-nav a[href="#/elements"]')).toHaveAttribute('aria-current', 'page');
+		await expect(page).toHaveTitle('Elements - Comets');
+		await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*graph-view\.js/);
+	});
+});
 
 test('the dialog navigated to twice before it has loaded: one Close goes back to the view', async ({ page }) => {
 	await answerMpc(page, NEW);
@@ -432,6 +453,24 @@ test('Back into the dialog the app started on: Close goes to the view under it',
 	await dialog.getByRole('button', { name: 'Close' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(page).toHaveURL(/#\/graph$/);
+});
+
+test('Back into the dialog over another view than it was opened from: Close goes to the view under it', async ({ page }) => {
+	await page.goto('./#/graph');
+	await page.locator('.shell-nav a[href="#/update"]').click();
+	const dialog = dialogOf(page);
+	await expect(dialog).toBeVisible();
+	await page.goto('./#/elements');
+	await expect(dialog).toBeHidden();
+	await expect(page.locator('[data-view="elements"]')).toBeVisible();
+	await page.evaluate(() => history.back());
+	await expect(dialog).toBeVisible();
+	await expect(page.locator('[data-view="elements"]')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/#\/elements$/);
+	await expect(page).toHaveTitle('Elements - Comets');
+	await expect(page.locator('[data-view="elements"]')).toBeVisible();
 });
 
 test('Yes to the start-up question over an open dialog: Close goes back to the view, and so do Back and Forward', async ({ page }) => {
