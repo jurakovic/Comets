@@ -72,7 +72,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	let shown = null;
 	/** @type {View | null} a dialog route's view, over the one in the outlet */
 	let overlay = null;
-	/** the route of the view in the outlet */
+	/** the route of the view in the outlet, or the default one while none is there */
 	let underlying = fallback;
 	/** @type {{ key: string, params: URLSearchParams } | null} the view navigated to last, until it shows */
 	let coming = null;
@@ -129,7 +129,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	/**
 	 * the view to put under a dialog route: the one navigated to last if it is still to show, whose
 	 * navigation the dialog route's overtakes; otherwise the default one if none is shown (a reload
-	 * or a link opened the dialog route), or null, which leaves the view shown
+	 * or a link opened the dialog route), or null, which leaves the view shown, or none if the
+	 * default one fails to load
 	 */
 	async function viewUnder() {
 		if (coming) {
@@ -141,7 +142,13 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			}
 		}
 		if (shown) return null;
-		return { key: fallback, params: new URLSearchParams(), view: await viewOf(routeOf(fallback)), overtaken: false };
+		try {
+			return { key: fallback, params: new URLSearchParams(), view: await viewOf(routeOf(fallback)), overtaken: false };
+		} catch (error) {
+			// the dialog works without it, and closing the dialog tries it again
+			reportError(error);
+			return null;
+		}
 	}
 
 	/** @param {string} hash */
@@ -170,16 +177,16 @@ export function createRouter({ routes, fallback, outlet, context }) {
 
 	/**
 	 * tells the navigation and the page title the route shown
-	 * @param {string} key
+	 * @param {string | null} key null for none, as before the first view shows
 	 */
 	function announce(key) {
-		document.title = `${routeOf(key).title} - Comets`;
+		document.title = key === null ? 'Comets' : `${routeOf(key).title} - Comets`;
 		current.set(key);
 	}
 
 	/**
-	 * the view a navigation loads; if it fails to load, the route shown is that of the view in the outlet, and
-	 * a dialog route over it closes
+	 * the view a navigation loads; if it fails to load, the route shown is that of the view in the outlet, or
+	 * none while none is there, and an open dialog route closes
 	 * @param {Promise<View>} loading
 	 * @param {number} ticket the navigation's
 	 */
@@ -187,9 +194,9 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		try {
 			return await loading;
 		} catch (error) {
-			if (shown && ticket === navigation) {
+			if (ticket === navigation) {
 				closeOverlay();
-				announce(underlying);
+				announce(shown ? underlying : null);
 			}
 			throw error;
 		}
@@ -267,7 +274,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	}
 
 	return Object.freeze({
-		/** the key of the route shown */
+		/** the key of the route shown, or null while none is */
 		current: readonly(current),
 		/** the view shown, for Ctrl/⌘+S: a dialog route's over the others */
 		shown: () => overlay ?? shown,
@@ -302,7 +309,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		/**
 		 * leaves a dialog route for the view under it: Back to that view's entry, past every one of the
 		 * dialog route's, when a navigation from a view opened it and the last view's entry before is that
-		 * view's, otherwise by replacing the hash. While leaving it is under way, it does nothing
+		 * view's, otherwise by replacing the hash, with the default view's where none is under it. While
+		 * leaving it is under way, it does nothing
 		 */
 		leaveOverlay() {
 			if (!overlay || leaving) return;
@@ -313,7 +321,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 				return;
 			}
 			history.replaceState(null, '', `#/${underlying}`);
-			go(false);
+			// with no view under the dialog this loads the default one, which may fail again
+			navigate(false).catch(reportError);
 		}
 	});
 }

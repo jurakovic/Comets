@@ -345,6 +345,48 @@ test.describe(() => {
 		});
 	}
 
+	for (const [starting, opened] of /** @type {const} */ ([[true, 'as the app starts on it'], [false, 'as the default view loads']])) {
+		test(`the dialog opened ${opened} shows with no view under it when the default view fails, and Close tries that view again`, async ({ page }) => {
+			// its first load, and any made as the dialog opens
+			const databaseView = await holdFile(page, 'js/ui/views/database/database-view.js*');
+			await page.goto(starting ? './#/update' : './');
+			if (!starting) await page.locator('.shell-nav a[href="#/update"]').click();
+			databaseView.fail();
+			const dialog = dialogOf(page);
+			await expect(dialog).toBeVisible();
+			await expect(page.locator('.shell-view > *')).toHaveCount(0);
+			await expect(page.locator('.shell-nav a[href="#/update"]')).toHaveAttribute('aria-current', 'page');
+			await expect(page).toHaveTitle('Update - Comets');
+			await expect(page.getByRole('alert').first()).toHaveText(/Something went wrong: .*database-view\.js/);
+			await page.unroute('**/app/js/ui/views/database/database-view.js*');
+			await dialog.getByRole('button', { name: 'Close' }).click();
+			await expect(dialog).toBeHidden();
+			await expect(page).toHaveURL(/#\/database$/);
+			await expect(page.locator('[data-view="database"]')).toBeVisible();
+			await expect(page).toHaveTitle('Database - Comets');
+		});
+	}
+
+	for (const way of ['Close', 'Esc']) {
+		test(`${way} on the dialog with no view under it closes it when the default view fails again, and a click on that view's link tries again`, async ({ page }) => {
+			await page.route('**/js/ui/views/database/database-view.js*', route => route.abort(), { times: 2 });
+			await page.goto('./#/update');
+			const dialog = dialogOf(page);
+			await expect(dialog).toBeVisible();
+			if (way === 'Close') await dialog.getByRole('button', { name: 'Close' }).click();
+			else await page.keyboard.press('Escape');
+			await expect(page.getByRole('alert')).toHaveCount(2);
+			await expect(dialog).toBeHidden();
+			await expect(page).toHaveURL(/#\/database$/);
+			// no route is shown
+			await expect(page).toHaveTitle('Comets');
+			await expect(page.locator('.shell-nav [aria-current]')).toHaveCount(0);
+			await page.locator('.shell-nav a[href="#/database"]').click();
+			await expect(page.locator('[data-view="database"]')).toBeVisible();
+			await expect(page.getByRole('alert')).toHaveCount(2);
+		});
+	}
+
 	test('a view navigated to from the dialog that fails to load closes it, for the view under it', async ({ page }) => {
 		await page.route('**/js/ui/views/graph/graph-view.js', route => route.abort());
 		await page.goto('./#/elements');
