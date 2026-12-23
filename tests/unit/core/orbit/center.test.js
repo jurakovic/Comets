@@ -39,6 +39,25 @@ test('without a comet to stay on, the comet centre takes the selected one', () =
 	assert.equal(rebindCenter(SUN_CENTER, [B], B), SUN_CENTER);
 });
 
+test('the lock holds onto a comet that an import replaced, as the list\'s own record', () => {
+	const onA = centerOnComet(A);
+	// every record of an imported file is a new one, also where nothing changed
+	const equal = Object.freeze({ ...A });
+	const changed = Object.freeze({ ...A, q: A.q + 0.01 });
+	for (const again of [equal, changed]) {
+		const loaded = [B, again, C];
+		const center = rebindCenter(onA, loaded, B);
+		assert.equal(center.object, 'Comet');
+		assert.equal(center.comet, again);
+		const bodies = bodiesAt(loaded, 2461332);
+		assert.equal(centerPosition(center, bodies), bodies.comets[1].position);
+		assert.equal(rebindCenter(center, loaded, C), center);
+	}
+	// the record itself before an equal one, the equal one before one with only the name
+	assert.equal(rebindCenter(onA, [equal, A], B), onA);
+	assert.equal(rebindCenter(onA, [changed, equal], B).comet, equal);
+});
+
 test('the camera follows the centred body from date to date', () => {
 	for (const jd of [2461332, 2450539.5]) {
 		const bodies = bodiesAt(LOADED, jd);

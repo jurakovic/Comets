@@ -1,5 +1,6 @@
 // What the orbit viewer's camera is centred on, the Sun, a planet or a comet, and where that is at
 // the scene's date.
+import { findComet } from '../comets/selection.js';
 import { SUN_POSITION } from './bodies.js';
 
 /** @typedef {import('../astro/planets.js').Planet} Planet */
@@ -42,17 +43,20 @@ export function centerOnComet(comet) {
 /**
  * the centre after the comets loaded or the selection changed. A comet it is locked onto stays
  * while it is loaded, whichever is selected, where the desktop turns to the selected one with every
- * new list. Without one, the centre locks onto the selected comet, as on the desktop: so in single
- * mode, where only the selected comet is loaded, it follows the selection
+ * new list; after an import, which replaces the records, it is the list's own record (findComet).
+ * Without one, the centre locks onto the selected comet, as on the desktop: so in single mode,
+ * where only the selected comet is loaded, it follows the selection
  * @param {Center} center
  * @param {ReadonlyArray<Comet>} comets the comets loaded
  * @param {Comet | null} selected
  * @returns {Center}
  */
 export function rebindCenter(center, comets, selected) {
-	if (center.object !== 'Comet' || center.comet === selected) return center;
-	if (center.comet && comets.includes(center.comet)) return center;
-	return Object.freeze({ object: 'Comet', comet: selected });
+	if (center.object !== 'Comet') return center;
+	const { comet: locked } = center;
+	if (locked && comets.includes(locked)) return center;
+	const comet = (locked && findComet(comets, locked)) ?? selected;
+	return comet === locked ? center : Object.freeze({ object: 'Comet', comet });
 }
 
 /**
