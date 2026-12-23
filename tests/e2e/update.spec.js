@@ -357,13 +357,14 @@ test.describe(() => {
 			await expect(page.locator('.shell-view > *')).toHaveCount(0);
 			await expect(page.locator('.shell-nav a[href="#/update"]')).toHaveAttribute('aria-current', 'page');
 			await expect(page).toHaveTitle('Update - Comets');
-			await expect(page.getByRole('alert').first()).toHaveText(/Something went wrong: .*database-view\.js/);
+			await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*database-view\.js/);
 			await page.unroute('**/app/js/ui/views/database/database-view.js*');
 			await dialog.getByRole('button', { name: 'Close' }).click();
 			await expect(dialog).toBeHidden();
 			await expect(page).toHaveURL(/#\/database$/);
 			await expect(page.locator('[data-view="database"]')).toBeVisible();
 			await expect(page).toHaveTitle('Database - Comets');
+			await expect(page.getByRole('alert')).toHaveCount(1);
 		});
 	}
 
@@ -386,6 +387,31 @@ test.describe(() => {
 			await expect(page.getByRole('alert')).toHaveCount(2);
 		});
 	}
+
+	test('the dialog navigated to twice before it fails to load is reported once, and its link tries again', async ({ page }) => {
+		const updateView = await holdFile(page, 'js/ui/views/update/update-view.js');
+		await page.goto('./#/graph');
+		await expect(page.locator('[data-view="graph"]')).toBeVisible();
+		await page.goto('./#/update?automatic');
+		// the address the link has, so that a click on it fires no hashchange
+		await page.goto('./#/update');
+		updateView.fail();
+		await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*update-view\.js/);
+		await expect(page.locator('.shell-nav a[href="#/graph"]')).toHaveAttribute('aria-current', 'page');
+		await page.locator('.shell-nav a[href="#/update"]').click();
+		await expect(dialogOf(page)).toBeVisible();
+		await expect(page.getByRole('alert')).toHaveCount(1);
+	});
+
+	test('the default view that fails to load under the dialog navigated to twice is reported once', async ({ page }) => {
+		const databaseView = await holdFile(page, 'js/ui/views/database/database-view.js');
+		await page.goto('./#/update?automatic');
+		await page.goto('./#/update');
+		databaseView.fail();
+		await expect(dialogOf(page)).toBeVisible();
+		await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*database-view\.js/);
+		await expect(page.getByRole('alert')).toHaveCount(1);
+	});
 
 	test('a view navigated to from the dialog that fails to load closes it, for the view under it', async ({ page }) => {
 		await page.route('**/js/ui/views/graph/graph-view.js', route => route.abort());

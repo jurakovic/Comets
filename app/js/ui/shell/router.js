@@ -67,6 +67,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	const views = new Map();
 	/** @type {Map<string, number>} how many loads of each route's view have failed */
 	const failures = new Map();
+	/** @type {WeakSet<Promise<View>>} the failed loads reported, each once however many navigations wait for it */
+	const reported = new WeakSet();
 	const current = createStore(/** @type {string | null} */ (null));
 	/** @type {View | null} the view in the outlet */
 	let shown = null;
@@ -102,6 +104,16 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		return view;
 	}
 
+	/**
+	 * @param {Promise<View>} loading a load that failed
+	 * @param {unknown} error what it failed with
+	 */
+	function reportLoad(loading, error) {
+		if (reported.has(loading)) return;
+		reported.add(loading);
+		reportError(error);
+	}
+
 	/** @param {string} key */
 	function routeOf(key) {
 		const route = routes.find(candidate => candidate.key === key);
@@ -133,20 +145,22 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	 * default one fails to load
 	 */
 	async function viewUnder() {
-		if (coming) {
-			const { key, params } = coming;
+		const last = coming;
+		if (last) {
 			try {
-				return { key, params, view: await viewOf(routeOf(key)), overtaken: true };
+				return { ...last, view: await viewOf(routeOf(last.key)), overtaken: true };
 			} catch {
-				// the failure is its own navigation's to report
+				// its own navigation reports the failure, or has reported an earlier one
 			}
 		}
 		if (shown) return null;
+		const loading = viewOf(routeOf(fallback));
 		try {
-			return { key: fallback, params: new URLSearchParams(), view: await viewOf(routeOf(fallback)), overtaken: false };
+			return { key: fallback, params: new URLSearchParams(), view: await loading, overtaken: false };
 		} catch (error) {
-			// the dialog works without it, and closing the dialog tries it again
-			reportError(error);
+			// the dialog works without it, and closing the dialog tries it again; where it was the one
+			// navigated to last, its own navigation has reported that it fails
+			if (last?.key !== fallback) reportLoad(loading, error);
 			return null;
 		}
 	}
@@ -184,9 +198,14 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		current.set(key);
 	}
 
+	/** @type {Promise<void>} settles when the latest navigation has, also when it failed */
+	let latest = Promise.resolve();
+	/** whether the latest navigation failed, so that the route the hash names isn't the one shown */
+	let failed = false;
+
 	/**
-	 * the view a navigation loads; if it fails to load, the route shown is that of the view in the outlet, or
-	 * none while none is there, and an open dialog route closes
+	 * the view a navigation loads, or null if it fails to load, which is reported: the route shown is then
+	 * that of the view in the outlet, or none while none is there, and an open dialog route closes
 	 * @param {Promise<View>} loading
 	 * @param {number} ticket the navigation's
 	 */
@@ -195,32 +214,29 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			return await loading;
 		} catch (error) {
 			if (ticket === navigation) {
+				failed = true;
 				closeOverlay();
 				announce(shown ? underlying : null);
 			}
-			throw error;
+			reportLoad(loading, error);
+			return null;
 		}
 	}
 
-	/** @type {Promise<void>} settles when the latest navigation has, either way */
-	let latest = Promise.resolve();
-	/** whether the latest navigation failed, so that the route the hash names isn't the one shown */
-	let failed = false;
-
 	/**
+	 * shows the route the hash names now, a failure reported
 	 * @param {boolean} byNavigation
-	 * @returns {Promise<void>} rejects when the route's view fails to load
 	 */
 	function navigate(byNavigation) {
 		failed = false;
 		const going = go(byNavigation);
 		const ticket = navigation;
-		latest = going.then(() => {}, () => { if (ticket === navigation) failed = true; });
-		return going;
+		// a view that fails to load does not reject it, but one that fails to show does
+		latest = going.catch(error => {
+			if (ticket === navigation) failed = true;
+			reportError(error);
+		});
 	}
-
-	/** shows the route the hash names now, a failure reported */
-	const follow = () => { navigate(true).catch(reportError); };
 
 	/**
 	 * whether a click follows a link in this page to the address it is already at
@@ -250,8 +266,8 @@ export function createRouter({ routes, fallback, outlet, context }) {
 				coming = null;
 			}
 			const view = await arrived(loading, ticket);
-			// a later navigation has begun
-			if (ticket !== navigation) return;
+			// it failed to load, or a later navigation has begun
+			if (!view || ticket !== navigation) return;
 			if (overlay !== view) {
 				// from a view: the one overtaken, the one shown, or one that failed to load since
 				returnable = byNavigation && (under?.overtaken || (previous !== null && !routeOf(previous).overlay));
@@ -264,7 +280,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			leaving = true;
 			coming = { key, params };
 			const view = await arrived(loading, ticket);
-			if (ticket !== navigation) return;
+			if (!view || ticket !== navigation) return;
 			closeOverlay();
 			showInOutlet(view, params);
 			underlying = key;
@@ -278,15 +294,12 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		current: readonly(current),
 		/** the view shown, for Ctrl/⌘+S: a dialog route's over the others */
 		shown: () => overlay ?? shown,
-		/**
-		 * follows the hash from now on, and shows the route it names
-		 * @returns {Promise<void>} rejects when its view fails to load, as a later navigation reports
-		 */
+		/** follows the hash from now on, and shows the route it names, a failure reported */
 		start() {
-			addEventListener('hashchange', follow);
+			addEventListener('hashchange', () => navigate(true));
 			// a link to the hash already in the address fires no hashchange, but is to try a failed load again
-			addEventListener('click', event => { if (failed && followsToSame(event)) follow(); });
-			return navigate(false);
+			addEventListener('click', event => { if (failed && followsToSame(event)) navigate(true); });
+			navigate(false);
 		},
 		/**
 		 * navigates to a route, as a link to it does: by the hash, or, where the address already has it, by
@@ -295,7 +308,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 		 */
 		open(hash) {
 			if (location.hash !== hash) location.hash = hash;
-			else if (failed) follow();
+			else if (failed) navigate(true);
 		},
 		/** settles once no navigation is under way, counting those that begin while it waits */
 		async idle() {
@@ -322,7 +335,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 			}
 			history.replaceState(null, '', `#/${underlying}`);
 			// with no view under the dialog this loads the default one, which may fail again
-			navigate(false).catch(reportError);
+			navigate(false);
 		}
 	});
 }

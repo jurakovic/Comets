@@ -85,6 +85,20 @@ test.describe('a view that fails to load', () => {
 		await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*graph-view\.js/);
 		await expect(page.getByRole('alert')).toHaveCount(1);
 	});
+
+	test('is reported once when it is left and navigated to again while it loads', async ({ page }) => {
+		const graphView = await holdFile(page, 'js/ui/views/graph/graph-view.js');
+		await page.goto('./#/elements');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		const link = page.locator('.shell-nav a[href="#/graph"]');
+		await link.click();
+		await page.locator('.shell-nav a[href="#/elements"]').click();
+		await link.click();
+		graphView.fail();
+		await expect(page.getByRole('alert')).toHaveText(/Something went wrong: .*graph-view\.js/);
+		await expect(page.locator('.shell-nav a[href="#/elements"]')).toHaveAttribute('aria-current', 'page');
+		await expect(page.getByRole('alert')).toHaveCount(1);
+	});
 });
 
 test('no view makes the page wider than the window', async ({ page }) => {
