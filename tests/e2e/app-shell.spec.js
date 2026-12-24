@@ -143,7 +143,7 @@ test('Help lists the app-wide keys, what the pointer and the keys do in the Orbi
 		'Wheel or pinchZoom in/out'
 	]);
 	expect(await rows('Keys').allTextContents()).toEqual(expect.arrayContaining([
-		'S, 0Center on Sun', '1–8Center on planet', 'Shift+C, Shift+9Toggle on/off comet label', 'O then 1–8Toggle on/off planet orbit',
+		'←, →, ↑, ↓Rotate', '+, =, QZoom in', 'S, 0Center on Sun', '1–8Center on planet', 'Shift+C, Shift+9Toggle on/off comet label', 'O then 1–8Toggle on/off planet orbit',
 		'O then C, O then 9Toggle on/off comet orbit', 'EscClear selection', 'F, /Find comet', 'Shift+FFilter comets'
 	]));
 	await expect(view.getByText(/^Comets \S+$/)).toBeVisible();

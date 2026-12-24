@@ -4,6 +4,7 @@ import { SAMPLE } from '../../helpers/ephemeris.js';
 import { utcInstant, VECTOR_NOW } from '../../helpers/vectors.js';
 import { PLANETS } from '../../../app/js/core/astro/planets.js';
 import { DEFAULT_SORT } from '../../../app/js/core/comets/sort.js';
+import { CAMERA_MOVES } from '../../../app/js/core/orbit/navigation.js';
 import { openViewer, selectComet, setMultiple, toggleMark } from '../../../app/js/core/orbit/viewer.js';
 import { instantToJd } from '../../../app/js/core/time/julian.js';
 import { createCommandRegistry } from '../../../app/js/ui/shell/shortcuts.js';
@@ -17,20 +18,23 @@ const OPEN = openViewer(Object.freeze({ comets: SAMPLE, filters: [], sort: DEFAU
 const START = selectComet(OPEN, HALLEY);
 
 /**
- * a state after a key, pressed on its own or after another one in a chord, and what the key opened
+ * a state after a key, pressed on its own or after another one in a chord, what the key opened, and the
+ * moves it holds, by its place
  * @param {string} key
  * @param {{ shift?: boolean, after?: string, state?: ViewerState }} [options]
  */
 function after(key, { shift = false, after: first, state = START } = {}) {
 	/** @type {string[]} */
 	const opened = [];
+	/** @type {Record<string, object>} */
+	const held = {};
 	const actions = Object.fromEntries(['find', 'filter', 'editDate', 'showJplInfo', 'toggleToolbox'].map(name => [name, () => opened.push(name)]));
-	const viewer = /** @type {any} */ ({ change: (/** @type {(state: ViewerState) => ViewerState} */ next) => { state = next(state); }, now: () => VECTOR_NOW, ...actions });
+	const viewer = /** @type {any} */ ({ change: (/** @type {(state: ViewerState) => ViewerState} */ next) => { state = next(state); }, now: () => VECTOR_NOW, hold: (/** @type {string} */ code, /** @type {object} */ move) => { held[code] = move; }, ...actions });
 	const registry = createCommandRegistry();
 	for (const { run, ...command } of VIEWER_KEYS) registry.register({ ...command, enabled: () => true, run: press => run(viewer, press) });
-	const press = { key, code: /^\d$/.test(key) ? `Digit${key}` : '', ctrlKey: false, metaKey: false, shiftKey: shift, altKey: false, target: null };
+	const press = { key, code: /^\d$/.test(key) ? `Digit${key}` : `place of ${key}`, ctrlKey: false, metaKey: false, shiftKey: shift, altKey: false, target: null };
 	registry.commandFor(press, first)?.run(press);
-	return { state, opened };
+	return { state, opened, held };
 }
 
 test('no two commands have the same key', () => {
@@ -85,5 +89,13 @@ test('N goes to today, B to the selected comet\'s perihelion, and nowhere withou
 
 test('the keys that open something, or show the toolbox', () => {
 	const cases = /** @type {const} */ ([['f', {}, 'find'], ['/', {}, 'find'], ['/', { shift: true }, 'find'], ['f', { shift: true }, 'filter'], ['i', {}, 'showJplInfo'], ['d', {}, 'editDate'], ['t', {}, 'toggleToolbox']]);
-	for (const [key, options, opened] of cases) assert.deepEqual(after(key, options), { state: START, opened: [opened] }, key);
+	for (const [key, options, opened] of cases) assert.deepEqual(after(key, options), { state: START, opened: [opened], held: {} }, key);
+});
+
+test('the arrows, Q and A and the signs move the camera while they are held', () => {
+	const { left, right, up, down, in: zoomIn, out } = CAMERA_MOVES;
+	const cases = /** @type {const} */ ([['ArrowLeft', left], ['ArrowRight', right], ['ArrowUp', up], ['ArrowDown', down], ['q', zoomIn], ['+', zoomIn], ['=', zoomIn], ['a', out], ['-', out]]);
+	for (const [key, move] of cases) assert.deepEqual(after(key), { state: START, opened: [], held: { [`place of ${key}`]: move } }, key);
+	assert.deepEqual(after('+', { shift: true }).held, { 'place of +': zoomIn });
+	assert.deepEqual(after('ArrowLeft', { shift: true }).held, {});
 });

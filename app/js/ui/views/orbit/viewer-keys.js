@@ -1,10 +1,12 @@
 // The orbit viewer's keys (`OrbitViewerControl_KeyDown`), each with what it does to the viewer, as the
 // view runs them and the Help lists them. INTERNALS.md, How the UI is written.
 import { PLANETS } from '../../../core/astro/planets.js';
+import { CAMERA_MOVES } from '../../../core/orbit/navigation.js';
 import { clearMarks, perihelionOf, selectComet, setCenter, setDate, toggleMark, toggleOption, toggleShown } from '../../../core/orbit/viewer.js';
 import { startOfDay } from '../../../core/time/calendar.js';
 import { keyOf } from '../../shell/shortcuts.js';
 
+/** @typedef {import('../../../core/orbit/navigation.js').CameraMove} CameraMove */
 /** @typedef {import('../../../core/orbit/viewer.js').ViewerState} ViewerState */
 /** @typedef {import('../../shell/shortcuts.js').KeyBinding} KeyBinding */
 /** @typedef {import('../../shell/shortcuts.js').KeyPress} KeyPress */
@@ -13,6 +15,7 @@ import { keyOf } from '../../shell/shortcuts.js';
  * what the keys work on
  * @typedef {object} KeyedViewer
  * @property {(next: (state: ViewerState) => ViewerState) => void} change makes a change to the state
+ * @property {(code: string, move: CameraMove) => void} hold moves the camera while a key is held
  * @property {() => number} now
  * @property {() => void} find opens Find
  * @property {() => void} filter opens the Filter dialog
@@ -53,8 +56,15 @@ const toggle = row => ({ change }, press) => change(state => toggleShown(state, 
 /** @param {keyof import('../../../core/orbit/viewer.js').ViewerOptions} name @returns {ViewerKey['run']} */
 const option = name => ({ change }) => change(state => toggleOption(state, name));
 
+/** which way each arrow turns or tilts the camera @type {Readonly<Record<string, CameraMove>>} */
+const ARROWS = Object.freeze({ ArrowLeft: CAMERA_MOVES.left, ArrowRight: CAMERA_MOVES.right, ArrowUp: CAMERA_MOVES.up, ArrowDown: CAMERA_MOVES.down });
+
 /** @type {ReadonlyArray<ViewerKey>} */
 export const VIEWER_KEYS = Object.freeze([
+	{ id: 'rotate', label: 'Rotate', keys: bind(Object.keys(ARROWS)), run: ({ hold }, press) => hold(press.code, ARROWS[keyOf(press)]) },
+	// = is the key of + without Shift, on many keyboards
+	{ id: 'zoom-in', label: 'Zoom in', keys: bind(['+', '=', 'q']), run: ({ hold }, { code }) => hold(code, CAMERA_MOVES.in) },
+	{ id: 'zoom-out', label: 'Zoom out', keys: bind(['-', 'a']), run: ({ hold }, { code }) => hold(code, CAMERA_MOVES.out) },
 	{ id: 'center-sun', label: 'Center on Sun', keys: bind(['s', '0']), run: ({ change }) => change(state => setCenter(state, 'Sun')) },
 	{ id: 'center-planet', label: 'Center on planet', keys: bind(PLANET_KEYS), run: center },
 	{ id: 'center-comet', label: 'Center on comet', keys: bind(COMET_KEYS), run: center },

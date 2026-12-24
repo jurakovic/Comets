@@ -5,7 +5,7 @@ import { SAMPLE } from '../helpers/ephemeris.js';
 import { OPENING_CAMERA, turnCamera, zoomCamera } from '../../app/js/core/orbit/camera.js';
 import { centerOnComet } from '../../app/js/core/orbit/center.js';
 import { expect, test } from './fixtures.js';
-import { BRIGHTEST, canvasBox, checkbox, comboOf, open, panelOf, placeOf, titleOf, viewOf } from './orbit-page.js';
+import { BRIGHTEST, canvasBox, checkbox, comboOf, NOW, open, panelOf, placeOf, titleOf, viewOf } from './orbit-page.js';
 
 /** two comets in sight on a phone too, whatever the tests do with the camera */
 const COMET = '2P/Encke';
@@ -295,4 +295,72 @@ test('the keys open Find, Filter, the date editor and JPL\'s page, and hide the 
 	await page.goto('./#/help');
 	await page.keyboard.press('f');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+/**
+ * from now on the page's time goes only as the test has it, its animation frames too
+ * @param {import('@playwright/test').Page} page
+ */
+const holdTime = page => page.clock.pauseAt(NOW);
+
+test('the arrows, Q and + move the camera together while they are held, by the time they are', async ({ page }) => {
+	await open(page);
+	await holdTime(page);
+	await hover(page);
+	await page.keyboard.down('ArrowLeft');
+	await page.clock.runFor(400);
+	await page.keyboard.down('q');
+	// Shift is up before +, which then is another sign's key
+	await page.keyboard.down('Shift');
+	await page.keyboard.down('Equal');
+	await page.keyboard.up('Shift');
+	await page.clock.runFor(200);
+	for (const key of ['ArrowLeft', 'Equal', 'q']) await page.keyboard.up(key);
+	await page.keyboard.down('ArrowDown');
+	await page.clock.runFor(200);
+	await page.keyboard.up('ArrowDown');
+	await page.clock.runFor(1000);
+	const camera = zoomCamera(turnCamera(OPENING_CAMERA, 36, -12), 2.5 ** 0.2);
+	await expectAt(page, COMET, { camera });
+	await expectAt(page, OTHER, { camera });
+});
+
+test('a held key moves the camera no more once the pointer or the focus goes, the page is hidden or a dialog opens', async ({ page }) => {
+	await open(page);
+	await holdTime(page);
+	const canvas = viewOf(page).getByRole('application', { name: 'Orbit viewer' });
+	/** @type {Record<string, () => Promise<unknown>>} */
+	const ends = {
+		'the pointer leaves the canvas, which has the focus': () => page.mouse.move(0, 0),
+		'the canvas loses the focus': () => canvas.blur(),
+		'the window does': () => page.evaluate(() => window.dispatchEvent(new Event('blur'))),
+		'the page is hidden': () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))),
+		'a dialog opens': () => page.keyboard.press('d'),
+		'a dialog opens with the pointer alone over the canvas': async () => {
+			await canvas.blur();
+			await page.keyboard.up('ArrowLeft');
+			await page.keyboard.down('ArrowLeft');
+			await page.keyboard.press('d');
+		}
+	};
+	for (const [what, end] of Object.entries(ends)) {
+		await test.step(what, async () => {
+			await canvas.focus();
+			await hover(page);
+			await page.keyboard.down('ArrowLeft');
+			await end();
+			await page.clock.runFor(200);
+			// the keyboard repeats it
+			await page.keyboard.down('ArrowLeft');
+			await page.clock.runFor(200);
+			await page.keyboard.up('ArrowLeft');
+			if (await page.getByRole('dialog').count() > 0) await page.keyboard.press('Escape');
+			await expectAt(page, COMET, {});
+			await expectAt(page, OTHER, {});
+		});
+	}
+	await page.keyboard.down('ArrowLeft');
+	await page.clock.runFor(500);
+	await page.keyboard.up('ArrowLeft');
+	await expectAt(page, COMET, { camera: turnCamera(OPENING_CAMERA, 30, 0) });
 });

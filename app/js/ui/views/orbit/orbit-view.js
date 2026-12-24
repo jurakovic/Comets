@@ -5,7 +5,7 @@ import { jplUrl } from '../../../core/comets/details.js';
 import { bodiesOver } from '../../../core/orbit/bodies.js';
 import { zoomCamera } from '../../../core/orbit/camera.js';
 import { cometsToFind } from '../../../core/orbit/find.js';
-import { dragCamera } from '../../../core/orbit/navigation.js';
+import { dragCamera, moveCamera } from '../../../core/orbit/navigation.js';
 import { pickComet } from '../../../core/orbit/picking.js';
 import { frameOf } from '../../../core/orbit/scene.js';
 import { clickCanvas, doubleClickComet, openViewer, readAgain, selectComet, setCamera, viewerTitle } from '../../../core/orbit/viewer.js';
@@ -13,6 +13,7 @@ import { instantToJd } from '../../../core/time/julian.js';
 import { el } from '../../dom.js';
 import { createCommandRegistry, listenForShortcuts } from '../../shell/shortcuts.js';
 import { openFind } from './find-comet.js';
+import { createHeldKeys } from './held-keys.js';
 import { createOrbitCanvas } from './orbit-canvas.js';
 import { followPointer } from './pointer-input.js';
 import { createToolbox } from './toolbox.js';
@@ -74,7 +75,7 @@ export function createOrbitView({ selection, database, observations, clock }) {
 	 * another camera, which nothing but the picture shows
 	 * @param {(camera: import('../../../core/orbit/camera.js').Camera) => import('../../../core/orbit/camera.js').Camera} next
 	 */
-	function moveCamera(next) {
+	function look(next) {
 		state = setCamera(state, next(state.camera));
 		canvas.draw();
 	}
@@ -105,8 +106,8 @@ export function createOrbitView({ selection, database, observations, clock }) {
 
 	if (canvas.interactive) {
 		followPointer(canvas.element, {
-			onDrag: (dx, dy) => moveCamera(camera => dragCamera(camera, dx, dy)),
-			onZoom: factor => moveCamera(camera => zoomCamera(camera, factor)),
+			onDrag: (dx, dy) => look(camera => dragCamera(camera, dx, dy)),
+			onZoom: factor => look(camera => zoomCamera(camera, factor)),
 			onClick: place => change(current => clickCanvas(current, cometAt(place))),
 			onDoubleClick(place) {
 				const comet = cometAt(place);
@@ -136,8 +137,12 @@ export function createOrbitView({ selection, database, observations, clock }) {
 
 	/** the keys are the viewer's while its canvas has the focus or the pointer over it */
 	const enabled = () => canvas.interactive && canvas.element.matches(':focus, :hover') && !document.querySelector(OPEN_OVER);
+	const { hold, stop: stopMoving } = createHeldKeys(canvas.element, {
+		enabled,
+		onMove: (moves, elapsed) => look(camera => moveCamera(camera, moves, elapsed))
+	});
 	const keys = createCommandRegistry();
-	const viewer = { change, now: clock.now, find, filter: toolbox.filter, editDate: toolbox.editDate, showJplInfo, toggleToolbox };
+	const viewer = { change, hold, now: clock.now, find, filter: toolbox.filter, editDate: toolbox.editDate, showJplInfo, toggleToolbox };
 	for (const { run, ...command } of VIEWER_KEYS) keys.register({ ...command, enabled, run: press => run(viewer, press) });
 
 	findButton.addEventListener('click', find);
@@ -160,6 +165,7 @@ export function createOrbitView({ selection, database, observations, clock }) {
 			toolbox.close();
 			unsubscribe?.();
 			stopKeys?.();
+			stopMoving();
 			unsubscribe = stopKeys = null;
 		}
 	};
