@@ -28,7 +28,9 @@ async function mountCanvas(page) {
 				grid: null,
 				planetOrbits: planetOrbits({ zoom: OPENING_CAMERA.zoom, orbits: new Set(['Jupiter']) }),
 				cometOrbits: [],
-				axes: []
+				axes: [],
+				dots: [],
+				markers: []
 			};
 		});
 		box.append(orbit.element);

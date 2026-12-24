@@ -1,7 +1,7 @@
 // The orbit viewer's WebGL2 renderer in a real browser, on a canvas of its own: the orbit lines,
-// the grid and the axes where the camera's projection puts them, the orbits' colours by the side of
-// the ecliptic, the lines' width, which of two lines shows, the lines kept while a comet is loaded,
-// and a lost context.
+// the grid, the axes and the bodies where the camera's projection puts them, the orbits' colours by
+// the side of the ecliptic, the lines' width, the shapes of the dots and the markers, what shows
+// where two things meet, the lines kept while a comet is loaded, and a lost context.
 import { expect, test } from './fixtures.js';
 import { SAMPLE } from '../helpers/ephemeris.js';
 
@@ -51,10 +51,21 @@ async function mountRenderer(page) {
 				const projection = cameraProjection(camera, origin, size);
 				return { grid: gridLines(projection, options), axes: axisLines(projection, options) };
 			},
+			/**
+			 * the point of the scene at a place on the canvas, CSS pixels, so many AU from the origin
+			 * towards the viewer @param {any} camera @param {{ x: number, y: number, depth?: number }} place
+			 */
+			pointAt(camera, { x, y, depth = 0 }) {
+				const { rotation: m, halfWidth, halfHeight } = cameraProjection(camera, origin, size);
+				const right = (2 * x / size.width - 1) * halfWidth;
+				const up = (1 - 2 * y / size.height) * halfHeight;
+				const [px, py, pz] = [0, 1, 2].map(k => right * m[k] + up * m[3 + k] + depth * m[6 + k]);
+				return { x: px, y: py, z: pz };
+			},
 			/** draws a frame, of what it is given alone, and reads the picture @param {any} frame */
 			picture({ camera = { h: 15, v: 70, zoom: 100 }, target = origin, jd: date = jd, ...drawn }) {
 				const projection = cameraProjection(camera, target, size);
-				renderer.draw({ jd: date, projection, grid: null, planetOrbits: [], cometOrbits: [], axes: [], ...drawn });
+				renderer.draw({ jd: date, projection, grid: null, planetOrbits: [], cometOrbits: [], axes: [], dots: [], markers: [], ...drawn });
 				const copy = new OffscreenCanvas(canvas.width, canvas.height);
 				const context = /** @type {OffscreenCanvasRenderingContext2D} */ (copy.getContext('2d'));
 				context.drawImage(canvas, 0, 0);
@@ -222,6 +233,131 @@ for (const { name, alpha, writesDepth, over } of [
 	});
 }
 
+test('a dot is round, as large as it is to be, its edge antialiased', async ({ page }) => {
+	await mountRenderer(page);
+	const { area, partial, inside, outside } = await page.evaluate(({ ratio }) => {
+		const { orbit } = /** @type {any} */ (window);
+		const camera = { h: 40, v: 50, zoom: 100 };
+		const { data, at } = orbit.picture({ camera, dots: [{ position: orbit.pointAt(camera, { x: 100, y: 80 }), diameter: 8.5, color: '#FFFFFF' }] });
+		let covered = 0, partial = 0;
+		for (let i = 0; i < data.length; i += 4) {
+			covered += data[i] / 255;
+			if (data[i] > 0 && data[i] < 255) partial++;
+		}
+		/** the colours in 16 directions, so far from the middle @param {number} distance */
+		const around = distance => [...new Set(Array.from({ length: 16 }, (_, k) => at(100 + distance * Math.cos(k * Math.PI / 8), 80 + distance * Math.sin(k * Math.PI / 8))))];
+		return { area: covered / ratio ** 2, partial, inside: around(3.9), outside: around(4.6) };
+	}, { ratio: RATIO });
+	expect(Math.abs(area - Math.PI * 4.25 ** 2)).toBeLessThan(0.2);
+	expect(partial).toBeGreaterThan(20);
+	expect(inside).toEqual(['#FFFFFF']);
+	expect(outside).toEqual(['#000000']);
+});
+
+test('a marker is four arms around its comet, up, down, left and right', async ({ page }) => {
+	await mountRenderer(page);
+	const { area, arms, around } = await page.evaluate(({ ratio }) => {
+		const { orbit } = /** @type {any} */ (window);
+		const camera = { h: 40, v: 50, zoom: 100 };
+		const { data, at } = orbit.picture({ camera, markers: [{ position: orbit.pointAt(camera, { x: 100, y: 80 }), from: 10, to: 14, width: 3, color: '#FFFFFF' }] });
+		let covered = 0;
+		for (let i = 0; i < data.length; i += 4) covered += data[i] / 255;
+		/** the colours of the arms, so far out and to either side of their middle lines @param {number[][]} places */
+		const of = places => [...new Set(places.flatMap(([out, aside]) => [-1, 1].flatMap(side => [
+			at(100 + side * out, 80 + aside), at(100 + side * out, 80 - aside), at(100 + aside, 80 + side * out), at(100 - aside, 80 + side * out)
+		])))];
+		return {
+			area: covered / ratio ** 2,
+			arms: of([[10.4, 0], [13.6, 0], [10.4, 1.1], [13.6, 1.1]]),
+			around: of([[9.6, 0], [14.4, 0], [10.4, 1.9], [13.6, 1.9]])
+		};
+	}, { ratio: RATIO });
+	expect(Math.abs(area - 4 * 4 * 3)).toBeLessThan(0.2);
+	expect(arms).toEqual(['#FFFFFF']);
+	expect(around).toEqual(['#000000']);
+});
+
+test('the bodies show where the projection puts them, each in its colour, also one over the canvas\' edge', async ({ page }) => {
+	await mountRenderer(page);
+	const colours = await page.evaluate(() => {
+		const { orbit } = /** @type {any} */ (window);
+		const camera = { h: 40, v: 50, zoom: 100 };
+		const dots = [
+			{ position: { x: 0, y: 0, z: 0 }, diameter: 7, color: '#FFA500' },
+			{ position: { x: 3, y: -4, z: 1 }, diameter: 6, color: '#00FF00' },
+			{ position: { x: -2, y: 1, z: -3 }, diameter: 3.5, color: '#464646' }
+		];
+		const { projection, at } = orbit.picture({ camera, dots: [...dots, { position: orbit.pointAt(camera, { x: -1, y: 20 }), diameter: 7, color: '#00FF00' }] });
+		return [...dots.map(({ position }) => {
+			const { x, y } = orbit.project(projection, position);
+			return at(x, y);
+		}), at(1, 20)];
+	});
+	expect(colours).toEqual(['#FFA500', '#00FF00', '#464646', '#00FF00']);
+});
+
+test('a planet\'s dot shows over its own orbit, all the way round', async ({ page }) => {
+	await mountRenderer(page);
+	const colours = await page.evaluate(() => {
+		const { orbit } = /** @type {any} */ (window);
+		const camera = { h: 40, v: 70, zoom: 100 };
+		const points = orbit.points('Jupiter');
+		const colours = new Set();
+		for (let k = 1; k < points.length - 1; k += 20) {
+			const { projection, at } = orbit.picture({
+				camera,
+				planetOrbits: [{ planet: 'Jupiter', colors: { upper: '#FF0000', lower: '#FF0000' } }],
+				dots: [{ position: points[k], diameter: 6, color: '#00FF00' }]
+			});
+			const [before, middle, after] = [k - 1, k, k + 1].map(i => orbit.project(projection, points[i]));
+			const length = Math.hypot(after.x - before.x, after.y - before.y);
+			for (const d of [-2, 0, 2]) colours.add(at(middle.x + (after.x - before.x) / length * d, middle.y + (after.y - before.y) / length * d));
+		}
+		return [...colours];
+	});
+	expect(colours).toEqual(['#00FF00']);
+});
+
+test('the nearer of a line and a body\'s dot or marker shows', async ({ page }) => {
+	await mountRenderer(page);
+	const shown = await page.evaluate(() => {
+		const { orbit } = /** @type {any} */ (window);
+		const camera = { h: 40, v: 70, zoom: 100 };
+		const position = orbit.pointAt(camera, { x: 100, y: 80, depth: 10 });
+		return [5, 15].map(depth => {
+			const [a, b] = [0, 200].map(x => orbit.pointAt(camera, { x, y: 80, depth }));
+			const { at } = orbit.picture({
+				camera,
+				axes: [{ points: [a.x, a.y, a.z, b.x, b.y, b.z], width: 2, color: '#FF0000' }],
+				dots: [{ position, diameter: 6, color: '#00FF00' }],
+				markers: [{ position, from: 10, to: 14, width: 3, color: '#0000FF' }]
+			});
+			return { dot: at(100, 80), arm: at(112, 80) };
+		});
+	});
+	expect(shown).toEqual([{ dot: '#00FF00', arm: '#0000FF' }, { dot: '#FF0000', arm: '#FF0000' }]);
+});
+
+test('the nearer of two dots shows, whichever is given first, its edge over the farther one', async ({ page }) => {
+	await mountRenderer(page);
+	const pictures = await page.evaluate(() => {
+		const { orbit } = /** @type {any} */ (window);
+		const camera = { h: 40, v: 70, zoom: 100 };
+		const near = { position: orbit.pointAt(camera, { x: 100, y: 80, depth: 3 }), diameter: 7, color: '#FF0000' };
+		const far = { position: orbit.pointAt(camera, { x: 100, y: 80 }), diameter: 20, color: '#FFFFFF' };
+		return [[near, far], [far, near]].map(dots => {
+			const { at } = orbit.picture({ camera, dots });
+			let reds = 255;
+			for (let x = 94; x <= 106; x += 0.25) {
+				for (let y = 74; y <= 86; y += 0.25) reds = Math.min(reds, parseInt(at(x, y).slice(1, 3), 16));
+			}
+			return { middle: at(100, 80), beside: at(106, 80), reds };
+		});
+	});
+	// red over white leaves the red as it is; over the black of the canvas it would not
+	expect(pictures).toEqual(Array(2).fill({ middle: '#FF0000', beside: '#FFFFFF', reds: 255 }));
+});
+
 test('where two orbits cross on the canvas the nearer shows, whichever is drawn first', async ({ page }) => {
 	await mountRenderer(page);
 	const { differing, nearer, wrong } = await page.evaluate(({ comets, size, ratio }) => {
@@ -292,7 +428,13 @@ test('a lost context asks for the frame again once restored, and draws it as bef
 	await mountRenderer(page);
 	const result = await page.evaluate(async ({ comet, colors }) => {
 		const { orbit } = /** @type {any} */ (window);
-		const frame = { ...orbit.ruled({ h: 15, v: 70, zoom: 100 }, { grid: true, axes: true, axesLabels: false, extent: 5 }), planetOrbits: [{ planet: 'Jupiter', colors }], cometOrbits: [{ comet, colors }] };
+		const frame = {
+			...orbit.ruled({ h: 15, v: 70, zoom: 100 }, { grid: true, axes: true, axesLabels: false, extent: 5 }),
+			planetOrbits: [{ planet: 'Jupiter', colors }],
+			cometOrbits: [{ comet, colors }],
+			dots: [{ position: { x: 1, y: 2, z: 3 }, diameter: 7, color: '#FFA500' }],
+			markers: [{ position: { x: 1, y: 2, z: 3 }, from: 6, to: 10, width: 3, color: '#FF0000' }]
+		};
 		const before = orbit.picture(frame).data;
 		const gl = orbit.canvas.getContext('webgl2');
 		const extension = gl.getExtension('WEBGL_lose_context');

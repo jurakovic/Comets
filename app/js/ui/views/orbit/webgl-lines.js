@@ -1,6 +1,7 @@
 // Lines drawn with WebGL2: each segment of a line as a quad as wide as the line on the screen,
 // since WebGL's own lines are a device pixel wide, in one colour above the ecliptic and another
 // below it, opaque or not. INTERNALS.md, How the UI is written.
+import { createProgram, rgb } from './webgl-program.js';
 
 /** @typedef {import('../../../core/astro/orbit-sampling.js').Matrix3} Matrix3 */
 /** @typedef {import('../../../core/orbit/camera.js').Projection} Projection */
@@ -91,42 +92,6 @@ out vec4 color;
 void main() {
 	color = vec4(height >= 0.0 ? upper : lower, alpha);
 }`;
-
-/**
- * a colour's red, green and blue, 0 to 1
- * @param {string} color `#RRGGBB`
- * @returns {[number, number, number]}
- */
-function rgb(color) {
-	const value = Number(`0x${color.slice(1)}`);
-	return [(value >> 16) / 255, (value >> 8 & 255) / 255, (value & 255) / 255];
-}
-
-/**
- * @param {WebGL2RenderingContext} gl
- * @param {string} vertexSource
- * @param {string} fragmentSource
- * @returns {WebGLProgram}
- */
-function createProgram(gl, vertexSource, fragmentSource) {
-	const program = gl.createProgram();
-	for (const [type, source] of /** @type {const} */ ([[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]])) {
-		const shader = gl.createShader(type);
-		// none on a lost context
-		if (!shader) continue;
-		gl.shaderSource(shader, source);
-		gl.compileShader(shader);
-		gl.attachShader(program, shader);
-		// it goes with the program
-		gl.deleteShader(shader);
-	}
-	gl.linkProgram(program);
-	if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
-		const logs = (gl.getAttachedShaders(program) ?? []).map(shader => gl.getShaderInfoLog(shader));
-		throw new Error(`the orbit viewer's shaders do not link: ${[gl.getProgramInfoLog(program), ...logs].filter(Boolean).join(' ')}`);
-	}
-	return program;
-}
 
 /**
  * @param {WebGL2RenderingContext} gl
