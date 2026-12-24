@@ -358,6 +358,23 @@ test('the nearer of two dots shows, whichever is given first, its edge over the 
 	expect(pictures).toEqual(Array(2).fill({ middle: '#FF0000', beside: '#FFFFFF', reds: 255 }));
 });
 
+test('of two bodies\' dots and markers the nearer body\'s shows, however large the other\'s', async ({ page }) => {
+	await mountRenderer(page);
+	const shown = await page.evaluate(() => {
+		const { orbit } = /** @type {any} */ (window);
+		const camera = { h: 40, v: 70, zoom: 100 };
+		// so little apart in depth, AU, that a depth that goes with their size would turn them round
+		return [-0.2, 0.2].map(depth => {
+			const large = { position: orbit.pointAt(camera, { x: 100, y: 80 }), diameter: 7, color: '#FFA500' };
+			const small = { position: orbit.pointAt(camera, { x: 100, y: 80, depth }), diameter: 3.5, color: '#464646' };
+			// an arm of it over the middle of the large dot
+			const marker = { position: orbit.pointAt(camera, { x: 88, y: 80, depth }), from: 10, to: 14, width: 3, color: '#FF0000' };
+			return [{ dots: [large, small] }, { dots: [small, large] }, { dots: [large], markers: [marker] }].map(frame => orbit.picture({ camera, ...frame }).at(100, 80));
+		});
+	});
+	expect(shown).toEqual([['#FFA500', '#FFA500', '#FFA500'], ['#464646', '#464646', '#FF0000']]);
+});
+
 test('where two orbits cross on the canvas the nearer shows, whichever is drawn first', async ({ page }) => {
 	await mountRenderer(page);
 	const { differing, nearer, wrong } = await page.evaluate(({ comets, size, ratio }) => {
