@@ -4,6 +4,7 @@
 import { traceCurve } from '../../../core/graph/curve.js';
 import { hoverAt, projection } from '../../../core/graph/hover.js';
 import { graphLayout } from '../../../core/graph/layout.js';
+import { fitCanvas, followSize } from '../../device-pixels.js';
 import { el } from '../../dom.js';
 import { watchTheme } from '../../shell/theme.js';
 
@@ -191,49 +192,28 @@ export function createGraphChart(model) {
 	const canvas = el('canvas', { class: 'graph-chart__canvas', role: 'img', 'aria-label': [model.valueAxis.title, model.title ?? ''].filter(Boolean).join(', ') });
 	const tooltip = el('div', { class: 'graph-chart__tooltip', role: 'tooltip', hidden: true });
 	const element = el('div', { class: 'graph-chart' }, canvas, tooltip);
-	/** what the last draw was for: the element's size in CSS pixels, and the device pixel ratio */
-	let box = { width: 0, height: 0 };
-	let ratio = 0;
+	/** the element's size and the device pixel ratio, which the chart is drawn for */
+	let box = { width: 0, height: 0, ratio: 0 };
 	/** @type {GraphLayout | null} */
 	let layout = null;
 	let drawnTheme = '';
 	/** what the tooltip shows, kept while the pointer stays over the same */
 	let shown = '';
 
-	/**
-	 * draws for the size and the ratio the chart shows at, unless it is drawn for them: a zoom step
-	 * changes both, and reports them in either order
-	 */
-	function follow() {
-		const { width, height } = element.getBoundingClientRect();
-		if (width === box.width && height === box.height && devicePixelRatio === ratio) return;
-		box = { width, height };
-		draw();
-	}
-
 	function draw() {
 		hideTooltip();
-		ratio = devicePixelRatio;
 		const context = canvas.getContext('2d');
-		// a pixel of its own per device pixel
-		const width = Math.round(box.width * ratio);
-		const height = Math.round(box.height * ratio);
+		const size = fitCanvas(canvas, box);
 		// hidden, or not laid out yet
-		if (!context || width === 0 || height === 0) {
+		if (!context || !size) {
 			layout = null;
 			return;
 		}
+		const { ratio } = box;
 		const theme = themeOf(element);
 		drawnTheme = JSON.stringify(theme);
-		canvas.width = width;
-		canvas.height = height;
-		// shown at the size of its own pixels: at the box's, whose edges can lie within a device pixel,
-		// the browser would stretch them over one more or one fewer
-		const size = { width: width / ratio, height: height / ratio };
-		canvas.style.width = `${size.width}px`;
-		canvas.style.height = `${size.height}px`;
 		context.fillStyle = theme.background;
-		context.fillRect(0, 0, width, height);
+		context.fillRect(0, 0, canvas.width, canvas.height);
 		context.scale(ratio, ratio);
 		context.font = `${LABEL_SIZE}px ${theme.font}`;
 		layout = graphLayout(model, size, {
@@ -279,22 +259,10 @@ export function createGraphChart(model) {
 		if (event.pointerType !== 'touch') hideTooltip();
 	});
 
-	const resizes = new ResizeObserver(follow);
-	resizes.observe(element);
-	/** @type {() => void} */
-	let stopResolution = () => {};
-	// the device pixel ratio changes with the zoom, and from one screen to another
-	const watchResolution = () => {
-		const media = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
-		const changed = () => {
-			stopResolution();
-			watchResolution();
-			follow();
-		};
-		media.addEventListener('change', changed);
-		stopResolution = () => media.removeEventListener('change', changed);
-	};
-	watchResolution();
+	const follower = followSize(element, changed => {
+		box = changed;
+		draw();
+	});
 	const stopTheme = watchTheme(() => {
 		if (JSON.stringify(themeOf(element)) !== drawnTheme) draw();
 	});
@@ -303,13 +271,12 @@ export function createGraphChart(model) {
 		element,
 		image(/** @type {string} */ type) {
 			// as it shows, also before a change of its size or of the ratio is reported
-			follow();
+			follower.follow();
 			if (!layout) return Promise.resolve(null);
 			return new Promise(resolve => canvas.toBlob(resolve, type));
 		},
 		destroy() {
-			resizes.disconnect();
-			stopResolution();
+			follower.stop();
 			stopTheme();
 		}
 	};

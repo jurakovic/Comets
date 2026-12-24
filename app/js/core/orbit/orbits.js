@@ -1,5 +1,5 @@
-// The orbit viewer's orbit lines: which planets' and comets' orbits are drawn, and in which
-// colours. The points of the lines are planetOrbitLine's and cometOrbitLine's (core/astro).
+// The orbit viewer's orbit lines: which planets' and comets' orbits are drawn, in which colours
+// and how wide. The points of the lines are planetOrbitLine's and cometOrbitLine's (core/astro).
 import { PLANETS } from '../astro/planets.js';
 import { isPlanetVisible } from './bodies.js';
 import { passesDateFilter } from './date-filter.js';
@@ -40,6 +40,9 @@ import { passesDateFilter } from './date-filter.js';
  * @returns {OrbitColors}
  */
 const colors = (upper, lower) => Object.freeze({ upper, lower });
+
+/** of every orbit line, CSS pixels */
+export const ORBIT_WIDTH = 1.5;
 
 const PLANET_COLORS = colors('#4682B4', '#483D8B');
 /** Earth's orbit is the ecliptic, so it has no other side */
