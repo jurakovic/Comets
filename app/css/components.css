@@ -1,5 +1,5 @@
 /* The shared components: menus and the sort menu, buttons, number and text fields, the date picker
-   and its editor, the filters panel, the comet picker and its Filter dialog, the result tabs, the
+   and its editor, the filters panel, the comet picker, the Filter dialog, the result tabs, the
    calculation tabs and the calculation form. */
 .menu {
 	display: inline-block;
@@ -365,8 +365,8 @@ a.button {
 	gap: var(--space-2);
 }
 
-/* Filter's dialog: the filters panel under the count it gives */
-.comet-picker__filter {
+/* the Filter dialog: the filters panel under the count it gives */
+.filter-dialog {
 	box-sizing: border-box;
 	max-width: calc(100vw - 2 * var(--space-4));
 	max-height: calc(100dvh - 2 * var(--space-4));
@@ -378,17 +378,17 @@ a.button {
 	box-shadow: var(--shadow);
 }
 
-.comet-picker__filter[open] {
+.filter-dialog[open] {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-3);
 }
 
-.comet-picker__filter::backdrop {
+.filter-dialog::backdrop {
 	background: rgb(0 0 0 / 35%);
 }
 
-.comet-picker__filter-title {
+.filter-dialog__title {
 	margin: 0;
 	font-size: 18px;
 }
