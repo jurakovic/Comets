@@ -1,9 +1,16 @@
-// The orbit viewer's canvas: the scene its owner gives, drawn in the screen's own pixels and again
-// when its size or the device pixel ratio changes, or a message where the browser cannot draw it.
-// INTERNALS.md, How the UI is written.
-import { followSize } from '../../device-pixels.js';
+// The orbit viewer's canvas: the scene its owner gives with the texts over it, drawn in the screen's
+// own pixels and again when its size or the device pixel ratio changes, or a message where the
+// browser cannot draw it. INTERNALS.md, How the UI is written.
+import { fitCanvas, followSize } from '../../device-pixels.js';
 import { el } from '../../dom.js';
+import { paintTexts, sceneFonts } from './scene-texts.js';
 import { createWebGlRenderer } from './webgl-renderer.js';
+
+/**
+ * what the canvas shows at one moment
+ * @typedef {import('./webgl-renderer.js').OrbitScene & { texts: ReadonlyArray<import('../../../core/orbit/labels.js').SceneText> }} OrbitFrame
+ *   texts: over the scene, in drawing order
+ */
 
 /**
  * it lives as long as the page, as the views do
@@ -19,7 +26,7 @@ import { createWebGlRenderer } from './webgl-renderer.js';
 const NO_WEBGL2 = 'The orbit viewer needs WebGL2, which this browser does not support or has turned off.';
 
 /**
- * @param {(size: { width: number, height: number }) => import('./webgl-renderer.js').OrbitFrame} frameAt
+ * @param {(size: { width: number, height: number }) => OrbitFrame} frameAt
  *   the frame to draw on a canvas of a size in CSS pixels
  * @returns {OrbitCanvas}
  */
@@ -33,17 +40,25 @@ export function createOrbitCanvas(frameAt) {
 			draw() {}
 		};
 	}
-	const element = el('div', { class: 'orbit-canvas' }, canvas);
-	const { resize, setOrbits, draw: drawFrame } = renderer;
+	// a canvas of its own, since the scene's draws with WebGL2 alone
+	const overlay = el('canvas', { class: 'orbit-canvas__canvas', 'aria-hidden': 'true' });
+	const element = el('div', { class: 'orbit-canvas' }, canvas, overlay);
+	const context = overlay.getContext('2d');
+	const fonts = sceneFonts();
+	const { resize, setOrbits, draw: drawScene } = renderer;
 	/** the canvas' in CSS pixels; null while it is hidden @type {{ width: number, height: number } | null} */
 	let size = null;
 
 	function draw() {
-		if (size) drawFrame(frameAt(size));
+		if (!size) return;
+		const frame = frameAt(size);
+		drawScene(frame);
+		if (context) paintTexts(context, frame.texts, fonts, overlay.width / size.width);
 	}
 
 	followSize(element, changed => {
 		size = resize(changed);
+		fitCanvas(overlay, changed);
 		draw();
 	});
 	return { element, setOrbits, draw };

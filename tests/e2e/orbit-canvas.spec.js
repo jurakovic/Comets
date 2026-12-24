@@ -1,10 +1,13 @@
 // The orbit viewer's canvas in a real browser, mounted alone over the Help view: its size in the
-// screen's own pixels, the frames it asks its owner for, and its message without WebGL2.
+// screen's own pixels, the frames it asks its owner for, the texts over the scene, and its message
+// without WebGL2.
 import { expect, test } from './fixtures.js';
 
+/** @typedef {import('../../app/js/core/orbit/labels.js').SceneText} SceneText */
+
 /**
- * mounts a canvas over the top of the page, which draws Jupiter's orbit as window.orbit, with the
- * size of each frame asked for and what the canvas showed after it
+ * mounts a canvas over the top of the page, which draws Jupiter's orbit, as window.orbit, with the
+ * size of each frame asked for and the texts of the next one as window.texts
  * @param {import('@playwright/test').Page} page
  */
 async function mountCanvas(page) {
@@ -30,29 +33,34 @@ async function mountCanvas(page) {
 				cometOrbits: [],
 				axes: [],
 				dots: [],
-				markers: []
+				markers: [],
+				texts: /** @type {any} */ (window).texts
 			};
 		});
 		box.append(orbit.element);
 		document.body.append(box);
-		Object.assign(window, { orbit, sizes });
+		Object.assign(window, { orbit, sizes, texts: [] });
 	});
-	return page.locator('#probe canvas');
+	return page.locator('#probe').getByRole('img', { name: 'Orbit viewer' });
 }
 
 /** @param {import('@playwright/test').Page} page */
 const sizes = page => page.evaluate(() => /** @type {any} */ (window).sizes);
 
 /**
- * the canvas' pixels, its size on the page and its box's
+ * the canvas' pixels, its size on the page and its box's, and whether the texts' canvas over it is
+ * the same
  * @param {import('@playwright/test').Locator} canvas
  */
 const measure = canvas => canvas.evaluate(element => {
 	const c = /** @type {HTMLCanvasElement} */ (element);
 	const { width, height } = c.getBoundingClientRect();
 	const box = /** @type {HTMLElement} */ (document.getElementById('probe')).getBoundingClientRect();
+	const texts = /** @type {HTMLCanvasElement} */ (document.querySelector('#probe canvas[aria-hidden]'));
+	const place = (/** @type {HTMLCanvasElement} */ canvas) => JSON.stringify([canvas.width, canvas.height, canvas.getBoundingClientRect()]);
 	return {
 		pixels: [c.width, c.height],
+		textsToo: place(texts) === place(c),
 		nearest: [box.width, box.height].map(side => Math.round(side * devicePixelRatio)),
 		own: { width: c.width / devicePixelRatio, height: c.height / devicePixelRatio },
 		// off the pixels' own size by the layout's rounding alone, to 1/64 px
@@ -65,6 +73,7 @@ test('the canvas has the box\'s device pixels, and a frame is asked for at its s
 	await expect.poll(async () => (await sizes(page)).length).toBe(1);
 	const before = await measure(canvas);
 	expect(before.pixels).toEqual(before.nearest);
+	expect(before.textsToo).toBe(true);
 	expect(before.off).toBeLessThanOrEqual(1 / 64);
 	expect(await sizes(page)).toEqual([before.own]);
 
@@ -72,6 +81,7 @@ test('the canvas has the box\'s device pixels, and a frame is asked for at its s
 	await expect.poll(async () => (await sizes(page)).length).toBe(2);
 	const after = await measure(canvas);
 	expect(after.pixels).toEqual(after.nearest);
+	expect(after.textsToo).toBe(true);
 	expect(after.pixels).not.toEqual(before.pixels);
 	expect(await sizes(page)).toEqual([before.own, after.own]);
 
@@ -103,6 +113,63 @@ test('it shows the scene on black, in both themes', async ({ page }) => {
 		expect(colours.blue, theme).toBeGreaterThan(200);
 		expect(colours.other, theme).toBe(0);
 	}
+});
+
+test('the texts show over the scene, each at its place in its font and colour, those of the frame before gone', async ({ page }) => {
+	await mountCanvas(page);
+	await expect.poll(async () => (await sizes(page)).length).toBe(1);
+	const texts = /** @type {SceneText[]} */ ([
+		{ text: 'Jupiter', x: 40.5, y: 20.25, align: 'left', font: 'name', color: '#32CD32' },
+		{ text: 'Vernal equinox', x: 40, y: 60, align: 'left', font: 'axis', color: '#808080' },
+		{ text: '18 Oct 2026 00:00:00 UT', x: 300, y: 100, align: 'right', font: 'info', color: '#FFFFFF' }
+	]);
+	const { off, gone, colours, over } = await page.evaluate(async texts => {
+		const { orbit } = /** @type {any} */ (window);
+		const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector('#probe canvas[aria-hidden]'));
+		const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+		const style = getComputedStyle(document.documentElement);
+		const [names, info] = ['--font-ui', '--font-mono'].map(name => style.getPropertyValue(name));
+		// 10 and 8.5 points in CSS pixels
+		const fonts = { name: `${40 / 3}px ${names}`, axis: `${34 / 3}px ${names}`, info: `bold ${40 / 3}px ${info}` };
+		const read = () => context.getImageData(0, 0, canvas.width, canvas.height).data;
+		/** the box around what is painted, CSS pixels, and the colour of its fullest pixel */
+		const painted = () => {
+			const data = read();
+			let [left, top, right, bottom, fullest] = [Infinity, Infinity, -Infinity, -Infinity, 3];
+			for (let i = 3; i < data.length; i += 4) {
+				if (data[i] === 0) continue;
+				const x = (i - 3) / 4 % canvas.width, y = Math.floor((i - 3) / 4 / canvas.width);
+				[left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), Math.max(bottom, y + 1)];
+				if (data[i] > data[fullest]) fullest = i;
+			}
+			const color = `#${[...data.slice(fullest - 3, fullest)].map(v => v.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+			return { box: [left, top, right, bottom].map(v => v / devicePixelRatio), color };
+		};
+		const measuring = /** @type {OffscreenCanvasRenderingContext2D} */ (new OffscreenCanvas(1, 1).getContext('2d'));
+		measuring.textBaseline = 'top';
+		const found = texts.map(text => {
+			Object.assign(window, { texts: [text] });
+			orbit.draw();
+			const { box, color } = painted();
+			measuring.font = fonts[text.font];
+			measuring.textAlign = text.align;
+			const { actualBoundingBoxLeft: l, actualBoundingBoxAscent: a, actualBoundingBoxRight: r, actualBoundingBoxDescent: d } = measuring.measureText(text.text);
+			const wanted = [text.x - l, text.y - a, text.x + r, text.y + d];
+			return { off: Math.max(...box.map((v, k) => Math.abs(v - wanted[k]))), color };
+		});
+		Object.assign(window, { texts: [] });
+		orbit.draw();
+		return {
+			off: Math.max(...found.map(({ off }) => off)),
+			colours: found.map(({ color }) => color),
+			gone: read().every(value => value === 0),
+			over: document.elementFromPoint(40, 20) === canvas
+		};
+	}, texts);
+	expect(off).toBeLessThanOrEqual(2);
+	expect(colours).toEqual(texts.map(({ color }) => color));
+	expect(gone).toBe(true);
+	expect(over).toBe(true);
 });
 
 test('hidden, it asks for no frame, and draws when it shows', async ({ page }) => {

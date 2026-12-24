@@ -15,7 +15,7 @@ import { createShapePainter } from './webgl-shapes.js';
 
 /**
  * the scene at one moment, as the core gives it
- * @typedef {object} OrbitFrame
+ * @typedef {object} OrbitScene
  * @property {number} jd
  * @property {import('../../../core/orbit/camera.js').Projection} projection of the camera on a
  *   canvas of the size `resize` gave
@@ -29,14 +29,14 @@ import { createShapePainter } from './webgl-shapes.js';
  */
 
 /**
- * what draws the scene on a canvas
+ * what draws the scene on a canvas; the texts over it are the canvas' owner's
  * @typedef {object} OrbitRenderer
  * @property {(size: import('../../device-pixels.js').ScreenSize) => { width: number, height: number } | null} resize
  *   fits the canvas to the element of that size, which clears it, and gives its own size in CSS
  *   pixels; null for an element that is hidden
  * @property {(comets: ReadonlyArray<Comet>) => void} setOrbits the comets loaded: the line made for
  *   one as its orbit is first drawn is kept for as long as it is loaded
- * @property {(frame: OrbitFrame) => void} draw
+ * @property {(scene: OrbitScene) => void} draw
  */
 
 /**
@@ -118,7 +118,7 @@ export function createWebGlRenderer(canvas, redraw) {
 			}
 		},
 		draw({ jd, projection, grid, planetOrbits, cometOrbits, axes, dots, markers }) {
-			// nothing can be made on it; the frame is asked for again once it is restored
+			// nothing can be made on it; the scene is asked for again once it is restored
 			if (gl.isContextLost()) return;
 			gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
 			gl.clearColor(0, 0, 0, 1);
