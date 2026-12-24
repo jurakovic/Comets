@@ -133,6 +133,31 @@ for (const button of /** @type {const} */ (['left', 'right'])) {
 	});
 }
 
+test('a drag with the right button that ends outside the canvas opens no menu there; a later press does', async ({ page }) => {
+	await open(page);
+	/** whether a menu asked for at the page's title would open */
+	const opens = () => titleOf(page).evaluate(title => title.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+	const title = /** @type {{ x: number, y: number }} */ (await titleOf(page).boundingBox());
+	const { x, y } = await emptyPlace(page);
+	expect(await opens()).toBe(true);
+	// as Windows has it, a menu is asked for as the button is released, where the pointer then is
+	await page.evaluate(() => {
+		Object.assign(window, { menus: [] });
+		document.addEventListener('mouseup', ({ clientX, clientY }) => setTimeout(() => {
+			const at = document.elementFromPoint(clientX, clientY);
+			const opened = at?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+			/** @type {any} */ (window).menus.push({ at: at?.tagName, opened });
+		}));
+	});
+	await page.mouse.move(x, y);
+	await page.mouse.down({ button: 'right' });
+	await page.mouse.move(title.x + 5, title.y + 5, { steps: 4 });
+	expect(await opens()).toBe(false);
+	await page.mouse.up({ button: 'right' });
+	await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).menus)).toEqual([{ at: 'H1', opened: false }]);
+	await expect.poll(opens).toBe(true);
+});
+
 test('the wheel zooms the scene, not the page', async ({ page, isMobile }) => {
 	test.skip(isMobile, 'a wheel');
 	await page.setViewportSize({ width: 700, height: 500 });

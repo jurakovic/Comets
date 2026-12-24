@@ -22,6 +22,10 @@ const DOUBLE_TIME = 500;
 /** and how far apart they may be, CSS pixels: about as far as two clicks that pick the same comet */
 const DOUBLE_REACH = 10;
 
+/** how long after a press the menu it asks for may come, ms: Windows asks as the right button is
+ * released, where the pointer then is, once the capture is over */
+const MENU_WAIT = 100;
+
 /** the buttons a press counts with: the left one, a finger or a pen's tip among them, and the right one */
 const LEFT = 0;
 const RIGHT = 2;
@@ -43,6 +47,8 @@ export function followPointer(canvas, { onDrag, onZoom, onClick, onDoubleClick }
 	let click = null;
 	/** the last click, until it is one of a double one @type {Place & { at: number } | null} */
 	let clicked = null;
+	/** the time until which no menu opens, wherever it is asked for, on the events' own clock */
+	let noMenuUntil = -Infinity;
 
 	/** @param {MouseEvent} event @returns {Place} */
 	function placeOf({ clientX, clientY }) {
@@ -61,6 +67,7 @@ export function followPointer(canvas, { onDrag, onZoom, onClick, onDoubleClick }
 		if (button !== LEFT && button !== RIGHT) return;
 		// a drag goes on outside the canvas
 		canvas.setPointerCapture(pointerId);
+		noMenuUntil = Infinity;
 		const place = placeOf(event);
 		pressed.set(pointerId, place);
 		// a second finger makes it a pinch
@@ -96,9 +103,10 @@ export function followPointer(canvas, { onDrag, onZoom, onClick, onDoubleClick }
 		else onClick(place);
 	});
 	// after pointerup, and when the browser ends the press itself
-	canvas.addEventListener('lostpointercapture', ({ pointerId }) => {
+	canvas.addEventListener('lostpointercapture', ({ pointerId, timeStamp }) => {
 		pressed.delete(pointerId);
 		click = null;
+		if (pressed.size === 0) noMenuUntil = timeStamp + MENU_WAIT;
 	});
 	canvas.addEventListener('wheel', event => {
 		// which would scroll the page
@@ -106,6 +114,9 @@ export function followPointer(canvas, { onDrag, onZoom, onClick, onDoubleClick }
 		const { deltaMode, deltaY } = event;
 		if (deltaY !== 0) onZoom(wheelZoom(deltaY, deltaMode === WheelEvent.DOM_DELTA_PIXEL));
 	}, { passive: false });
-	// the right button rotates
+	// the right button rotates, and a drag with it may end outside the canvas
 	canvas.addEventListener('contextmenu', event => event.preventDefault());
+	window.addEventListener('contextmenu', event => {
+		if (event.timeStamp <= noMenuUntil) event.preventDefault();
+	});
 }
