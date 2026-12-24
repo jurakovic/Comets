@@ -8,7 +8,7 @@ import { startOfDay } from '../time/calendar.js';
 import { jdToInstant } from '../time/julian.js';
 import { clampToRange } from '../time/range.js';
 import { OPENING_CAMERA } from './camera.js';
-import { centerOn, rebindCenter, SUN_CENTER } from './center.js';
+import { centerOn, centerOnComet, rebindCenter, SUN_CENTER } from './center.js';
 import { NO_DATE_FILTER } from './date-filter.js';
 import { EXTENT_RANGE } from './grid.js';
 import { simulationStep } from './steps.js';
@@ -135,6 +135,43 @@ export function viewerTitle({ selected, multiple, comets }) {
  */
 export function selectComet(state, comet) {
 	return comet === state.selected ? state : reload({ ...state, selected: comet });
+}
+
+/**
+ * a click on the canvas, which selects the comet it picks, and none where it picks none; in single mode
+ * it does nothing
+ * @param {ViewerState} state
+ * @param {Comet | null} comet
+ * @returns {ViewerState}
+ */
+export function clickCanvas(state, comet) {
+	return state.multiple ? selectComet(state, comet) : state;
+}
+
+/**
+ * a double click on a comet, which selects it and centres the camera on it; on the one centred already
+ * it switches the selected comet's Orbit and Label, both on if only one is
+ * (`CometControl.SetDoubleClickDisplay`)
+ * @param {ViewerState} state
+ * @param {Comet} comet
+ * @returns {ViewerState}
+ */
+export function doubleClickComet(state, comet) {
+	const { center, selectedOrbit, selectedLabel } = state;
+	const selected = selectComet(state, comet);
+	if (center.object !== 'Comet' || center.comet !== comet) return Object.freeze({ ...selected, center: centerOnComet(comet) });
+	const on = selectedOrbit !== selectedLabel || !selectedOrbit;
+	return Object.freeze({ ...selected, selectedOrbit: on, selectedLabel: on });
+}
+
+/**
+ * the scene from another camera
+ * @param {ViewerState} state
+ * @param {import('./camera.js').Camera} camera
+ * @returns {ViewerState}
+ */
+export function setCamera(state, camera) {
+	return Object.freeze({ ...state, camera });
 }
 
 /**

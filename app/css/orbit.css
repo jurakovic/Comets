@@ -240,6 +240,10 @@
 	position: absolute;
 	top: 0;
 	left: 0;
+	/* fingers turn and zoom the scene, not the page, and a drag selects no text */
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
 }
 
 .orbit-canvas__message {

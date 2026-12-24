@@ -127,13 +127,20 @@ test.describe('the update question at start-up', () => {
 	});
 });
 
-test('Help lists the app-wide keys and About', async ({ page }) => {
+test('Help lists the app-wide keys, what the pointer does in the Orbit viewer, and About', async ({ page }) => {
 	await page.goto('./#/help');
 	const view = page.locator('[data-view="help"]');
-	const rows = view.locator('.help-view__controls tbody tr');
-	await expect(rows).toHaveText([
-		/Ctrl\/⌘\+S\s*Save the current result: ephemeris text, graph image, orbit viewer image, or element file/,
-		/Esc\s*Close the open dialog/
+	/** the rows under a heading of the controls @param {string} heading */
+	const rows = heading => view.getByRole('table').filter({ has: page.getByRole('columnheader', { name: heading }) }).locator('tbody tr');
+	await expect(rows('Keys').first()).toHaveText(
+		/Ctrl\/⌘\+S\s*Save the current result: ephemeris text, graph image, orbit viewer image, or element file/);
+	await expect(rows('Keys').nth(1)).toHaveText(/Esc\s*Close the open dialog/);
+	await expect(rows('Mouse and touch')).toHaveText([
+		'Click or tap a cometSelect comet (multiple mode)',
+		'Click or tap where there is no cometClear selection (multiple mode)',
+		'Double-click or double-tap a cometCenter on comet; when it is centered already, toggle on/off its orbit and label',
+		'Drag, with the left or right button or a fingerRotate',
+		'Wheel or pinchZoom in/out'
 	]);
 	await expect(view.getByText(/^Comets \S+$/)).toBeVisible();
 	await expect(view.getByText('Copyright © 2026 jurakovic')).toBeVisible();

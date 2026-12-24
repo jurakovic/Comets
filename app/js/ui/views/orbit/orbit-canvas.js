@@ -12,6 +12,7 @@ import { createWebGlRenderer } from './webgl-renderer.js';
  * it lives as long as the page, as the views do
  * @typedef {object} OrbitCanvas
  * @property {HTMLElement} element fills the box its owner gives it
+ * @property {boolean} interactive whether it takes the pointer: not where the message shows
  * @property {(comets: ReadonlyArray<import('../../../core/comets/comet.js').Comet>) => void} setOrbits
  *   the comets loaded, before a frame has the orbit of one
  * @property {() => void} draw asks for the frame and draws it, at once; nothing while hidden, since
@@ -35,6 +36,7 @@ export function createOrbitCanvas(frameAt) {
 	if (!renderer) {
 		return {
 			element: el('div', { class: 'orbit-canvas' }, el('p', { class: 'orbit-canvas__message' }, NO_WEBGL2)),
+			interactive: false,
 			setOrbits() {},
 			draw() {},
 			image: () => Promise.resolve(null)
@@ -65,6 +67,7 @@ export function createOrbitCanvas(frameAt) {
 	});
 	return {
 		element,
+		interactive: true,
 		setOrbits,
 		draw,
 		image(type) {

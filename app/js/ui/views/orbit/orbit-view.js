@@ -1,13 +1,18 @@
 // The Orbit viewer (`FormOrbitViewer`, `OrbitViewerControl`): the canvas with the toolbox beside it,
-// over one state, which the toolbox's controls change (core/orbit/viewer.js). INTERNALS.md, Views.
+// over one state, which the toolbox's controls and the pointer on the canvas change
+// (core/orbit/viewer.js). INTERNALS.md, Views.
 import { bodiesOver } from '../../../core/orbit/bodies.js';
+import { zoomCamera } from '../../../core/orbit/camera.js';
 import { cometsToFind } from '../../../core/orbit/find.js';
+import { dragCamera } from '../../../core/orbit/navigation.js';
+import { pickComet } from '../../../core/orbit/picking.js';
 import { frameOf } from '../../../core/orbit/scene.js';
-import { openViewer, readAgain, selectComet, viewerTitle } from '../../../core/orbit/viewer.js';
+import { clickCanvas, doubleClickComet, openViewer, readAgain, selectComet, setCamera, viewerTitle } from '../../../core/orbit/viewer.js';
 import { instantToJd } from '../../../core/time/julian.js';
 import { el } from '../../dom.js';
 import { openFind } from './find-comet.js';
 import { createOrbitCanvas } from './orbit-canvas.js';
+import { followPointer } from './pointer-input.js';
 import { createToolbox } from './toolbox.js';
 
 /** @typedef {import('../../../core/orbit/viewer.js').ViewerState} ViewerState */
@@ -26,6 +31,8 @@ export function createOrbitView({ selection, database, observations, clock }) {
 	let state = opened();
 	/** where the bodies of the last frame were @type {import('../../../core/orbit/bodies.js').BodiesAtDate | null} */
 	let bodies = null;
+	/** the projection of the last frame, by which the pointer picks @type {import('../../../core/orbit/camera.js').Projection | null} */
+	let projection = null;
 	/** the comets the canvas was last given */
 	let loaded = state.comets;
 	/** closes Find, if it is open */
@@ -34,7 +41,9 @@ export function createOrbitView({ selection, database, observations, clock }) {
 	const title = el('h1', { id: 'view-title-orbit' });
 	const canvas = createOrbitCanvas(size => {
 		bodies = bodiesOver(bodies, state.comets, instantToJd(state.date));
-		return frameOf(state, bodies, size);
+		const frame = frameOf(state, bodies, size);
+		({ projection } = frame);
+		return frame;
 	});
 	const toolbox = createToolbox({ change, database: comets, value: observations.value, now: clock.now, timeZone: clock.timeZone });
 	toolbox.element.id = 'orbit-toolbox';
@@ -54,6 +63,18 @@ export function createOrbitView({ selection, database, observations, clock }) {
 		state = next(state);
 		render();
 	}
+
+	/**
+	 * another camera, which nothing but the picture shows
+	 * @param {(camera: import('../../../core/orbit/camera.js').Camera) => import('../../../core/orbit/camera.js').Camera} next
+	 */
+	function moveCamera(next) {
+		state = setCamera(state, next(state.camera));
+		canvas.draw();
+	}
+
+	/** @param {import('./pointer-input.js').Place} place of the canvas */
+	const cometAt = place => bodies && projection && pickComet(bodies, projection, place, state);
 
 	function render() {
 		title.textContent = viewerTitle(state);
@@ -76,6 +97,17 @@ export function createOrbitView({ selection, database, observations, clock }) {
 		change(current => readAgain(current, listDatabase, observations.value, nowJd()));
 	}
 
+	if (canvas.interactive) {
+		followPointer(canvas.element, {
+			onDrag: (dx, dy) => moveCamera(camera => dragCamera(camera, dx, dy)),
+			onZoom: factor => moveCamera(camera => zoomCamera(camera, factor)),
+			onClick: place => change(current => clickCanvas(current, cometAt(place))),
+			onDoubleClick(place) {
+				const comet = cometAt(place);
+				if (comet) change(current => doubleClickComet(current, comet));
+			}
+		});
+	}
 	findButton.addEventListener('click', () => {
 		closeFind = openFind({
 			comets: cometsToFind(state.list.comets, observations.value),

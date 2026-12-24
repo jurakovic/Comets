@@ -1,46 +1,14 @@
 // The Orbit viewer over the sample collection at the vectors' clock: how it opens, what each panel of
 // the toolbox changes in the picture, the comets it shows (single and multiple mode, Filter, the sort,
 // the marks), Find, the toolbox shown and hidden, and the view following the database.
-import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
-
-const SAMPLE = readVectorText('import/sample.txt');
-const NOW = new Date(VECTOR_NOW);
-/** the sample's brightest comet at the vectors' clock, which the viewer selects as it opens */
-const BRIGHTEST = 'C/2026 T99 (Parabola Test)';
+import { BRIGHTEST, checkbox, comboOf, NOW, open, panelOf, SAMPLE_TEXT, shownOf, titleOf, viewOf } from './orbit-page.js';
 
 /** colours of the scene and its texts, `#RRGGBB` */
 const COLOR = Object.freeze({
 	marker: '#FF0000', marked: '#00BFFF', axis: '#FFFF00', grid: '#1E2864', planet: '#00FF00', planetName: '#32CD32',
 	cometName: '#CD853F', highlight: '#FFD700', cometOrbit: '#FF6347', info: '#FFFFFF', weak: '#191946', sun: '#FFA500', planetOrbit: '#4682B4'
 });
-
-/** @param {import('@playwright/test').Page} page */
-const viewOf = page => page.locator('[data-view="orbit"]');
-/** @param {import('@playwright/test').Page} page @param {string} name a panel's title */
-const panelOf = (page, name) => viewOf(page).getByRole('group', { name, exact: true });
-/** @param {import('@playwright/test').Page} page */
-const titleOf = page => viewOf(page).getByRole('heading', { level: 1 });
-/** @param {import('@playwright/test').Page} page */
-const comboOf = page => panelOf(page, 'Comet').getByRole('combobox', { name: 'Comet' });
-/** the text of the entry the comet combo box shows @param {import('@playwright/test').Page} page */
-const shownOf = page => comboOf(page).evaluate(select => /** @type {HTMLSelectElement} */ (select).selectedOptions[0]?.text ?? null);
-/** @param {import('@playwright/test').Page} page @param {string} panel @param {string} name */
-const checkbox = (page, panel, name) => panelOf(page, panel).getByRole('checkbox', { name, exact: true });
-
-/**
- * a database stored, at the vectors' clock, and the Orbit viewer open over it
- * @param {import('@playwright/test').Page} page
- * @param {{ database?: string, count?: number }} [options]
- */
-async function open(page, { database = SAMPLE, count = 34 } = {}) {
-	// the dark theme, which has none of the scene's colours on the page around the canvas
-	await page.emulateMedia({ colorScheme: 'dark' });
-	await page.clock.setFixedTime(NOW);
-	await seed(page, { database });
-	await page.goto('./#/orbit');
-	await expect(comboOf(page).getByRole('option')).toHaveCount(count);
-}
 
 /**
  * how many pixels of the canvas, as the page shows it, are exactly each colour
@@ -422,7 +390,7 @@ test('Find filters the viewer\'s comets as a name is typed, and selects the one 
 
 test('Find lists the whole list in single mode, by designation, and closes as another view shows', async ({ page }) => {
 	await page.clock.setFixedTime(NOW);
-	await seed(page, { database: SAMPLE });
+	await seed(page, { database: SAMPLE_TEXT });
 	const database = page.locator('[data-view="database"]');
 	await expect(database.getByRole('option')).toHaveCount(34);
 	const byDesignation = await database.getByRole('option').allTextContents();
@@ -515,7 +483,7 @@ test('the viewer keeps its state for the session, and reads its list again over 
 
 test('a view opened before the stored database has loaded shows its comets once it lands', async ({ page }) => {
 	await page.clock.setFixedTime(NOW);
-	await seed(page, { database: SAMPLE });
+	await seed(page, { database: SAMPLE_TEXT });
 	await holdDatabase(page);
 	await page.goto('./#/orbit');
 	await page.reload();
