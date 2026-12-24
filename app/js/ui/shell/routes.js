@@ -29,21 +29,9 @@ export const ROUTES = Object.freeze(/** @type {Route[]} */ ([
 	{ key: 'database', title: 'Database', group: 'views', load: async (context, failures) => (/** @type {typeof import('../views/database/database-view.js')} */ (await load('../views/database/database-view.js', failures))).createDatabaseView(context) },
 	{ key: 'ephemeris', title: 'Ephemeris', group: 'views', load: async (context, failures) => (/** @type {typeof import('../views/ephemeris/ephemeris-view.js')} */ (await load('../views/ephemeris/ephemeris-view.js', failures))).createEphemerisView(context) },
 	{ key: 'graph', title: 'Graph', group: 'views', load: async (context, failures) => (/** @type {typeof import('../views/graph/graph-view.js')} */ (await load('../views/graph/graph-view.js', failures))).createGraphView(context) },
-	{ key: 'orbit', title: 'Orbit viewer', group: 'views', load: (context, failures) => placeholder('Orbit Viewer', 'orbit', failures) },
+	{ key: 'orbit', title: 'Orbit viewer', group: 'views', load: async (context, failures) => (/** @type {typeof import('../views/orbit/orbit-view.js')} */ (await load('../views/orbit/orbit-view.js', failures))).createOrbitView(context) },
 	{ key: 'elements', title: 'Elements', group: 'views', load: async (context, failures) => (/** @type {typeof import('../views/elements/elements-view.js')} */ (await load('../views/elements/elements-view.js', failures))).createElementsView(context) },
 	{ key: 'update', title: 'Update', group: 'app', overlay: true, load: async (context, failures) => (/** @type {typeof import('../views/update/update-view.js')} */ (await load('../views/update/update-view.js', failures))).createUpdateView(context) },
 	{ key: 'settings', title: 'Settings', group: 'app', load: async (context, failures) => (/** @type {typeof import('../views/settings/settings-view.js')} */ (await load('../views/settings/settings-view.js', failures))).createSettingsView(context) },
 	{ key: 'help', title: 'Help', group: 'app', load: async (context, failures) => (/** @type {typeof import('../views/help/help-view.js')} */ (await load('../views/help/help-view.js', failures))).createHelpView(context) }
 ]).map(route => Object.freeze(route)));
-
-/**
- * a view still to be built
- * @param {string} title
- * @param {string} key
- * @param {number} [failures]
- * @returns {Promise<View>}
- */
-async function placeholder(title, key, failures) {
-	const { createPlaceholderView } = /** @type {typeof import('../views/placeholder-view.js')} */ (await load('../views/placeholder-view.js', failures));
-	return createPlaceholderView(title, key);
-}

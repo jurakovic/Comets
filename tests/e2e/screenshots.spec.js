@@ -1,7 +1,8 @@
 // Every view in both themes, at desktop and phone size, over the sample collection with the clock
 // held at the vectors' instant; and the empty database, the Orbital elements tab, the filters panel,
-// the Update preview, the import result browser, and the Ephemeris and Graph views' errors and a
-// result. Written to test-results/screenshots/.
+// the Update preview, the import result browser, the Ephemeris and Graph views' errors and a result,
+// and the Orbit viewer with a marked comet, the grid and the axes. Written to
+// test-results/screenshots/.
 import { readFileSync } from 'node:fs';
 import { expect, seed, test, VIEWS } from './fixtures.js';
 
@@ -127,6 +128,25 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 			await view.getByRole('button', { name: 'Calculate' }).click();
 			await expect(view.getByRole('img', { name: 'Sun distance (AU), 12P/Pons-Brooks' })).toBeVisible();
 			await shot(page, 'graph-result');
+		});
+
+		test(`the Orbit viewer with a marked comet, the grid and the axes, ${theme}, ${size}`, async ({ page }) => {
+			await prepare(page);
+			await seedSample(page);
+			await page.goto('./#/orbit');
+			const view = page.locator('[data-view="orbit"]');
+			await expect(view.getByRole('heading', { level: 1 })).toHaveText('Orbit Viewer - C/2026 T99 (Parabola Test) (34 comets)');
+			await view.getByRole('button', { name: 'Mark', exact: true }).click();
+			await view.getByRole('combobox', { name: 'Comet' }).selectOption({ label: '2P/Encke' });
+			await view.getByRole('checkbox', { name: 'Show axes', exact: true }).check();
+			await view.getByRole('checkbox', { name: 'Show axes labels' }).check();
+			await view.getByRole('textbox', { name: 'Extent' }).fill('6');
+			await view.getByRole('textbox', { name: 'Extent' }).press('Enter');
+			// some comets in the weak colour, and the Display panel open
+			await view.getByRole('textbox', { name: 'Distance from Sun ≤' }).fill('10');
+			await view.getByText('Display', { exact: true }).click();
+			await view.getByRole('heading', { level: 1 }).scrollIntoViewIfNeeded();
+			await shot(page, 'orbit-toolbox');
 		});
 
 		test(`the Update preview and the import result browser, ${theme}, ${size}`, async ({ page }) => {
