@@ -5,8 +5,8 @@
 	background: #000000;
 }
 
-/* the renderer gives it the size of its own pixels, the box's to the nearest device pixel; placed,
-   so that it never sizes the box */
+/* the scene's canvas, and the texts' over it: each is given the size of its own pixels, the box's to
+   the nearest device pixel; placed, so that they never size the box */
 .orbit-canvas__canvas {
 	position: absolute;
 	top: 0;
