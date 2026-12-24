@@ -37,6 +37,8 @@ import { createShapePainter } from './webgl-shapes.js';
  * @property {(comets: ReadonlyArray<Comet>) => void} setOrbits the comets loaded: the line made for
  *   one as its orbit is first drawn is kept for as long as it is loaded
  * @property {(scene: OrbitScene) => void} draw
+ * @property {(scene: OrbitScene, context: CanvasRenderingContext2D) => boolean} capture draws the
+ *   scene and copies the picture onto a Canvas 2D, pixel for pixel; false when it cannot be drawn
  */
 
 /**
@@ -107,7 +109,8 @@ export function createWebGlRenderer(canvas, redraw) {
 		lines.draw(ruled, { width, colors: { upper: color, lower: color }, alpha });
 	}
 
-	return {
+	/** @type {OrbitRenderer} */
+	const renderer = {
 		resize: size => fitCanvas(canvas, size),
 		setOrbits(comets) {
 			const loaded = new Set(comets);
@@ -140,6 +143,14 @@ export function createWebGlRenderer(canvas, redraw) {
 			for (const { comet, colors } of cometOrbits) lines.draw(cometLine(comet), { width: ORBIT_WIDTH, colors, turn });
 			for (const axis of axes) drawRuled(axis);
 			shapes.draw(projection, dots, markers);
+		},
+		capture(scene, context) {
+			renderer.draw(scene);
+			if (gl.isContextLost()) return false;
+			// at once: the browser may clear the canvas once it has shown the picture
+			context.drawImage(canvas, 0, 0);
+			return true;
 		}
 	};
+	return renderer;
 }

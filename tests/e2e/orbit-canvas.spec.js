@@ -1,6 +1,6 @@
 // The orbit viewer's canvas in a real browser, mounted alone over the Help view: its size in the
-// screen's own pixels, the frames it asks its owner for, the texts over the scene, and its message
-// without WebGL2.
+// screen's own pixels, the frames it asks its owner for, the texts over the scene, its image, and
+// its message without WebGL2.
 import { expect, test } from './fixtures.js';
 
 /** @typedef {import('../../app/js/core/orbit/labels.js').SceneText} SceneText */
@@ -203,6 +203,64 @@ test('a lost context is restored and the frame drawn again', async ({ page }) =>
 	await expect.poll(async () => (await sizes(page)).length).toBe(2);
 });
 
+test('its image is what shows, the texts over the scene, in PNG or JPEG, at its pixels; none while hidden or lost', async ({ page }) => {
+	const canvas = await mountCanvas(page);
+	await expect.poll(async () => (await sizes(page)).length).toBe(1);
+	const images = await canvas.evaluate(async element => {
+		const { orbit, sizes } = /** @type {any} */ (window);
+		const scene = /** @type {HTMLCanvasElement} */ (element);
+		const box = /** @type {HTMLElement} */ (document.getElementById('probe'));
+		Object.assign(window, { texts: [{ text: '18 Oct 2026 00:00:00 UT', x: 40, y: 20, align: 'left', font: 'info', color: '#FFFFFF' }] });
+		orbit.draw();
+		// in the task that drew it, since the browser may clear the scene's canvas after it
+		const drawn = [scene, /** @type {HTMLCanvasElement} */ (document.querySelector('#probe canvas[aria-hidden]'))].map(layer => {
+			const copy = /** @type {OffscreenCanvasRenderingContext2D} */ (new OffscreenCanvas(layer.width, layer.height).getContext('2d'));
+			copy.drawImage(layer, 0, 0);
+			return copy.getImageData(0, 0, layer.width, layer.height).data;
+		});
+		const read = async (/** @type {string} */ type) => {
+			/** @type {Blob | null} */
+			const blob = await orbit.image(type);
+			if (!blob) return null;
+			const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+			const context = /** @type {OffscreenCanvasRenderingContext2D} */ (new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d'));
+			context.drawImage(bitmap, 0, 0);
+			const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+			// the pixels of each layer where it shows alone, and those of them the image has otherwise
+			let orbits = 0, texts = 0, wrong = 0;
+			for (let i = 0; i < data.length; i += 4) {
+				const [lit, alpha] = [drawn[0][i + 2] > 0, drawn[1][i + 3]];
+				if (alpha > 0 && alpha < 255) continue;
+				if (alpha === 255) texts++;
+				else if (lit) orbits++;
+				const layer = drawn[alpha === 255 ? 1 : 0];
+				if ([0, 1, 2].some(k => data[i + k] !== layer[i + k])) wrong++;
+			}
+			return { type: blob.type, size: [bitmap.width, bitmap.height], orbits: orbits > 200, texts: texts > 20, wrong };
+		};
+		const asked = sizes.length;
+		// once the browser has shown the picture and may have cleared it
+		await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		const png = await read('image/png');
+		const jpeg = await read('image/jpeg');
+		const pixels = [scene.width, scene.height];
+		const again = sizes.length - asked;
+		// before the change is reported
+		box.style.width = '300px';
+		const resized = await read('image/png');
+		const width = Math.round(300 * devicePixelRatio);
+		box.hidden = true;
+		const hidden = await read('image/png');
+		box.hidden = false;
+		const back = await read('image/png');
+		/** @type {any} */ (scene.getContext('webgl2')).getExtension('WEBGL_lose_context').loseContext();
+		return { png, jpeg, pixels, again, resized: resized?.size[0] === width, hidden, back: back !== null, lost: await read('image/png') };
+	});
+	expect(images.png).toEqual({ type: 'image/png', size: images.pixels, orbits: true, texts: true, wrong: 0 });
+	expect(images.jpeg).toMatchObject({ type: 'image/jpeg', size: images.pixels });
+	expect(images).toMatchObject({ again: 0, resized: true, hidden: null, back: true, lost: null });
+});
+
 test('without WebGL2 a message takes its place', async ({ page }) => {
 	await page.addInitScript(() => {
 		const { getContext } = HTMLCanvasElement.prototype;
@@ -218,5 +276,6 @@ test('without WebGL2 a message takes its place', async ({ page }) => {
 		orbit.setOrbits([]);
 		orbit.draw();
 	});
+	expect(await page.evaluate(() => /** @type {any} */ (window).orbit.image('image/png'))).toBeNull();
 	expect(await sizes(page)).toEqual([]);
 });
