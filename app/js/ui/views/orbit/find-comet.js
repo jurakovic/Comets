@@ -7,13 +7,15 @@ import { createCometList } from '../database/comet-list.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
 
-/** CSS pixels from the corner of the canvas to the dialog, and at least from the window's */
+/** CSS pixels from the corner of the canvas to the dialog, and at least from the window's edges, as
+ * its greatest height in css/orbit.css allows for */
 const MARGIN = 7;
 
 let ids = 0;
 
 /**
- * opens Find over the top left corner of the canvas, the rest of which stays in sight
+ * opens Find over the top left corner of the canvas, the rest of which stays in sight; higher up where
+ * the window ends before the dialog does
  * @param {object} options
  * @param {ReadonlyArray<Comet>} options.comets in the list's order
  * @param {Comet | null} options.selected the comet the list starts on
@@ -39,10 +41,17 @@ export function openFind({ comets, selected, canvas, onSelect }) {
 		onSelect(list.selected());
 	});
 
-	const { left, top } = canvas.getBoundingClientRect();
-	dialog.style.left = `${Math.max(left, 0) + MARGIN}px`;
-	dialog.style.top = `${Math.max(top, 0) + MARGIN}px`;
-	const close = openModal(dialog);
+	function place() {
+		const { left, top } = canvas.getBoundingClientRect();
+		const lowest = innerHeight - MARGIN - dialog.getBoundingClientRect().height;
+		dialog.style.left = `${Math.max(left, 0) + MARGIN}px`;
+		dialog.style.top = `${Math.max(MARGIN, Math.min(Math.max(top, 0) + MARGIN, lowest))}px`;
+	}
+
+	const close = openModal(dialog, { onClose: () => removeEventListener('resize', place) });
+	// the window's size may change while it is open, as when a phone is turned
+	addEventListener('resize', place);
+	place();
 	// once it is laid out, so that the comet selected is scrolled to
 	list.show(comets, selected ? comets.indexOf(selected) : -1);
 	return close;

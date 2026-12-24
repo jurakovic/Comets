@@ -444,6 +444,39 @@ test('Find lists the whole list in single mode, by designation, and closes as an
 	await expect(dialog).toHaveCount(0);
 });
 
+test('in a low window Find is wholly in it, moved up, then with a lower list', async ({ page }) => {
+	await page.setViewportSize({ width: 640, height: 360 });
+	await open(page);
+	await viewOf(page).getByRole('button', { name: 'Find comet' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Find comet' });
+	const list = dialog.getByRole('listbox', { name: 'Comets' });
+	const close = dialog.getByRole('button', { name: 'Close' });
+	/** the dialog's place in the window, and the list's height */
+	const measure = async () => {
+		const [box, height] = [await dialog.boundingBox(), (await list.boundingBox())?.height ?? 0];
+		return { top: box?.y ?? NaN, bottom: (box?.y ?? NaN) + (box?.height ?? NaN), list: height };
+	};
+	const low = await measure();
+	expect(low.top).toBeGreaterThanOrEqual(7);
+	expect(low.bottom).toBeLessThanOrEqual(360 - 7);
+	expect(low.list).toBe(180);
+	await expect(close).toBeInViewport({ ratio: 1 });
+
+	// lower still while it is open, as a phone turned on its side
+	await page.setViewportSize({ width: 640, height: 250 });
+	await expect.poll(async () => (await measure()).bottom).toBeLessThanOrEqual(250 - 7);
+	const lower = await measure();
+	expect(lower.top).toBe(7);
+	expect(lower.list).toBeGreaterThan(60);
+	expect(lower.list).toBeLessThan(180);
+	await close.click();
+	await expect(dialog).toHaveCount(0);
+	// opened in so low a window, with the comet selected in sight in the list
+	await viewOf(page).getByRole('button', { name: 'Find comet' }).click();
+	expect(await measure()).toEqual(lower);
+	await expect(list.getByRole('option', { selected: true })).toBeInViewport({ ratio: 0.9 });
+});
+
 test('the Toolbox button hides the toolbox and shows it again, and the canvas takes its room', async ({ page, isMobile }) => {
 	await open(page);
 	const button = viewOf(page).getByRole('button', { name: 'Toolbox' });
