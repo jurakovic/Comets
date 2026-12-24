@@ -5,13 +5,15 @@ import { jplUrl } from '../../../core/comets/details.js';
 import { bodiesOver } from '../../../core/orbit/bodies.js';
 import { zoomCamera } from '../../../core/orbit/camera.js';
 import { cometsToFind } from '../../../core/orbit/find.js';
+import { IMAGE_ACTIONS, NOT_CAPTURED, orbitFileName } from '../../../core/orbit/image.js';
 import { dragCamera, moveCamera } from '../../../core/orbit/navigation.js';
 import { pickComet } from '../../../core/orbit/picking.js';
 import { frameOf } from '../../../core/orbit/scene.js';
 import { advance, sceneDate, stop } from '../../../core/orbit/simulation.js';
 import { clickCanvas, doubleClickComet, openViewer, readAgain, selectComet, setCamera, viewerTitle } from '../../../core/orbit/viewer.js';
 import { instantToJd } from '../../../core/time/julian.js';
-import { el } from '../../dom.js';
+import { localPartsIn } from '../../../core/time/local.js';
+import { el, saveFile } from '../../dom.js';
 import { createFrameLoop } from '../../frame-loop.js';
 import { createCommandRegistry, listenForShortcuts } from '../../shell/shortcuts.js';
 import { openFind } from './find-comet.js';
@@ -30,7 +32,7 @@ const OPEN_OVER = 'dialog:modal, [popover="auto"]:popover-open';
  * @param {import('../../shell/context.js').AppContext} context
  * @returns {import('../../shell/router.js').View}
  */
-export function createOrbitView({ selection, database, observations, clock }) {
+export function createOrbitView({ selection, database, observations, clock, notify }) {
 	const comets = () => database.state.get().comets;
 	const nowJd = () => instantToJd(clock.now());
 
@@ -54,7 +56,7 @@ export function createOrbitView({ selection, database, observations, clock }) {
 		({ projection } = frame);
 		return frame;
 	});
-	const toolbox = createToolbox({ change, database: comets, value: observations.value, now: clock.now, timeZone: clock.timeZone });
+	const toolbox = createToolbox({ change, saveImage, database: comets, value: observations.value, now: clock.now, timeZone: clock.timeZone });
 	toolbox.element.id = 'orbit-toolbox';
 	const toolboxButton = el('button', { type: 'button', class: 'button', 'aria-expanded': 'true', 'aria-controls': toolbox.element.id }, 'Toolbox');
 	const findButton = el('button', { type: 'button', class: 'button', 'aria-haspopup': 'dialog' }, 'Find comet');
@@ -147,6 +149,17 @@ export function createOrbitView({ selection, database, observations, clock }) {
 		});
 	}
 
+	/**
+	 * the frame that shows, also of a simulation that goes on, named for the local time of the save
+	 * @param {Readonly<import('../../../core/format/images.js').ImageFormat>} format
+	 */
+	async function saveImage(format) {
+		const name = orbitFileName(localPartsIn(clock.timeZone())(clock.now()), format);
+		const image = await canvas.image(format.type);
+		if (image) saveFile(name, image);
+		else notify(NOT_CAPTURED, { kind: 'error' });
+	}
+
 	function toggleToolbox() {
 		toolbox.element.hidden = !toolbox.element.hidden;
 		toolboxButton.setAttribute('aria-expanded', String(!toolbox.element.hidden));
@@ -192,6 +205,9 @@ export function createOrbitView({ selection, database, observations, clock }) {
 			stopKeys?.();
 			stopMoving();
 			unsubscribe = stopKeys = null;
+		},
+		save() {
+			saveImage(IMAGE_ACTIONS[0].format);
 		}
 	};
 }

@@ -4,6 +4,7 @@
 import { checkedNumber } from '../../../core/input/number.js';
 import { DATE_CONDITIONS } from '../../../core/orbit/date-filter.js';
 import { EXTENT_RANGE } from '../../../core/orbit/grid.js';
+import { IMAGE_ACTIONS } from '../../../core/orbit/image.js';
 import { play, setStep, stepOnce, stop } from '../../../core/orbit/simulation.js';
 import { SIMULATION_STEPS } from '../../../core/orbit/steps.js';
 import {
@@ -36,6 +37,8 @@ import { displayControls } from './display-controls.js';
  * @typedef {object} ToolboxOptions
  * @property {(next: (state: ViewerState) => ViewerState) => void} change makes a change to the state
  *   and shows the state after it, before it returns
+ * @property {(format: Readonly<import('../../../core/format/images.js').ImageFormat>) => void} saveImage
+ *   the picture that shows
  * @property {() => ReadonlyArray<Comet>} database the main collection, as it is now
  * @property {import('../../../core/comets/properties.js').ValueAccessor} value
  * @property {() => number} now
@@ -290,17 +293,21 @@ function infoControls({ change }) {
 
 /**
  * the axes, their labels, which need them, and the grid, with the extent, applied on Enter and as its
- * field loses the focus; Save image is disabled: the view saves no image
+ * field loses the focus; and Save image, in either format
  * @param {ToolboxOptions} options
  * @returns {PanelControls}
  */
-function miscControls({ change }) {
+function miscControls({ change, saveImage }) {
 	const axes = optionCheck('Show axes', 'axes', change);
 	const labels = optionCheck('Show axes labels', 'axesLabels', change);
 	const grid = optionCheck('Show grid', 'grid', change);
 	// a larger number is typed as it is, and clamped as it is applied
 	const field = createNumberField({ range: EXTENT_RANGE, markOutOfRange: true, className: 'orbit-toolbox__extent' });
-	const save = el('button', { type: 'button', class: 'button', disabled: true }, 'Save image');
+	const saves = IMAGE_ACTIONS.map(({ label, format }) => {
+		const button = el('button', { type: 'button', class: 'button' }, label);
+		button.addEventListener('click', () => saveImage(format));
+		return button;
+	});
 	let extent = NaN;
 
 	function apply() {
@@ -314,7 +321,7 @@ function miscControls({ change }) {
 		if (event.key === 'Enter') apply();
 	});
 	return {
-		content: [axes.element, labels.element, grid.element, el('label', { class: 'orbit-toolbox__field' }, 'Extent', field.element), save],
+		content: [axes.element, labels.element, grid.element, el('label', { class: 'orbit-toolbox__field' }, 'Extent', field.element), row(...saves)],
 		show(state) {
 			for (const option of [axes, labels, grid]) option.show(state);
 			labels.input.disabled = !state.axes;

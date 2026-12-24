@@ -46,7 +46,7 @@ test('it opens on the whole list with the brightest comet selected, as the toolb
 	for (const name of ['Magnitude and distances', 'Date and Time']) await expect(checkbox(page, 'Info labels', name)).toBeChecked();
 	for (const name of ['Show axes', 'Show axes labels', 'Show grid']) await expect(checkbox(page, 'Misc.', name)).not.toBeChecked();
 	await expect(panelOf(page, 'Misc.').getByRole('textbox', { name: 'Extent' })).toHaveValue('150');
-	await expect(panelOf(page, 'Misc.').getByRole('button', { name: 'Save image' })).toBeDisabled();
+	await expect(panelOf(page, 'Misc.').getByRole('button')).toHaveText(['Save image', 'Save as JPEG']);
 
 	// Display starts collapsed, the others open
 	await expect(panelOf(page, 'Display')).toBeHidden();
