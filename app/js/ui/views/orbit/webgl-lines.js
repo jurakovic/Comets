@@ -1,28 +1,39 @@
 // Lines drawn with WebGL2: each segment of a line as a quad as wide as the line on the screen,
 // since WebGL's own lines are a device pixel wide, in one colour above the ecliptic and another
-// below it. INTERNALS.md, How the UI is written.
+// below it, opaque or not. INTERNALS.md, How the UI is written.
 
 /** @typedef {import('../../../core/astro/orbit-sampling.js').Matrix3} Matrix3 */
 /** @typedef {import('../../../core/orbit/camera.js').Projection} Projection */
 /** @typedef {import('../../../core/orbit/orbits.js').OrbitColors} OrbitColors */
 
 /**
- * a line's points in the graphics memory
+ * the points of a line, or of straight lines apart from each other, in the graphics memory
  * @typedef {object} Line
  * @property {WebGLVertexArrayObject} vertexArray
  * @property {WebGLBuffer} buffer
- * @property {number} segments one fewer than its points
+ * @property {boolean} apart whether each two points are a line of their own
+ * @property {number} segments
+ */
+
+/**
+ * how a line is drawn
+ * @typedef {object} LineStyle
+ * @property {number} width CSS pixels
+ * @property {OrbitColors} colors
+ * @property {number} [alpha] how opaque it is, 0 to 1; 1 if left out
+ * @property {Matrix3} [turn] from the points' axes to the scene's, the ecliptic of date; none for
+ *   points that are in the scene's
  */
 
 /**
  * @typedef {object} LinePainter
- * @property {() => Line} create a line without points
+ * @property {(apart?: boolean) => Line} create a line without points; apart: for straight lines
+ *   apart from each other
  * @property {(line: Line, points: Float64Array) => void} setPoints x, y, z of each in turn, AU
  * @property {(line: Line) => void} remove
- * @property {(projection: Projection, width: number) => void} begin the camera that the lines drawn
- *   from now on are seen by, and their width in CSS pixels
- * @property {(line: Line, turn: Matrix3, colors: OrbitColors) => void} draw turn: from the points'
- *   axes to the scene's, the ecliptic of date
+ * @property {(projection: Projection) => void} begin the camera that the lines drawn from now on
+ *   are seen by
+ * @property {(line: Line, style: LineStyle) => void} draw
  */
 
 /** the places of the attributes: a segment's two ends */
@@ -30,6 +41,9 @@ const START = 0;
 const END = 1;
 /** bytes of a point: x, y and z as floats */
 const POINT = 3 * Float32Array.BYTES_PER_ELEMENT;
+
+/** the turn of points that are already in the scene's axes @type {Matrix3} */
+const NO_TURN = Object.freeze(/** @type {const} */ ([1, 0, 0, 0, 1, 0, 0, 0, 1]));
 
 // a segment is an instance of four vertices, two at each of its ends; the ends reach half a line's
 // width further out, so that no gap opens where two segments meet at an angle, and so that one
@@ -70,11 +84,12 @@ const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 uniform vec3 upper;
 uniform vec3 lower;
+uniform float alpha;
 in float height;
 out vec4 color;
 
 void main() {
-	color = vec4(height >= 0.0 ? upper : lower, 1.0);
+	color = vec4(height >= 0.0 ? upper : lower, alpha);
 }`;
 
 /**
@@ -128,18 +143,22 @@ export function createLinePainter(gl) {
 		halfSize: uniform('halfSize'),
 		halfWidth: uniform('halfWidth'),
 		upper: uniform('upper'),
-		lower: uniform('lower')
+		lower: uniform('lower'),
+		alpha: uniform('alpha')
 	};
+	/** device pixels per CSS pixel */
+	let ratio = 1;
 
 	return {
-		create() {
-			const line = { vertexArray: gl.createVertexArray(), buffer: gl.createBuffer(), segments: 0 };
+		create(apart = false) {
+			const line = { vertexArray: gl.createVertexArray(), buffer: gl.createBuffer(), apart, segments: 0 };
 			gl.bindVertexArray(line.vertexArray);
 			gl.bindBuffer(gl.ARRAY_BUFFER, line.buffer);
-			// each instance takes a point and the one after it
+			// each instance takes a point and the one after it, and the next one starts from the second
+			// of them, or after both where they are a line of their own
 			for (const [location, offset] of [[START, 0], [END, POINT]]) {
 				gl.enableVertexAttribArray(location);
-				gl.vertexAttribPointer(location, 3, gl.FLOAT, false, POINT, offset);
+				gl.vertexAttribPointer(location, 3, gl.FLOAT, false, apart ? 2 * POINT : POINT, offset);
 				gl.vertexAttribDivisor(location, 1);
 			}
 			return line;
@@ -147,13 +166,14 @@ export function createLinePainter(gl) {
 		setPoints(line, points) {
 			gl.bindBuffer(gl.ARRAY_BUFFER, line.buffer);
 			gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.STATIC_DRAW);
-			line.segments = Math.max(points.length / 3 - 1, 0);
+			const count = points.length / 3;
+			line.segments = line.apart ? count / 2 : Math.max(count - 1, 0);
 		},
 		remove({ vertexArray, buffer }) {
 			gl.deleteVertexArray(vertexArray);
 			gl.deleteBuffer(buffer);
 		},
-		begin({ rotation, target, halfWidth, halfHeight, halfDepth, width: canvasWidth }, width) {
+		begin({ rotation, target, halfWidth, halfHeight, halfDepth, width }) {
 			const { drawingBufferWidth, drawingBufferHeight } = gl;
 			gl.useProgram(program);
 			// row by row, so transposed for WebGL
@@ -161,12 +181,14 @@ export function createLinePainter(gl) {
 			gl.uniform3f(uniforms.target, target.x, target.y, target.z);
 			gl.uniform3f(uniforms.halfExtent, halfWidth, halfHeight, halfDepth);
 			gl.uniform2f(uniforms.halfSize, drawingBufferWidth / 2, drawingBufferHeight / 2);
-			gl.uniform1f(uniforms.halfWidth, width / 2 * drawingBufferWidth / canvasWidth);
+			ratio = drawingBufferWidth / width;
 		},
-		draw({ vertexArray, segments }, turn, { upper, lower }) {
+		draw({ vertexArray, segments }, { width, colors: { upper, lower }, alpha = 1, turn = NO_TURN }) {
+			gl.uniform1f(uniforms.halfWidth, width / 2 * ratio);
 			gl.uniformMatrix3fv(uniforms.turn, true, turn);
 			gl.uniform3fv(uniforms.upper, rgb(upper));
 			gl.uniform3fv(uniforms.lower, rgb(lower));
+			gl.uniform1f(uniforms.alpha, alpha);
 			gl.bindVertexArray(vertexArray);
 			gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, segments);
 		}

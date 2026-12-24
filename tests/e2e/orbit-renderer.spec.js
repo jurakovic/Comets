@@ -1,6 +1,7 @@
-// The orbit viewer's WebGL2 renderer in a real browser, on a canvas of its own: the orbit lines
-// where the camera's projection puts them, their colours by the side of the ecliptic, their width,
-// which of two lines shows, the lines kept while a comet is loaded, and a lost context.
+// The orbit viewer's WebGL2 renderer in a real browser, on a canvas of its own: the orbit lines,
+// the grid and the axes where the camera's projection puts them, the orbits' colours by the side of
+// the ecliptic, the lines' width, which of two lines shows, the lines kept while a comet is loaded,
+// and a lost context.
 import { expect, test } from './fixtures.js';
 import { SAMPLE } from '../helpers/ephemeris.js';
 
@@ -24,8 +25,8 @@ async function mountRenderer(page) {
 	await page.locator('[data-view="help"]').waitFor();
 	await page.evaluate(async ({ ratio, size, jd }) => {
 		const load = (/** @type {string} */ path) => import(new URL(`js/${path}`, location.href).href);
-		const [{ createWebGlRenderer }, { cameraProjection, project }, { cometOrbitLine, dateRotation }, { planetOrbitLine }] = await Promise.all([
-			load('ui/views/orbit/webgl-renderer.js'), load('core/orbit/camera.js'), load('core/astro/orbit-sampling.js'), load('core/astro/planets.js')
+		const [{ createWebGlRenderer }, { cameraProjection, project }, { cometOrbitLine, dateRotation }, { planetOrbitLine }, { axisLines, gridLines }] = await Promise.all([
+			load('ui/views/orbit/webgl-renderer.js'), load('core/orbit/camera.js'), load('core/astro/orbit-sampling.js'), load('core/astro/planets.js'), load('core/orbit/grid.js')
 		]);
 		const canvas = document.createElement('canvas');
 		/** the points the renderer has uploaded, a number per line */
@@ -45,10 +46,15 @@ async function mountRenderer(page) {
 			redraws: () => redraws,
 			project,
 			shown: renderer.resize({ ...size, ratio }),
-			/** draws orbits and reads the picture @param {any} frame */
-			picture({ camera = { h: 15, v: 70, zoom: 100 }, target = origin, planetOrbits = [], cometOrbits = [], jd: date = jd }) {
+			/** the core's grid and axes for a camera @param {any} camera @param {any} options */
+			ruled(camera, options) {
+				const projection = cameraProjection(camera, origin, size);
+				return { grid: gridLines(projection, options), axes: axisLines(projection, options) };
+			},
+			/** draws a frame, of what it is given alone, and reads the picture @param {any} frame */
+			picture({ camera = { h: 15, v: 70, zoom: 100 }, target = origin, jd: date = jd, ...drawn }) {
 				const projection = cameraProjection(camera, target, size);
-				renderer.draw({ jd: date, projection, planetOrbits, cometOrbits });
+				renderer.draw({ jd: date, projection, grid: null, planetOrbits: [], cometOrbits: [], axes: [], ...drawn });
 				const copy = new OffscreenCanvas(canvas.width, canvas.height);
 				const context = /** @type {OffscreenCanvasRenderingContext2D} */ (copy.getContext('2d'));
 				context.drawImage(canvas, 0, 0);
@@ -130,24 +136,91 @@ test('a line changes its colour on the ecliptic, within a segment', async ({ pag
 	expect([...before, ...after]).toEqual(Array(6).fill(true));
 });
 
-test('a line is 1.5 px wide, its edges antialiased', async ({ page }) => {
+for (const { name, width, frame } of [
+	// down the canvas left of its middle, from above
+	{ name: 'an orbit line', width: 1.5, frame: { planetOrbits: [{ planet: 'Earth', colors: { upper: '#FFFFFF', lower: '#FFFFFF' } }] } },
+	{ name: 'an axis', width: 3, frame: { axes: [{ points: [-0.85, -0.2, 0, -0.8, 0.2, 0], width: 3, color: '#FFFFFF' }] } }
+]) {
+	test(`${name} is ${width} px wide, its edges antialiased`, async ({ page }) => {
+		await mountRenderer(page);
+		const { across, partial } = await page.evaluate(({ size, ratio, frame }) => {
+			const { orbit } = /** @type {any} */ (window);
+			const { data } = orbit.picture({ camera: { h: 0, v: 0, zoom: 1000 }, ...frame });
+			const row = size.height / 2 * ratio;
+			const reds = Array.from({ length: size.width * ratio / 2 }, (_, x) => data[(row * size.width * ratio + x) * 4]);
+			return {
+				across: reds.reduce((sum, red) => sum + red / 255, 0),
+				// anywhere on it, a pixel partly covered
+				partial: data.some((/** @type {number} */ value, /** @type {number} */ i) => i % 4 === 0 && value > 0 && value < 255)
+			};
+		}, { size: SIZE, ratio: RATIO, frame });
+		expect(Math.abs(across - width * RATIO)).toBeLessThanOrEqual(0.5);
+		expect(partial).toBe(true);
+	});
+}
+
+test('the grid\'s lines and the axes lie where the projection puts them, each in its colour', async ({ page }) => {
 	await mountRenderer(page);
-	const { across, partial } = await page.evaluate(({ size, ratio }) => {
+	const { grid, axes, drawn } = await page.evaluate(({ size }) => {
 		const { orbit } = /** @type {any} */ (window);
-		const colors = { upper: '#FFFFFF', lower: '#FFFFFF' };
-		// Earth's orbit from above: down the canvas at its right and left
-		const { data } = orbit.picture({ camera: { h: 0, v: 0, zoom: 1000 }, planetOrbits: [{ planet: 'Earth', colors }] });
-		const row = size.height / 2 * ratio;
-		const reds = Array.from({ length: size.width * ratio / 2 }, (_, x) => data[(row * size.width * ratio + x) * 4]);
-		return {
-			across: reds.reduce((sum, red) => sum + red / 255, 0),
-			// anywhere on it, a pixel partly covered
-			partial: data.some((/** @type {number} */ value, /** @type {number} */ i) => i % 4 === 0 && value > 0 && value < 255)
+		const camera = { h: 40, v: 50, zoom: 100 };
+		const ruled = orbit.ruled(camera, { grid: true, axes: true, axesLabels: false, extent: 10 });
+		/** the colours along lines, from a fifth of the way from an end to a fifth from the other @param {any} picture @param {any} points */
+		const along = ({ projection, at }, points) => {
+			const colours = new Set();
+			for (let k = 0; k < points.length; k += 6) {
+				const [ax, ay, az, bx, by, bz] = points.slice(k, k + 6);
+				for (let t = 0.2; t <= 0.8; t += 0.05) {
+					const { x, y } = orbit.project(projection, { x: ax + (bx - ax) * t, y: ay + (by - ay) * t, z: az + (bz - az) * t });
+					if (x > 0 && y > 0 && x < size.width && y < size.height) colours.add(at(x, y));
+				}
+			}
+			return [...colours];
 		};
-	}, { size: SIZE, ratio: RATIO });
-	expect(Math.abs(across - 1.5 * RATIO)).toBeLessThanOrEqual(0.5);
-	expect(partial).toBe(true);
+		const axesPicture = orbit.picture({ camera, axes: ruled.axes });
+		return {
+			grid: along(orbit.picture({ camera, grid: ruled.grid }), ruled.grid.points),
+			axes: ruled.axes.map((/** @type {any} */ axis) => along(axesPicture, axis.points)),
+			drawn: { grid: [ruled.grid.color], axes: ruled.axes.map((/** @type {any} */ axis) => [axis.color]) }
+		};
+	}, { size: SIZE });
+	expect(grid).toEqual(drawn.grid);
+	expect(axes).toHaveLength(6);
+	expect(axes).toEqual(drawn.axes);
 });
+
+for (const { name, alpha, writesDepth, over } of [
+	{ name: 'an opaque grid hides what is behind it', alpha: 1, writesDepth: true, over: '#0000FF' },
+	{ name: 'a faded grid hides nothing', alpha: 0.5, writesDepth: false, over: '#FF0000' }
+]) {
+	test(`${name}, and what is nearer shows`, async ({ page }) => {
+		await mountRenderer(page);
+		const shown = await page.evaluate(({ alpha, writesDepth }) => {
+			const { orbit } = /** @type {any} */ (window);
+			// from above: Earth's orbit under one line of the grid, over the other and over an axis
+			const { projection, at } = orbit.picture({
+				camera: { h: 0, v: 0, zoom: 1000 },
+				grid: { points: [-2, 0.2, 1, 2, 0.2, 1, -2, -0.2, -1, 2, -0.2, -1], width: 4, color: '#0000FF', alpha, writesDepth },
+				planetOrbits: [{ planet: 'Earth', colors: { upper: '#FF0000', lower: '#FF0000' } }],
+				axes: [{ points: [-2, 0, -1, 2, 0, -1], width: 4, color: '#00FF00' }]
+			});
+			// the colour where the orbit crosses a line across the canvas, right of the Sun
+			const crossing = (/** @type {number} */ y) => {
+				const line = orbit.points('Earth');
+				const k = line.findIndex((/** @type {any} */ p, /** @type {number} */ i) => i > 0 && p.x > 0 && (p.y - y) * (line[i - 1].y - y) <= 0);
+				const [a, b] = [line[k - 1], line[k]];
+				const { x: left, y: top } = orbit.project(projection, { x: a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y), y, z: 0 });
+				return at(left, top);
+			};
+			const alone = orbit.project(projection, { x: 0, y: 0.2, z: 1 });
+			return { nearGrid: crossing(0.2), farGrid: crossing(-0.2), farAxis: crossing(0), alone: at(alone.x, alone.y) };
+		}, { alpha, writesDepth });
+		expect(shown).toMatchObject({ nearGrid: over, farGrid: '#FF0000', farAxis: '#FF0000' });
+		// over black
+		expect(Math.abs(parseInt(shown.alone.slice(5), 16) - 255 * alpha)).toBeLessThanOrEqual(1);
+		expect(shown.alone.slice(0, 5)).toBe('#0000');
+	});
+}
 
 test('where two orbits cross on the canvas the nearer shows, whichever is drawn first', async ({ page }) => {
 	await mountRenderer(page);
@@ -219,7 +292,7 @@ test('a lost context asks for the frame again once restored, and draws it as bef
 	await mountRenderer(page);
 	const result = await page.evaluate(async ({ comet, colors }) => {
 		const { orbit } = /** @type {any} */ (window);
-		const frame = { planetOrbits: [{ planet: 'Jupiter', colors }], cometOrbits: [{ comet, colors }] };
+		const frame = { ...orbit.ruled({ h: 15, v: 70, zoom: 100 }, { grid: true, axes: true, axesLabels: false, extent: 5 }), planetOrbits: [{ planet: 'Jupiter', colors }], cometOrbits: [{ comet, colors }] };
 		const before = orbit.picture(frame).data;
 		const gl = orbit.canvas.getContext('webgl2');
 		const extension = gl.getExtension('WEBGL_lose_context');

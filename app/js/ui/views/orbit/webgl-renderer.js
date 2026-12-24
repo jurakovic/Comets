@@ -1,5 +1,5 @@
-// The orbit viewer's scene drawn with WebGL2: the orbit lines of the planets and the comets, nearer
-// lines over farther ones. INTERNALS.md, How the UI is written.
+// The orbit viewer's scene drawn with WebGL2: the grid, the orbit lines of the planets and the
+// comets and the axes, nearer lines over farther ones. INTERNALS.md, How the UI is written.
 import { cometOrbitLine, dateRotation } from '../../../core/astro/orbit-sampling.js';
 import { planetOrbitLine } from '../../../core/astro/planets.js';
 import { ORBIT_WIDTH } from '../../../core/orbit/orbits.js';
@@ -8,6 +8,7 @@ import { createLinePainter } from './webgl-lines.js';
 
 /** @typedef {import('../../../core/astro/planets.js').Planet} Planet */
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
+/** @typedef {import('../../../core/orbit/grid.js').Lines} Lines */
 /** @typedef {import('./webgl-lines.js').Line} Line */
 
 /**
@@ -16,9 +17,11 @@ import { createLinePainter } from './webgl-lines.js';
  * @property {number} jd
  * @property {import('../../../core/orbit/camera.js').Projection} projection of the camera on a
  *   canvas of the size `resize` gave
+ * @property {import('../../../core/orbit/grid.js').GridLines | null} grid
  * @property {ReadonlyArray<import('../../../core/orbit/orbits.js').PlanetOrbit>} planetOrbits
  * @property {ReadonlyArray<import('../../../core/orbit/orbits.js').CometOrbit>} cometOrbits of
  *   comets `setOrbits` was given
+ * @property {ReadonlyArray<Lines>} axes
  */
 
 /**
@@ -32,9 +35,6 @@ import { createLinePainter } from './webgl-lines.js';
  * @property {(frame: OrbitFrame) => void} draw
  */
 
-/** the turn of a line that is already in the ecliptic of date @type {import('../../../core/astro/orbit-sampling.js').Matrix3} */
-const NO_TURN = Object.freeze(/** @type {const} */ ([1, 0, 0, 0, 1, 0, 0, 0, 1]));
-
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {() => void} redraw called when the picture was lost with the graphics memory, as when the
@@ -45,6 +45,8 @@ export function createWebGlRenderer(canvas, redraw) {
 	const gl = canvas.getContext('webgl2', { alpha: false, antialias: true });
 	if (!gl) return null;
 	let lines = createLinePainter(gl);
+	/** the grid and the axes in turn: they change with the camera, so they are made as they are drawn */
+	let ruled = lines.create(true);
 	/** @type {Map<Comet, Line>} in the ecliptic of J2000, so that no change of the date touches them */
 	const cometLines = new Map();
 	/** @type {Map<Planet, { line: Line, jd: number }>} each with the date it is for */
@@ -58,6 +60,7 @@ export function createWebGlRenderer(canvas, redraw) {
 		cometLines.clear();
 		planetLines.clear();
 		lines = createLinePainter(gl);
+		ruled = lines.create(true);
 		redraw();
 	});
 
@@ -89,6 +92,15 @@ export function createWebGlRenderer(canvas, redraw) {
 		return line;
 	}
 
+	/**
+	 * @param {Lines} straight
+	 * @param {number} [alpha]
+	 */
+	function drawRuled({ points, width, color }, alpha) {
+		lines.setPoints(ruled, points);
+		lines.draw(ruled, { width, colors: { upper: color, lower: color }, alpha });
+	}
+
 	return {
 		resize: size => fitCanvas(canvas, size),
 		setOrbits(comets) {
@@ -99,7 +111,7 @@ export function createWebGlRenderer(canvas, redraw) {
 				cometLines.delete(comet);
 			}
 		},
-		draw({ jd, projection, planetOrbits, cometOrbits }) {
+		draw({ jd, projection, grid, planetOrbits, cometOrbits, axes }) {
 			// nothing can be made on it; the frame is asked for again once it is restored
 			if (gl.isContextLost()) return;
 			gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -108,10 +120,19 @@ export function createWebGlRenderer(canvas, redraw) {
 			gl.enable(gl.DEPTH_TEST);
 			// of two at the same depth, the one drawn later shows
 			gl.depthFunc(gl.LEQUAL);
-			lines.begin(projection, ORBIT_WIDTH);
-			for (const { planet, colors } of planetOrbits) lines.draw(planetLine(planet, jd), NO_TURN, colors);
+			gl.enable(gl.BLEND);
+			gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+			lines.begin(projection);
+			if (grid) {
+				gl.depthMask(grid.writesDepth);
+				drawRuled(grid, grid.alpha);
+				// the clearing of the next frame needs it too
+				gl.depthMask(true);
+			}
+			for (const { planet, colors } of planetOrbits) lines.draw(planetLine(planet, jd), { width: ORBIT_WIDTH, colors });
 			const turn = dateRotation(jd);
-			for (const { comet, colors } of cometOrbits) lines.draw(cometLine(comet), turn, colors);
+			for (const { comet, colors } of cometOrbits) lines.draw(cometLine(comet), { width: ORBIT_WIDTH, colors, turn });
+			for (const axis of axes) drawRuled(axis);
 		}
 	};
 }
