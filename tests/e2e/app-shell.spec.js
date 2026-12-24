@@ -92,6 +92,18 @@ test.describe('the update question at start-up', () => {
 		await expect(page).toHaveURL(/#\/database$/);
 	});
 
+	test('another view leaves the question open, and Yes opens Update over that view', async ({ page }) => {
+		await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: SAMPLE }));
+		const dialog = page.getByRole('alertdialog', { name: 'Last update was 10 days ago. Update now?' });
+		await expect(dialog).toBeVisible();
+		await page.goto('./#/elements');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		await dialog.getByRole('button', { name: 'Yes' }).click();
+		await expect(dialog).toHaveCount(0);
+		await expect(page.getByRole('dialog', { name: 'Update' }).locator('.update-view__counts')).toHaveText('34, 0, 0; 34');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+	});
+
 	test('after a reload on the Update dialog, the question is above it and answered first', async ({ page }) => {
 		await page.goto('./#/update');
 		await page.reload();

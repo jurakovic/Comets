@@ -1,6 +1,6 @@
 // The Settings view: every setting saved as it changes, the update interval's rule, the last update
 // as the days pass, the location with its hemispheres and Use my location, Export database and
-// Clear all data.
+// Clear all data, with another view that shows while its question is open.
 import { readFileSync } from 'node:fs';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 
@@ -283,4 +283,19 @@ test('Clear all data asks first, then empties the database and resets the settin
 	await page.reload();
 	await page.goto('./#/database');
 	await expect(page.locator('[data-view="database"]').getByText('The database is empty.')).toBeVisible();
+});
+
+test('another view answers Clear all data\'s question No, and the database and the settings stay', async ({ page }) => {
+	await seed(page, { settings: { location: { name: 'Zagreb', latitude: 45.815, longitude: 15.9819 } }, database: SAMPLE });
+	await openSettings(page);
+	await expect(page.locator('.shell-status__count')).toHaveText('Comets: 34');
+	await viewOf(page).getByRole('button', { name: 'Clear all data' }).click();
+	const question = page.getByRole('alertdialog', { name: 'Do you really want to delete the database and reset all settings?' });
+	await expect(question).toBeVisible();
+	await page.goto('./#/elements');
+	await expect(page.locator('[data-view="elements"]')).toBeVisible();
+	await expect(question).toHaveCount(0);
+	await expect(page.locator('.shell-status__count')).toHaveText('Comets: 34');
+	await page.goto('./#/settings');
+	await expect(viewOf(page).getByLabel('Name', { exact: true })).toHaveValue('Zagreb');
 });

@@ -1,7 +1,8 @@
 // What the Ephemeris and Graph views share, their calculation tabs and the comet picker in their
 // form, over the sample collection at the vectors' clock: a run that ends, or another view that
-// shows, while a dialog or menu of the form is open, a run whose edited tab was closed meanwhile, an
-// import that changes the comet chosen, and the stored database loading while Filter is open.
+// shows, while a dialog, the question or a menu of the form is open, a run whose edited tab was
+// closed meanwhile, an import that changes the comet chosen, and the stored database loading while
+// Filter is open.
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
 import { expect, holdDatabase, holdJobs, landDatabase, landJobs, seed, test } from './fixtures.js';
 
@@ -167,6 +168,26 @@ for (const { route, title } of [{ route: 'ephemeris', title: 'Ephemeris' }, { ro
 			await page.goto(`./#/${route}`);
 			await expect(startOf(view)).toBeVisible();
 			await expect(menu).toHaveCount(0);
+		});
+
+		test('another view answers the long-calculation question No', async ({ page }) => {
+			const view = await open(page);
+			// every comet of the sample over decades asks first
+			await comboOf(view).selectOption({ label: '[ALL COMETS (34)]' });
+			await startOf(view).getByRole('button').first().click();
+			const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+			await editor.getByRole('textbox', { name: 'Year' }).fill('1977');
+			await editor.getByRole('button', { name: 'OK' }).click();
+			await view.getByRole('button', { name: 'Calculate' }).click();
+			const question = page.getByRole('alertdialog', { name: /^Calculation using selected settings could take a while/ });
+			await expect(question).toBeVisible();
+			await page.goto('./#/elements');
+			await expect(page.locator('[data-view="elements"]')).toBeVisible();
+			await expect(question).toHaveCount(0);
+			await expect(page.locator('.shell-status__job')).toBeHidden();
+			await page.goto(`./#/${route}`);
+			await expect(view.getByRole('button', { name: 'Calculate' })).toBeEnabled();
+			await expect(tabsOf(view)).toHaveText(['Settings']);
 		});
 
 		test('a run whose edited tab was closed meanwhile opens a new tab, and the new form stays', async ({ page }) => {

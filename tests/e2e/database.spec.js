@@ -1,6 +1,6 @@
 // The Database view: the empty state, the list and its keys, the sort menu, Reset, Delete, an
 // import that keeps the selected comet, the details tabs and the Ephemeris tab's live block; and
-// another view that shows while a menu or the live block's date editor is open.
+// another view that shows while a menu, Delete's question or the live block's date editor is open.
 import { readFileSync } from 'node:fs';
 import { expect, MODIFIERS, seed, takesKey, test } from './fixtures.js';
 
@@ -157,6 +157,19 @@ test.describe('with the sample collection', () => {
 		await page.reload();
 		await expect(listOf(page).getByRole('option')).toHaveCount(33);
 		await expect(listOf(page).getByRole('option', { name: BY_SORTKEY[2], exact: true })).toHaveCount(0);
+	});
+
+	test('another view answers Delete\'s question No, and the comet stays, selected', async ({ page }) => {
+		await listOf(page).getByRole('option', { name: BY_SORTKEY[2], exact: true }).click();
+		await viewOf(page).getByRole('button', { name: 'Delete' }).click();
+		const question = page.getByRole('alertdialog', { name: `Do you really want to delete ${BY_SORTKEY[2]}` });
+		await expect(question).toBeVisible();
+		await page.goto('./#/elements');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		await expect(question).toHaveCount(0);
+		await page.goto('./#/database');
+		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[2]);
+		await expect(listOf(page).getByRole('option')).toHaveCount(34);
 	});
 
 	test('an import keeps the selected comet, whose record it replaces', async ({ page }) => {

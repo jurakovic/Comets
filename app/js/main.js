@@ -88,4 +88,4 @@ for (const failure of failures) reportError(failure);
 // the question waits for the navigations under way, the start's among them: a dialog route's
 // <dialog> opened after it would cover it in the top layer
 await router.idle();
-if (prompt && await dialogs.confirm({ message: prompt.message })) router.open('#/update?automatic');
+if (prompt && await dialogs.confirm({ message: prompt.message, owner: null })) router.open('#/update?automatic');

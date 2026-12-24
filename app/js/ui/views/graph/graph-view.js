@@ -64,7 +64,7 @@ export function createGraphView({ selection, database, settings, observations, j
 		const { location, showLongCalculationConfirmation } = settings.settings.get();
 		const now = clock.now();
 		const over = cometsOf(choice, list);
-		if (asksLongCalculation(chosen, over.length, showLongCalculationConfirmation) && !await dialogs.confirm({ message: LONG_CALCULATION_QUESTION })) return;
+		if (asksLongCalculation(chosen, over.length, showLongCalculationConfirmation) && !await dialogs.confirm({ message: LONG_CALCULATION_QUESTION, owner: element })) return;
 		const input = calculationInput({
 			comets: over, settings: chosen, multiple: choice.all, observer: location, now, nearest: observations.nearestPerihelion
 		});
@@ -96,8 +96,10 @@ export function createGraphView({ selection, database, settings, observations, j
 			form.follow();
 		},
 		hide() {
-			// a dialog open over the form would stay over the next view, and a menu come back with the form
+			// a dialog or the question open over the form would stay over the next view, where Yes still
+			// calculates, and a menu come back with the form
 			form.closePopups();
+			dialogs.dismiss(element);
 			unsubscribe?.();
 			unsubscribe = null;
 		},
