@@ -1,5 +1,5 @@
-/* The Orbit viewer: the toolbox beside the canvas, or under it on narrow screens; then the canvas
-   itself, which fills the box its owner gives it: black in both themes. */
+/* The Orbit viewer: the toolbox beside the canvas, or under it on narrow screens, and Find; then the
+   canvas itself, which fills the box its owner gives it: black in both themes. */
 .orbit-view {
 	display: grid;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -158,6 +158,43 @@
 	grid-template-columns: 4rem auto auto;
 	align-items: center;
 	gap: var(--space-2);
+}
+
+/* Find, over the canvas' top left corner, the rest of which stays in sight */
+.find-comet {
+	position: fixed;
+	box-sizing: border-box;
+	width: min(320px, calc(100vw - 2 * var(--space-4)));
+	margin: 0;
+	padding: var(--space-3);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-bg);
+	color: var(--color-text);
+	box-shadow: var(--shadow);
+}
+
+.find-comet::backdrop {
+	background: none;
+}
+
+.find-comet__form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+
+.find-comet__title {
+	margin: 0;
+	font-size: 16px;
+}
+
+.find-comet .comet-list {
+	height: 180px;
+}
+
+.find-comet .button {
+	align-self: flex-end;
 }
 
 @media (width < 720px) {

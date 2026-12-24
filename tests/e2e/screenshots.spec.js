@@ -1,7 +1,7 @@
 // Every view in both themes, at desktop and phone size, over the sample collection with the clock
 // held at the vectors' instant; and the empty database, the Orbital elements tab, the filters panel,
 // the Update preview, the import result browser, the Ephemeris and Graph views' errors and a result,
-// and the Orbit viewer with a marked comet, the grid and the axes. Written to
+// and the Orbit viewer with a marked comet, the grid and the axes, and with Find. Written to
 // test-results/screenshots/.
 import { readFileSync } from 'node:fs';
 import { expect, seed, test, VIEWS } from './fixtures.js';
@@ -130,7 +130,7 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 			await shot(page, 'graph-result');
 		});
 
-		test(`the Orbit viewer with a marked comet, the grid and the axes, ${theme}, ${size}`, async ({ page }) => {
+		test(`the Orbit viewer with a marked comet, the grid and the axes, and with Find, ${theme}, ${size}`, async ({ page }) => {
 			await prepare(page);
 			await seedSample(page);
 			await page.goto('./#/orbit');
@@ -147,6 +147,9 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 			await view.getByText('Display', { exact: true }).click();
 			await view.getByRole('heading', { level: 1 }).scrollIntoViewIfNeeded();
 			await shot(page, 'orbit-toolbox');
+			await view.getByRole('button', { name: 'Find comet' }).click();
+			await page.getByRole('dialog', { name: 'Find comet' }).getByRole('combobox', { name: 'Name' }).pressSequentially('p');
+			await shot(page, 'orbit-find');
 		});
 
 		test(`the Update preview and the import result browser, ${theme}, ${size}`, async ({ page }) => {

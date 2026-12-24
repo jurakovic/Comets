@@ -1,0 +1,49 @@
+// Find comet in the orbit viewer (`FormFind`): a text field over the list of the viewer's comets, which
+// it filters; the comet the list is on is selected in the viewer at once. INTERNALS.md, Views.
+import { matchingComets } from '../../../core/orbit/find.js';
+import { openModal } from '../../components/modal.js';
+import { el } from '../../dom.js';
+import { createCometList } from '../database/comet-list.js';
+
+/** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
+
+/** CSS pixels from the corner of the canvas to the dialog, and at least from the window's */
+const MARGIN = 7;
+
+let ids = 0;
+
+/**
+ * opens Find over the top left corner of the canvas, the rest of which stays in sight
+ * @param {object} options
+ * @param {ReadonlyArray<Comet>} options.comets in the list's order
+ * @param {Comet | null} options.selected the comet the list starts on
+ * @param {HTMLElement} options.canvas
+ * @param {(comet: Comet | null) => void} options.onSelect the comet the user has moved to, or the first
+ *   that what is typed finds, as on the desktop; null when it finds none
+ * @returns {() => void} closes it, as Enter, a double click, Close and Esc do; nothing once it is closed
+ */
+export function openFind({ comets, selected, canvas, onSelect }) {
+	const titleId = `find-comet-${++ids}`;
+	const field = el('input', { type: 'text', class: 'text-field find-comet__name', 'aria-label': 'Name', autocomplete: 'off', spellcheck: 'false', autofocus: true });
+	const list = createCometList({ label: 'Comets', field, onSelect, onActivate: () => close() });
+	// Enter in the field submits the form, which closes the dialog
+	const dialog = el('dialog', { class: 'find-comet', 'aria-labelledby': titleId },
+		el('form', { class: 'find-comet__form', method: 'dialog' },
+			el('h2', { id: titleId, class: 'find-comet__title' }, 'Find comet'),
+			field, list.element,
+			el('button', { type: 'submit', class: 'button' }, 'Close')));
+
+	field.addEventListener('input', () => {
+		const found = matchingComets(comets, field.value);
+		list.show(found, found.length > 0 ? 0 : -1);
+		onSelect(list.selected());
+	});
+
+	const { left, top } = canvas.getBoundingClientRect();
+	dialog.style.left = `${Math.max(left, 0) + MARGIN}px`;
+	dialog.style.top = `${Math.max(top, 0) + MARGIN}px`;
+	const close = openModal(dialog);
+	// once it is laid out, so that the comet selected is scrolled to
+	list.show(comets, selected ? comets.indexOf(selected) : -1);
+	return close;
+}

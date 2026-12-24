@@ -1,5 +1,5 @@
 // The list of comets by their full names: a listbox whose selection the arrow keys, Home, End and
-// the page keys move. INTERNALS.md, Views.
+// the page keys move, in the list or in a text field over it. INTERNALS.md, Views.
 import { el } from '../../dom.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
@@ -20,11 +20,22 @@ let ids = 0;
  * @param {string} options.label the list's accessible name
  * @param {(comet: Comet | null, index: number) => void} options.onSelect after the user selects
  * @param {(comet: Comet) => void} [options.onActivate] a double click on an entry
+ * @param {HTMLInputElement} [options.field] a text field that has the focus in place of the list, and
+ *   whose arrow and page keys move the selection; Home and End are the text's there
  * @returns {CometList}
  */
-export function createCometList({ label, onSelect, onActivate }) {
+export function createCometList({ label, onSelect, onActivate, field }) {
 	const prefix = `comet-list-${++ids}`;
-	const element = el('ul', { class: 'comet-list', role: 'listbox', tabindex: '0', 'aria-label': label });
+	const element = el('ul', { id: prefix, class: 'comet-list', role: 'listbox', tabindex: field ? undefined : '0', 'aria-label': label });
+	/** what has the focus while the keys move the selection @type {HTMLElement} */
+	const focused = field ?? element;
+	if (field) {
+		for (const [name, value] of [['role', 'combobox'], ['aria-autocomplete', 'list'], ['aria-expanded', 'true'], ['aria-controls', prefix]]) {
+			field.setAttribute(name, value);
+		}
+		// a press on an entry leaves the focus in the field
+		element.addEventListener('mousedown', event => event.preventDefault());
+	}
 	/** @type {ReadonlyArray<Comet>} */
 	let comets = [];
 	let selectedIndex = -1;
@@ -39,10 +50,10 @@ export function createCometList({ label, onSelect, onActivate }) {
 		const option = optionAt(index);
 		if (option) {
 			option.setAttribute('aria-selected', 'true');
-			element.setAttribute('aria-activedescendant', option.id);
+			focused.setAttribute('aria-activedescendant', option.id);
 			option.scrollIntoView({ block: 'nearest' });
 		} else {
-			element.removeAttribute('aria-activedescendant');
+			focused.removeAttribute('aria-activedescendant');
 		}
 	}
 
@@ -69,16 +80,17 @@ export function createCometList({ label, onSelect, onActivate }) {
 		const option = /** @type {HTMLElement} */ (event.target).closest('[role="option"]');
 		if (option && onActivate) onActivate(comets[Number(/** @type {HTMLElement} */ (option).dataset.index)]);
 	});
-	element.addEventListener('keydown', event => {
+	focused.addEventListener('keydown', event => {
 		if (event.altKey || event.ctrlKey || event.metaKey) return;
+		// with Shift they select text, and while a text is composed they are its own
+		if (field && (event.shiftKey || event.isComposing)) return;
 		/** @type {Record<string, () => number>} */
 		const moves = {
 			ArrowDown: () => selectedIndex + 1,
 			ArrowUp: () => Math.max(0, selectedIndex - 1),
-			Home: () => 0,
-			End: () => comets.length - 1,
 			PageDown: () => selectedIndex + pageSize(),
-			PageUp: () => selectedIndex - pageSize()
+			PageUp: () => selectedIndex - pageSize(),
+			...(field ? {} : { Home: () => 0, End: () => comets.length - 1 })
 		};
 		const move = moves[event.key];
 		if (!move) return;

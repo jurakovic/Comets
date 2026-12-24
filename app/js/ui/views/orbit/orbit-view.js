@@ -1,10 +1,12 @@
 // The Orbit viewer (`FormOrbitViewer`, `OrbitViewerControl`): the canvas with the toolbox beside it,
 // over one state, which the toolbox's controls change (core/orbit/viewer.js). INTERNALS.md, Views.
 import { bodiesOver } from '../../../core/orbit/bodies.js';
+import { cometsToFind } from '../../../core/orbit/find.js';
 import { frameOf } from '../../../core/orbit/scene.js';
-import { openViewer, readAgain, viewerTitle } from '../../../core/orbit/viewer.js';
+import { openViewer, readAgain, selectComet, viewerTitle } from '../../../core/orbit/viewer.js';
 import { instantToJd } from '../../../core/time/julian.js';
 import { el } from '../../dom.js';
+import { openFind } from './find-comet.js';
 import { createOrbitCanvas } from './orbit-canvas.js';
 import { createToolbox } from './toolbox.js';
 
@@ -26,6 +28,8 @@ export function createOrbitView({ selection, database, observations, clock }) {
 	let bodies = null;
 	/** the comets the canvas was last given */
 	let loaded = state.comets;
+	/** closes Find, if it is open */
+	let closeFind = () => {};
 
 	const title = el('h1', { id: 'view-title-orbit' });
 	const canvas = createOrbitCanvas(size => {
@@ -35,8 +39,9 @@ export function createOrbitView({ selection, database, observations, clock }) {
 	const toolbox = createToolbox({ change, database: comets, value: observations.value, now: clock.now, timeZone: clock.timeZone });
 	toolbox.element.id = 'orbit-toolbox';
 	const toolboxButton = el('button', { type: 'button', class: 'button', 'aria-expanded': 'true', 'aria-controls': toolbox.element.id }, 'Toolbox');
+	const findButton = el('button', { type: 'button', class: 'button', 'aria-haspopup': 'dialog' }, 'Find comet');
 	const element = el('section', { class: 'orbit-view', 'data-view': 'orbit', 'aria-labelledby': title.id },
-		el('header', { class: 'orbit-view__header' }, title, el('div', { class: 'orbit-view__tools' }, toolboxButton)),
+		el('header', { class: 'orbit-view__header' }, title, el('div', { class: 'orbit-view__tools' }, findButton, toolboxButton)),
 		el('div', { class: 'orbit-view__body' }, toolbox.element, el('div', { class: 'orbit-view__canvas' }, canvas.element)));
 
 	function opened() {
@@ -54,6 +59,7 @@ export function createOrbitView({ selection, database, observations, clock }) {
 		title.textContent = viewerTitle(state);
 		// also where the state is the same: a control may show what the change did not accept
 		toolbox.show(state);
+		findButton.disabled = state.list.comets.length === 0;
 		if (state.comets !== loaded) {
 			loaded = state.comets;
 			canvas.setOrbits(loaded);
@@ -65,9 +71,19 @@ export function createOrbitView({ selection, database, observations, clock }) {
 	function follow() {
 		if (comets() === listDatabase) return;
 		listDatabase = comets();
+		// it lists the comets as they were
+		closeFind();
 		change(current => readAgain(current, listDatabase, observations.value, nowJd()));
 	}
 
+	findButton.addEventListener('click', () => {
+		closeFind = openFind({
+			comets: cometsToFind(state.list.comets, observations.value),
+			selected: state.selected,
+			canvas: canvas.element,
+			onSelect: comet => change(current => selectComet(current, comet))
+		});
+	});
 	toolboxButton.addEventListener('click', () => {
 		toolbox.element.hidden = !toolbox.element.hidden;
 		toolboxButton.setAttribute('aria-expanded', String(!toolbox.element.hidden));
@@ -83,6 +99,7 @@ export function createOrbitView({ selection, database, observations, clock }) {
 			follow();
 		},
 		hide() {
+			closeFind();
 			toolbox.close();
 			unsubscribe?.();
 			unsubscribe = null;

@@ -1,6 +1,6 @@
 // The Orbit viewer over the sample collection at the vectors' clock: how it opens, what each panel of
 // the toolbox changes in the picture, the comets it shows (single and multiple mode, Filter, the
-// marks), the toolbox shown and hidden, and the view following the database.
+// marks), Find, the toolbox shown and hidden, and the view following the database.
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 
@@ -324,6 +324,88 @@ test('Filter replaces the viewer\'s list, not the app-wide selection, and keeps 
 	await expect(titleOf(page)).toHaveText('Orbit Viewer - 1P/Halley (34 comets)');
 	await page.goto('./#/database');
 	await expect(page.locator('[data-view="database"]').getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
+});
+
+test('Find filters the viewer\'s comets as a name is typed, and selects the one the list is on at once', async ({ page }) => {
+	await open(page);
+	const button = viewOf(page).getByRole('button', { name: 'Find comet' });
+	await button.click();
+	const dialog = page.getByRole('dialog', { name: 'Find comet' });
+	const field = dialog.getByRole('combobox', { name: 'Name' });
+	const list = dialog.getByRole('listbox', { name: 'Comets' });
+	await expect(field).toBeFocused();
+	// over the canvas' corner, on the comet selected
+	const [box, canvas] = await Promise.all([dialog.boundingBox(), viewOf(page).getByRole('img', { name: 'Orbit viewer' }).boundingBox()]);
+	expect([Math.round((box?.x ?? 0) - (canvas?.x ?? 0)), Math.round((box?.y ?? 0) - (canvas?.y ?? 0))]).toEqual([7, 7]);
+	await expect(list.getByRole('option')).toHaveCount(34);
+	const on = list.getByRole('option', { selected: true });
+	await expect(on).toHaveText(BRIGHTEST);
+	await expect(on).toBeInViewport();
+	await field.press('ArrowUp');
+	await expect(on).toHaveText('A/2025 S2');
+	await expect(titleOf(page)).toHaveText('Orbit Viewer - A/2025 S2 (34 comets)');
+	expect(await field.getAttribute('aria-activedescendant')).toBe(await on.getAttribute('id'));
+
+	await field.pressSequentially('p-b');
+	await expect(list.getByRole('option')).toHaveText(['73P-BT/Schwassmann-Wachmann', '96P-B/Machholz']);
+	await expect(titleOf(page)).toHaveText('Orbit Viewer - 73P-BT/Schwassmann-Wachmann (34 comets)');
+	await field.press('ArrowDown');
+	await field.press('ArrowDown');
+	await expect(titleOf(page)).toHaveText('Orbit Viewer - 96P-B/Machholz (34 comets)');
+	// Home is the text's
+	await field.press('Home');
+	await field.pressSequentially('96');
+	await expect(field).toHaveValue('96p-b');
+	await field.press('Enter');
+	await expect(dialog).toHaveCount(0);
+	await expect(button).toBeFocused();
+	await expect(titleOf(page)).toHaveText('Orbit Viewer - 96P-B/Machholz (34 comets)');
+
+	// none found selects none; a click selects, with the focus still in the field, and a double click closes
+	await button.click();
+	await field.fill('no such comet');
+	await expect(list.getByRole('option')).toHaveCount(0);
+	await expect(titleOf(page)).toHaveText('Orbit Viewer (34 comets)');
+	await field.fill('');
+	await list.getByRole('option', { name: '2P/Encke' }).click();
+	await expect(titleOf(page)).toHaveText('Orbit Viewer - 2P/Encke (34 comets)');
+	await expect(field).toBeFocused();
+	await list.getByRole('option', { name: '12P/Pons-Brooks' }).dblclick();
+	await expect(dialog).toHaveCount(0);
+	await expect(titleOf(page)).toHaveText('Orbit Viewer - 12P/Pons-Brooks (34 comets)');
+	expect(await shownOf(page)).toBe('12P/Pons-Brooks');
+
+	await button.click();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await button.click();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect(titleOf(page)).toHaveText('Orbit Viewer - 12P/Pons-Brooks (34 comets)');
+});
+
+test('Find lists the whole list in single mode, by designation, and closes as another view shows', async ({ page }) => {
+	await page.clock.setFixedTime(NOW);
+	await seed(page, { database: SAMPLE });
+	const database = page.locator('[data-view="database"]');
+	await expect(database.getByRole('option')).toHaveCount(34);
+	const byDesignation = await database.getByRole('option').allTextContents();
+	await database.getByRole('button', { name: 'Sort by' }).click();
+	await page.getByRole('menu', { name: 'Sort by' }).getByRole('menuitemradio', { name: 'Perihelion distance', exact: true }).click();
+	const byDistance = await database.getByRole('option').allTextContents();
+	expect(byDistance).not.toEqual(byDesignation);
+
+	// the viewer opens with the app-wide sort, which Find does not go by
+	await page.goto('./#/orbit');
+	await expect(comboOf(page).getByRole('option')).toHaveText(byDistance);
+	await panelOf(page, 'Mode').getByRole('radio', { name: 'Single' }).check();
+	await viewOf(page).getByRole('button', { name: 'Find comet' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Find comet' });
+	await expect(dialog.getByRole('option')).toHaveText(byDesignation);
+	await dialog.getByRole('combobox', { name: 'Name' }).pressSequentially('halley');
+	await expect(titleOf(page)).toHaveText('Orbit Viewer - 1P/Halley');
+	await page.goto('./#/help');
+	await expect(dialog).toHaveCount(0);
 });
 
 test('the Toolbox button hides the toolbox and shows it again, and the canvas takes its room', async ({ page, isMobile }) => {
