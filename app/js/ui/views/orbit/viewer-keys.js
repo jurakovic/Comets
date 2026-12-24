@@ -2,6 +2,7 @@
 // view runs them and the Help lists them. INTERNALS.md, How the UI is written.
 import { PLANETS } from '../../../core/astro/planets.js';
 import { CAMERA_MOVES } from '../../../core/orbit/navigation.js';
+import { faster, reverse, slower, togglePlaying } from '../../../core/orbit/simulation.js';
 import { clearMarks, perihelionOf, selectComet, setCenter, setDate, toggleMark, toggleOption, toggleShown } from '../../../core/orbit/viewer.js';
 import { startOfDay } from '../../../core/time/calendar.js';
 import { keyOf } from '../../shell/shortcuts.js';
@@ -73,6 +74,10 @@ export const VIEWER_KEYS = Object.freeze([
 	// Ctrl with a digit on the desktop, which browsers keep to their tabs
 	{ id: 'planet-orbit', label: 'Toggle on/off planet orbit', keys: bind(PLANET_KEYS, { after: 'o' }), run: toggle('orbits') },
 	{ id: 'comet-orbit', label: 'Toggle on/off comet orbit', keys: bind(COMET_KEYS, { after: 'o' }), run: toggle('orbits') },
+	{ id: 'simulation', label: 'Start/stop simulation', keys: bind([' ', 'p']), run: ({ change }) => change(togglePlaying) },
+	{ id: 'simulation-direction', label: 'Reverse/forward time', keys: bind(['j']), run: ({ change }) => change(reverse) },
+	{ id: 'simulation-slower', label: 'Slower time rate', keys: bind(['k']), run: ({ change }) => change(slower) },
+	{ id: 'simulation-faster', label: 'Faster time rate', keys: bind(['l']), run: ({ change }) => change(faster) },
 	{ id: 'selected-orbit', label: 'Toggle on/off selected comet orbit', keys: bind(['g']), run: option('selectedOrbit') },
 	{ id: 'selected-label', label: 'Toggle on/off selected comet label', keys: bind(['h']), run: option('selectedLabel') },
 	{ id: 'selected-marker', label: 'Toggle on/off selected comet marker', keys: bind(['m']), run: option('selectedMarker') },

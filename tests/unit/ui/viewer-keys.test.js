@@ -5,6 +5,7 @@ import { utcInstant, VECTOR_NOW } from '../../helpers/vectors.js';
 import { PLANETS } from '../../../app/js/core/astro/planets.js';
 import { DEFAULT_SORT } from '../../../app/js/core/comets/sort.js';
 import { CAMERA_MOVES } from '../../../app/js/core/orbit/navigation.js';
+import { play } from '../../../app/js/core/orbit/simulation.js';
 import { openViewer, selectComet, setMultiple, toggleMark } from '../../../app/js/core/orbit/viewer.js';
 import { instantToJd } from '../../../app/js/core/time/julian.js';
 import { createCommandRegistry } from '../../../app/js/ui/shell/shortcuts.js';
@@ -86,6 +87,17 @@ test('N goes to today, B to the selected comet\'s perihelion, and nowhere withou
 	const none = selectComet(state, null);
 	assert.equal(after('b', { state: none }).state, none);
 	assert.equal(after('n', { state }).state.date, utcInstant('2026-10-18T00:00:00Z'));
+});
+
+test('Space and P start and stop the simulation, J turns it, K makes it slower and L faster', () => {
+	for (const key of [' ', 'p']) {
+		const { state } = after(key);
+		assert.deepEqual(state, play(START));
+		assert.equal(after(key, { state }).state.playing, false);
+	}
+	assert.deepEqual({ ...after('j').state }, { ...START, forward: false });
+	assert.equal(after('k', { state: play(START) }).state.step.label, '12 Hours');
+	assert.equal(after('l', { state: play(START) }).state.step.label, '3 Days');
 });
 
 test('the keys that open something, or show the toolbox', () => {
