@@ -1,6 +1,7 @@
 // The Database view's filters panel: its rows and editors, live apply, Apply and Enter, the
-// validation by its row, + and remove, Reset, closing it, the selected comet kept across a filter;
-// and filters.json cases through the panel, over the MPC snapshot at the vectors' clock.
+// validation by its row, + and remove, Reset, closing it, the selected comet kept across a filter,
+// an import or another view that shows while a row's date editor is open; and filters.json cases
+// through the panel, over the MPC snapshot at the vectors' clock.
 import { readFileSync } from 'node:fs';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 
@@ -246,6 +247,38 @@ test.describe('with the sample collection', () => {
 		await expect(optionsOf(page)).toHaveCount(34);
 		await expect(valueOf(rowOf(page, 1))).toHaveValue('');
 		await expect(rowOf(page, 1).getByRole('checkbox', { name: 'Active' })).not.toBeChecked();
+	});
+
+	test('an import closes the date editor of a row it replaces', async ({ page }) => {
+		await rowOf(page, 2).locator('.date-picker__button').click();
+		const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+		await expect(editor).toBeVisible();
+		// Update opens over the editor, as Forward opens it
+		await page.goto('./#/update');
+		const dialog = page.getByRole('dialog', { name: 'Update' });
+		await dialog.getByLabel('Choose file').setInputFiles({ name: 'sample.txt', mimeType: 'text/plain', buffer: Buffer.from(SAMPLE) });
+		await dialog.getByRole('button', { name: 'Import' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(editor).toHaveCount(0);
+		await expect(panelOf(page)).toBeVisible();
+		await expect(rowOf(page, 2).getByRole('checkbox', { name: 'Active' })).not.toBeChecked();
+	});
+
+	test('another view closes a row\'s date editor, whose date is not applied, and the panel stays open', async ({ page }) => {
+		await valueOf(rowOf(page, 1)).pressSequentially('halley');
+		await expect(optionsOf(page)).toHaveText(['1P/Halley']);
+		const date = rowOf(page, 2).locator('.date-picker__button');
+		await date.click();
+		const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+		await editor.getByRole('textbox', { name: 'Year' }).fill('1999');
+		await page.goto('./#/elements');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		await expect(editor).toHaveCount(0);
+		await page.goto('./#/database');
+		await expect(panelOf(page)).toBeVisible();
+		await expect(date).toHaveText('01.09.2026. 00:00:00');
+		await expect(rowOf(page, 2).getByRole('checkbox', { name: 'Active' })).not.toBeChecked();
+		await expect(optionsOf(page)).toHaveText(['1P/Halley']);
 	});
 
 	test('a filter keeps the selected comet while it is in the list; otherwise the first is selected', async ({ page }) => {

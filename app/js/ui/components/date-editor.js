@@ -133,7 +133,7 @@ export function editDate({ value, local, presets, signal }) {
 		cancel.addEventListener('click', () => close());
 
 		show();
-		// Esc closes the dialog natively
+		// Esc closes the dialog natively, or by the Esc command over a question
 		const close = openModal(dialog, { onClose: () => resolve(result) });
 		signal.addEventListener('abort', close);
 		ok.focus();

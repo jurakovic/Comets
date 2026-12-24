@@ -134,7 +134,7 @@ export function createDatabaseView({ selection, database, settings, observations
 	async function remove() {
 		const comet = list.selected();
 		if (!comet) return;
-		if (settings.settings.get().showDeleteCometConfirmation && !await dialogs.confirm({ message: deleteQuestion(comet) })) return;
+		if (settings.settings.get().showDeleteCometConfirmation && !await dialogs.confirm({ message: deleteQuestion(comet), owner: element })) return;
 		// the database changes at once, and the list with it, before the write
 		deletedAt = list.index();
 		const done = database.remove(comet);
@@ -163,6 +163,11 @@ export function createDatabaseView({ selection, database, settings, observations
 			details.start();
 		},
 		hide() {
+			// a date editor or Delete's question open over the view would stay over the next one, where OK
+			// or Yes still acts, and a menu come back with the view; the filters panel stays open
+			sortMenu.close();
+			filters.closeEditor();
+			dialogs.dismiss(element);
 			details.stop();
 			unsubscribe?.();
 			unsubscribe = null;

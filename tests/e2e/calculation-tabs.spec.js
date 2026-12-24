@@ -1,7 +1,8 @@
 // What the Ephemeris and Graph views share, their calculation tabs and the comet picker in their
-// form, over the sample collection at the vectors' clock: a run that ends while a dialog or menu of
-// the form is open, one whose edited tab was closed meanwhile, an import that changes the comet
-// chosen, and the stored database loading while Filter is open.
+// form, over the sample collection at the vectors' clock: a run that ends, or another view that
+// shows, while a dialog, the question or a menu of the form is open, a run whose edited tab was
+// closed meanwhile, an import that changes the comet chosen, and the stored database loading while
+// Filter is open.
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
 import { expect, holdDatabase, holdJobs, landDatabase, landJobs, seed, test } from './fixtures.js';
 
@@ -121,6 +122,72 @@ for (const { route, title } of [{ route: 'ephemeris', title: 'Ephemeris' }, { ro
 			await expect(tabsOf(view).nth(1)).toBeFocused();
 			await page.keyboard.press('ArrowLeft');
 			await expect(comboOf(view).getByRole('option')).toHaveText(['[ALL COMETS (1)]', '1P/Halley']);
+		});
+
+		test('another view closes Filter, with a date editor open over it, and keeps the filters applied', async ({ page }) => {
+			const view = await open(page);
+			await view.getByRole('button', { name: 'Filter' }).click();
+			const dialog = page.getByRole('dialog', { name: /^Database/ });
+			await dialog.getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' }).pressSequentially('halley');
+			await expect(dialog.getByRole('heading')).toHaveText('Database (1/34 comets)');
+			await dialog.getByRole('button', { name: 'Add filter' }).click();
+			const added = dialog.getByRole('group', { name: /^Filter \d+$/ }).last();
+			await added.getByRole('combobox', { name: 'Property' }).selectOption({ label: 'Perihelion date' });
+			await added.getByRole('group', { name: 'Value' }).getByRole('button').first().click();
+			const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+			await expect(editor).toBeVisible();
+			await page.goto('./#/elements');
+			await expect(page.locator('[data-view="elements"]')).toBeVisible();
+			await expect(editor).toHaveCount(0);
+			await expect(dialog).toHaveCount(0);
+			await page.goto(`./#/${route}`);
+			await expect(comboOf(view).getByRole('option')).toHaveText(['[ALL COMETS (1)]', '1P/Halley']);
+		});
+
+		test('another view closes Start\'s editor and drops its date', async ({ page }) => {
+			const view = await open(page);
+			const start = startOf(view).getByRole('button').first();
+			const before = await start.textContent();
+			await start.click();
+			const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+			await editor.getByRole('textbox', { name: 'Year' }).fill('1999');
+			await page.goto('./#/elements');
+			await expect(page.locator('[data-view="elements"]')).toBeVisible();
+			await expect(editor).toHaveCount(0);
+			await page.goto(`./#/${route}`);
+			await expect(start).toHaveText(/** @type {string} */ (before));
+		});
+
+		test('another view closes an open menu, which stays closed when the form shows again', async ({ page }) => {
+			const view = await open(page);
+			await startOf(view).getByRole('button', { name: 'Date presets' }).click();
+			const menu = page.getByRole('menu', { name: 'Date presets' });
+			await expect(menu.getByRole('menuitem', { name: 'Today' })).toBeVisible();
+			await page.goto('./#/elements');
+			await expect(page.locator('[data-view="elements"]')).toBeVisible();
+			await page.goto(`./#/${route}`);
+			await expect(startOf(view)).toBeVisible();
+			await expect(menu).toHaveCount(0);
+		});
+
+		test('another view answers the long-calculation question No', async ({ page }) => {
+			const view = await open(page);
+			// every comet of the sample over decades asks first
+			await comboOf(view).selectOption({ label: '[ALL COMETS (34)]' });
+			await startOf(view).getByRole('button').first().click();
+			const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+			await editor.getByRole('textbox', { name: 'Year' }).fill('1977');
+			await editor.getByRole('button', { name: 'OK' }).click();
+			await view.getByRole('button', { name: 'Calculate' }).click();
+			const question = page.getByRole('alertdialog', { name: /^Calculation using selected settings could take a while/ });
+			await expect(question).toBeVisible();
+			await page.goto('./#/elements');
+			await expect(page.locator('[data-view="elements"]')).toBeVisible();
+			await expect(question).toHaveCount(0);
+			await expect(page.locator('.shell-status__job')).toBeHidden();
+			await page.goto(`./#/${route}`);
+			await expect(view.getByRole('button', { name: 'Calculate' })).toBeEnabled();
+			await expect(tabsOf(view)).toHaveText(['Settings']);
 		});
 
 		test('a run whose edited tab was closed meanwhile opens a new tab, and the new form stays', async ({ page }) => {

@@ -215,7 +215,7 @@ export function createSettingsView({ settings, database, dialogs, notify, clock,
 		saveFile(stampedFileName(EXPORT_PREFIX, localPartsIn(clock.timeZone())(clock.now()), 'txt'), new Blob([text], { type: 'text/plain' }));
 	});
 	clearButton.addEventListener('click', async () => {
-		if (!await dialogs.confirm({ message: CLEAR_QUESTION })) return;
+		if (!await dialogs.confirm({ message: CLEAR_QUESTION, owner: element })) return;
 		await Promise.all([database.clear(), settings.reset()]);
 	});
 
@@ -230,6 +230,8 @@ export function createSettingsView({ settings, database, dialogs, notify, clock,
 			unsubscribes = [settings.settings.subscribe(follow), lastUpdate.subscribe(showLastUpdate), database.state.subscribe(showDatabase)];
 		},
 		hide() {
+			// Clear all data's question would stay over the next view, where Yes still clears
+			dialogs.dismiss(element);
 			for (const unsubscribe of unsubscribes) unsubscribe();
 			unsubscribes = [];
 		}

@@ -1,6 +1,6 @@
 // The Update dialog: the first-run download, the preview counts, an Import that waits for the
-// stored database, a local file, errors, Cancel, automatic mode, the dialog route over the view and
-// the import result browser, with the MPC URL answered from the vectors.
+// stored database, a local file, errors, Cancel, automatic mode, the dialog route over the view, the
+// import result browser, and Esc with a question under them, with the MPC URL answered from the vectors.
 import { readFileSync } from 'node:fs';
 import { expect, holdDatabase, holdFile, landDatabase, seed, test } from './fixtures.js';
 
@@ -710,6 +710,56 @@ test('Back closes the result browser with the dialog', async ({ page }) => {
 	await expect(browser).toHaveCount(0);
 	await expect(dialogOf(page)).toBeHidden();
 	await expect(page.locator('[data-view="database"]').getByRole('listbox')).toBeVisible();
+});
+
+test('Back closes the result browser with a date editor open over it', async ({ page }) => {
+	await answerMpc(page, NEW);
+	await seed(page, { database: SAMPLE });
+	await page.locator('.shell-nav a[href="#/update"]').click();
+	await dialogOf(page).getByRole('button', { name: 'Download' }).click();
+	await dialogOf(page).getByRole('button', { name: 'View' }).click();
+	const browser = page.getByRole('dialog', { name: /^Database/ });
+	await browser.locator('.live-ephemeris .date-picker__button').click();
+	const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+	await expect(editor).toBeVisible();
+	await page.goBack();
+	await expect(page).toHaveURL(/#\/database$/);
+	await expect(dialogOf(page)).toBeHidden();
+	await expect(browser).toHaveCount(0);
+	await expect(editor).toHaveCount(0);
+});
+
+test('Esc closes the dialogs over a view\'s question one by one, the top one first, before it answers the question No', async ({ page }) => {
+	await answerMpc(page, NEW);
+	await seed(page, { database: SAMPLE });
+	await page.locator('.shell-nav a[href="#/update"]').click();
+	await dialogOf(page).getByRole('button', { name: 'Close' }).click();
+	await expect(dialogOf(page)).toBeHidden();
+	const view = page.locator('[data-view="database"]');
+	await view.getByRole('button', { name: 'Delete' }).click();
+	const question = page.getByRole('alertdialog', { name: /^Do you really want to delete/ });
+	await expect(question).toBeVisible();
+	await page.goForward();
+	await dialogOf(page).getByRole('button', { name: 'Download' }).click();
+	await dialogOf(page).getByRole('button', { name: 'View' }).click();
+	const browser = page.getByRole('dialog', { name: /^Database/ });
+	await browser.locator('.live-ephemeris .date-picker__button').click();
+	const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+	await expect(editor).toBeVisible();
+
+	await page.keyboard.press('Escape');
+	await expect(editor).toHaveCount(0);
+	await expect(browser).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(browser).toHaveCount(0);
+	await expect(dialogOf(page)).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(dialogOf(page)).toBeHidden();
+	await expect(page).toHaveURL(/#\/database$/);
+	await expect(question.getByRole('button', { name: 'Yes' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(question).toHaveCount(0);
+	await expect(view.getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
 });
 
 test('a drag over the dialog never gets the browser\'s default, which would open the file', async ({ page }) => {
