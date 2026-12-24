@@ -18,7 +18,8 @@ import { el } from '../../dom.js';
  *   Perihelion Date preset; none for null, which stops the ticks. A stopped block computes when it
  *   starts
  * @property {() => void} start the owner is shown: ticking resumes; nothing while it is started
- * @property {() => void} stop the owner is hidden or gone: ticking stops, and nothing is left listening
+ * @property {() => void} stop the owner is hidden or gone: ticking stops, nothing is left listening,
+ *   and the date editor, whose date is dropped, or the presets menu closes, if one is open
  */
 
 /**
@@ -125,6 +126,7 @@ export function createLiveEphemeris({ clock, observer }) {
 			resume();
 		},
 		stop() {
+			picker.close();
 			started = false;
 			document.removeEventListener('visibilitychange', onVisibility);
 			keepTicking();

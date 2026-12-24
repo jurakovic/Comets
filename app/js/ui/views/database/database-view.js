@@ -163,6 +163,10 @@ export function createDatabaseView({ selection, database, settings, observations
 			details.start();
 		},
 		hide() {
+			// a date editor open over the view would stay over the next one, and a menu come back with the
+			// view; the filters panel stays open
+			sortMenu.close();
+			filters.closeEditor();
 			details.stop();
 			unsubscribe?.();
 			unsubscribe = null;

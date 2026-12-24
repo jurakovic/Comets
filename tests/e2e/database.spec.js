@@ -1,5 +1,6 @@
 // The Database view: the empty state, the list and its keys, the sort menu, Reset, Delete, an
-// import that keeps the selected comet, the details tabs and the Ephemeris tab's live block.
+// import that keeps the selected comet, the details tabs and the Ephemeris tab's live block; and
+// another view that shows while a menu or the live block's date editor is open.
 import { readFileSync } from 'node:fs';
 import { expect, MODIFIERS, seed, takesKey, test } from './fixtures.js';
 
@@ -126,6 +127,17 @@ test.describe('with the sample collection', () => {
 		await expect(listOf(page).getByRole('option')).toHaveText(BY_SORTKEY);
 		await viewOf(page).getByRole('button', { name: 'Sort by' }).click();
 		await expect(page.getByRole('menu', { name: 'Sort by' }).getByRole('menuitemradio', { checked: true })).toHaveText(['Designation', 'Ascending']);
+	});
+
+	test('another view closes the open sort menu, which stays closed when the view shows again', async ({ page }) => {
+		await viewOf(page).getByRole('button', { name: 'Sort by' }).click();
+		const menu = page.getByRole('menu', { name: 'Sort by' });
+		await expect(menu.getByRole('menuitemradio', { name: 'Descending' })).toBeVisible();
+		await page.goto('./#/elements');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		await page.goto('./#/database');
+		await expect(listOf(page)).toBeVisible();
+		await expect(menu).toHaveCount(0);
 	});
 
 	test('Delete asks first, keeps the index, and the database stays smaller after a reload', async ({ page }) => {
@@ -335,6 +347,30 @@ test.describe('the live ephemeris', () => {
 			await page.clock.runFor(250);
 			return dateButton(page).textContent();
 		}).toBe('01.08.2061. 12:31:25');
+	});
+
+	test('another view closes the date editor and drops its date, and the clock is followed as before', async ({ page }) => {
+		await dateButton(page).click();
+		const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+		await editor.getByRole('textbox', { name: 'Year' }).fill('1999');
+		await page.goto('./#/elements');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		await expect(editor).toHaveCount(0);
+		await page.goto('./#/database');
+		await expect(viewOf(page)).toBeVisible();
+		const now = await page.evaluate(() => Math.floor(Date.now() / 1000) * 1000);
+		await expect.poll(() => shown(page)).toBe(now);
+	});
+
+	test('another view closes the open date presets, which stay closed when the view shows again', async ({ page }) => {
+		await viewOf(page).locator('.live-ephemeris').getByRole('button', { name: 'Date presets' }).click();
+		const menu = page.getByRole('menu', { name: 'Date presets' });
+		await expect(menu.getByRole('menuitem', { name: 'Today' })).toBeVisible();
+		await page.goto('./#/elements');
+		await expect(page.locator('[data-view="elements"]')).toBeVisible();
+		await page.goto('./#/database');
+		await expect(dateButton(page)).toBeVisible();
+		await expect(menu).toHaveCount(0);
 	});
 
 	test('stops while the view or the page is hidden; following the clock, it comes back at now', async ({ page }) => {

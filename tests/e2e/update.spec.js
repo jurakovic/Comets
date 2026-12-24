@@ -712,6 +712,23 @@ test('Back closes the result browser with the dialog', async ({ page }) => {
 	await expect(page.locator('[data-view="database"]').getByRole('listbox')).toBeVisible();
 });
 
+test('Back closes the result browser with a date editor open over it', async ({ page }) => {
+	await answerMpc(page, NEW);
+	await seed(page, { database: SAMPLE });
+	await page.locator('.shell-nav a[href="#/update"]').click();
+	await dialogOf(page).getByRole('button', { name: 'Download' }).click();
+	await dialogOf(page).getByRole('button', { name: 'View' }).click();
+	const browser = page.getByRole('dialog', { name: /^Database/ });
+	await browser.locator('.live-ephemeris .date-picker__button').click();
+	const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+	await expect(editor).toBeVisible();
+	await page.goBack();
+	await expect(page).toHaveURL(/#\/database$/);
+	await expect(dialogOf(page)).toBeHidden();
+	await expect(browser).toHaveCount(0);
+	await expect(editor).toHaveCount(0);
+});
+
 test('a drag over the dialog never gets the browser\'s default, which would open the file', async ({ page }) => {
 	await page.goto('./#/update');
 	const zone = dialogOf(page).locator('.update-view__drop');
