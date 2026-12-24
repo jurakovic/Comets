@@ -1,6 +1,6 @@
 // The Orbit viewer over the sample collection at the vectors' clock: how it opens, what each panel of
-// the toolbox changes in the picture, the comets it shows (single and multiple mode, Filter, the
-// marks), Find, the toolbox shown and hidden, and the view following the database.
+// the toolbox changes in the picture, the comets it shows (single and multiple mode, Filter, the sort,
+// the marks), Find, the toolbox shown and hidden, and the view following the database.
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 
@@ -324,6 +324,42 @@ test('Filter replaces the viewer\'s list, not the app-wide selection, and keeps 
 	await expect(titleOf(page)).toHaveText('Orbit Viewer - 1P/Halley (34 comets)');
 	await page.goto('./#/database');
 	await expect(page.locator('[data-view="database"]').getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
+});
+
+test('Sort by sorts the viewer\'s list, not the app-wide selection, and keeps the comet, the marks and the centre', async ({ page }) => {
+	await open(page);
+	const byDesignation = await comboOf(page).getByRole('option').allTextContents();
+	await comboOf(page).selectOption({ label: '2P/Encke' });
+	await panelOf(page, 'Comet').getByRole('button', { name: 'Mark', exact: true }).click();
+	await comboOf(page).selectOption({ label: BRIGHTEST });
+	await viewOf(page).getByText('Display', { exact: true }).click();
+	await panelOf(page, 'Display').getByRole('radio', { name: 'Center Comets' }).check();
+	const before = await pixels(page);
+	expect(before.marked).toBeGreaterThan(0);
+
+	const sort = panelOf(page, 'Comet').getByRole('button', { name: 'Sort by' });
+	const menu = page.getByRole('menu', { name: 'Sort by' });
+	await sort.click();
+	await expect(menu.getByRole('menuitemradio', { name: 'Designation' })).toHaveAttribute('aria-checked', 'true');
+	await menu.getByRole('menuitemradio', { name: 'Descending' }).click();
+	await expect(comboOf(page).getByRole('option')).toHaveText(byDesignation.toReversed());
+	expect(await shownOf(page)).toBe(BRIGHTEST);
+	// all but the comets' names, which are drawn over each other in the list's order
+	expect({ ...await pixels(page), cometName: before.cometName }).toEqual(before);
+
+	// the list Filter gives is in the viewer's own sort
+	await panelOf(page, 'Comet').getByRole('button', { name: 'Filter' }).click();
+	const dialog = page.getByRole('dialog', { name: /^Database/ });
+	await dialog.getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' }).fill('p/');
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(comboOf(page).getByRole('option')).toHaveText(byDesignation.filter(full => full.toLowerCase().includes('p/')).toReversed());
+
+	// a menu open over the view closes with it
+	await sort.click();
+	await expect(menu).toBeVisible();
+	await page.goto('./#/database');
+	await expect(menu).toBeHidden();
+	await expect(page.locator('[data-view="database"]').getByRole('option')).toHaveText(byDesignation);
 });
 
 test('Find filters the viewer\'s comets as a name is typed, and selects the one the list is on at once', async ({ page }) => {

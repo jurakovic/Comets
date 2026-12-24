@@ -2,7 +2,7 @@
 // the user makes to it, each a new state.
 import { PLANETS } from '../astro/planets.js';
 import { findComet, rebindSelection } from '../comets/selection.js';
-import { pickerListOver } from '../input/comet-picker.js';
+import { pickerListOver, sortPickerList } from '../input/comet-picker.js';
 import { numberOf } from '../input/number.js';
 import { startOfDay } from '../time/calendar.js';
 import { jdToInstant } from '../time/julian.js';
@@ -160,6 +160,18 @@ export function setMultiple(state, multiple) {
  */
 export function setList(state, list, { selected, center }, value, nowJd) {
 	return reload({ ...state, list, selected: rebindSelection(list.comets, selected, value, nowJd), center, marked: NO_MARKS });
+}
+
+/**
+ * the viewer's list sorted again as it is, in which the comets stay the same ones: so do the one
+ * selected, the marks and the camera's centre
+ * @param {ViewerState} state
+ * @param {Readonly<import('../comets/sort.js').Sort>} sort
+ * @param {ValueAccessor} value
+ * @returns {ViewerState}
+ */
+export function sortList(state, sort, value) {
+	return reload({ ...state, list: sortPickerList(state.list, sort, value) });
 }
 
 /**

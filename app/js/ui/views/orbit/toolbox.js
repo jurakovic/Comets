@@ -6,13 +6,14 @@ import { DATE_CONDITIONS } from '../../../core/orbit/date-filter.js';
 import { EXTENT_RANGE } from '../../../core/orbit/grid.js';
 import { SIMULATION_STEPS } from '../../../core/orbit/steps.js';
 import {
-	canMark, clearMarks, perihelionOf, selectComet, setDate, setDateLimit, setExtent, setList, setMultiple, setOption, toggleMark
+	canMark, clearMarks, perihelionOf, selectComet, setDate, setDateLimit, setExtent, setList, setMultiple, setOption, sortList, toggleMark
 } from '../../../core/orbit/viewer.js';
 import { instantToJd } from '../../../core/time/julian.js';
 import { check, createCheckedNumber } from '../../components/checked-number.js';
 import { createDatePicker } from '../../components/date-picker.js';
 import { createFilterDialog } from '../../components/filter-dialog.js';
 import { createNumberField } from '../../components/number-field.js';
+import { createSortMenu } from '../../components/sort-menu.js';
 import { el } from '../../dom.js';
 import { displayControls } from './display-controls.js';
 
@@ -97,8 +98,8 @@ function optionCheck(label, option, change) {
 }
 
 /**
- * the viewer's comets, Filter over the whole database, the marks, and the selected comet's own Orbit,
- * Label and Marker
+ * the viewer's comets, Filter over the whole database, the list's sort, the marks, and the selected
+ * comet's own Orbit, Label and Marker
  * @param {ToolboxOptions} options
  * @returns {PanelControls}
  */
@@ -124,6 +125,7 @@ function cometControls({ change, database, value, now, timeZone }) {
 		timeZone,
 		onList: list => change(state => setList(state, list, filteredFrom, value, instantToJd(now())))
 	});
+	const sortMenu = createSortMenu({ sort: () => current.list.sort, onSort: sort => change(state => sortList(state, sort, value)) });
 
 	select.addEventListener('change', () => change(state => selectComet(state, state.list.comets[select.selectedIndex] ?? null)));
 	filterButton.addEventListener('click', () => {
@@ -134,7 +136,7 @@ function cometControls({ change, database, value, now, timeZone }) {
 	clearButton.addEventListener('click', () => change(clearMarks));
 
 	return {
-		content: [select, row(filterButton, markButton, clearButton), row(...options.map(({ element }) => element))],
+		content: [select, row(filterButton, sortMenu.element), row(markButton, clearButton), row(...options.map(({ element }) => element))],
 		show(state) {
 			current = state;
 			const { list: { comets }, selected, marked } = state;
@@ -150,7 +152,10 @@ function cometControls({ change, database, value, now, timeZone }) {
 			clearButton.disabled = marked.size === 0;
 			for (const option of options) option.show(state);
 		},
-		close: filter.close
+		close() {
+			filter.close();
+			sortMenu.close();
+		}
 	};
 }
 

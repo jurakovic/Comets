@@ -13,7 +13,7 @@ import { SUN_CENTER } from '../../../../app/js/core/orbit/center.js';
 import { NO_DATE_FILTER } from '../../../../app/js/core/orbit/date-filter.js';
 import {
 	canMark, clearMarks, DISPLAY_OBJECTS, openViewer, perihelionOf, readAgain, selectComet, setCenter, setDate, setDateLimit,
-	setDefaultDisplay, setExtent, setList, setMultiple, setOption, setShown, toggleMark, viewerTitle
+	setDefaultDisplay, setExtent, setList, setMultiple, setOption, setShown, sortList, toggleMark, viewerTitle
 } from '../../../../app/js/core/orbit/viewer.js';
 import { createObservationsService } from '../../../../app/js/services/observations.js';
 
@@ -138,6 +138,23 @@ test('the centre stays on its comet across the changes, and goes to the selected
 	assert.notEqual(away.center.comet, HALLEY);
 	assert.equal(over(away, SAMPLE, state).center.comet, HALLEY);
 	assert.deepEqual(setCenter(state, 'Mars').center, { object: 'Mars', comet: null });
+});
+
+test('a sort changes the order of the list alone: the comet selected, the marks and the centre stay', () => {
+	const state = selectComet(setCenter(toggleMark(selectComet(open(), HALLEY)), 'Comet'), PONS);
+	const sort = Object.freeze({ property: 'q', ascending: false });
+	const sorted = sortList(state, sort, value);
+	assert.deepEqual(sorted.list.sort, sort);
+	assert.deepEqual(sorted.comets, SAMPLE.toSorted((a, b) => b.q - a.q));
+	assert.equal(sorted.comets, sorted.list.comets);
+	assert.deepEqual({ ...sorted, list: state.list, comets: state.comets }, { ...state });
+	// in single mode the list behind the comet shown alone
+	const single = setMultiple(state, false);
+	const behind = sortList(single, sort, value);
+	assert.equal(behind.comets, single.comets);
+	assert.deepEqual(behind.list.comets, sorted.comets);
+	// the list read again over a changed database is in the new sort too
+	assert.deepEqual(readAgain(sorted, SAMPLE.slice(5), value, NOW_JD).comets, SAMPLE.slice(5).toSorted((a, b) => b.q - a.q));
 });
 
 test('a changed database: the list read again through its filters and sort, with its own records of each comet', () => {
