@@ -11,22 +11,8 @@ import { createShapePainter } from './webgl-shapes.js';
 /** @typedef {import('../../../core/astro/planets.js').Planet} Planet */
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
 /** @typedef {import('../../../core/orbit/grid.js').Lines} Lines */
+/** @typedef {import('../../../core/orbit/scene.js').OrbitScene} OrbitScene */
 /** @typedef {import('./webgl-lines.js').Line} Line */
-
-/**
- * the scene at one moment, as the core gives it
- * @typedef {object} OrbitScene
- * @property {number} jd
- * @property {import('../../../core/orbit/camera.js').Projection} projection of the camera on a
- *   canvas of the size `resize` gave
- * @property {import('../../../core/orbit/grid.js').GridLines | null} grid
- * @property {ReadonlyArray<import('../../../core/orbit/orbits.js').PlanetOrbit>} planetOrbits
- * @property {ReadonlyArray<import('../../../core/orbit/orbits.js').CometOrbit>} cometOrbits of
- *   comets `setOrbits` was given
- * @property {ReadonlyArray<Lines>} axes
- * @property {ReadonlyArray<import('../../../core/orbit/bodies.js').Dot>} dots
- * @property {ReadonlyArray<import('../../../core/orbit/markers.js').Marker>} markers
- */
 
 /**
  * what draws the scene on a canvas; the texts over it are the canvas' owner's
@@ -36,7 +22,8 @@ import { createShapePainter } from './webgl-shapes.js';
  *   pixels; null for an element that is hidden
  * @property {(comets: ReadonlyArray<Comet>) => void} setOrbits the comets loaded: the line made for
  *   one as its orbit is first drawn is kept for as long as it is loaded
- * @property {(scene: OrbitScene) => void} draw
+ * @property {(scene: OrbitScene) => void} draw a scene for a canvas of the size `resize` gave, its
+ *   comets' orbits of comets `setOrbits` was given
  * @property {(scene: OrbitScene, context: CanvasRenderingContext2D) => boolean} capture draws the
  *   scene and copies the picture onto a Canvas 2D, pixel for pixel; false when it cannot be drawn
  */

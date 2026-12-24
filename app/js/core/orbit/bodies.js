@@ -33,8 +33,7 @@ export const SUN_POSITION = Object.freeze({ x: 0, y: 0, z: 0 });
 const OBSERVER = Object.freeze({ latitude: 0, longitude: 0 });
 
 /**
- * the planets and the comets at a date: an ephemeris per comet, so worth keeping until the date
- * or the comets change
+ * the planets and the comets at a date: an ephemeris per comet, which bodiesOver keeps
  * @param {ReadonlyArray<Comet>} comets the comets loaded
  * @param {number} jd
  * @returns {BodiesAtDate}
@@ -52,6 +51,20 @@ export function bodiesAt(comets, jd) {
 			ephemeris: ephemeris(comet, jd, OBSERVER)
 		})))
 	});
+}
+
+/**
+ * the bodies at a date: those of the frame before while neither the date nor the comets have changed,
+ * so that a turn of the camera computes no ephemeris
+ * @param {BodiesAtDate | null} before
+ * @param {ReadonlyArray<Comet>} comets the comets loaded
+ * @param {number} jd
+ * @returns {BodiesAtDate}
+ */
+export function bodiesOver(before, comets, jd) {
+	const same = before && before.jd === jd && before.comets.length === comets.length
+		&& comets.every((comet, k) => before.comets[k].comet === comet);
+	return same ? before : bodiesAt(comets, jd);
 }
 
 /** a planet's distance from the Sun by which its visibility goes, AU @type {Readonly<Record<Planet, number>>} */
