@@ -350,7 +350,7 @@ test('the arrows, Q and + move the camera together while they are held, by the t
 	await expectAt(page, OTHER, { camera });
 });
 
-test('a held key moves the camera no more once the pointer or the focus goes, the page is hidden or a dialog opens', async ({ page }) => {
+test('a held key moves the camera no more once the pointer or the focus goes, ⌘ is pressed, the page is hidden, or a dialog or another view opens', async ({ page }) => {
 	await open(page);
 	await holdTime(page);
 	const canvas = viewOf(page).getByRole('application', { name: 'Orbit viewer' });
@@ -360,6 +360,11 @@ test('a held key moves the camera no more once the pointer or the focus goes, th
 		'the canvas loses the focus': () => canvas.blur(),
 		'the window does': () => page.evaluate(() => window.dispatchEvent(new Event('blur'))),
 		'the page is hidden': () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))),
+		'⌘ is pressed, while which macOS tells of no key released': () => page.keyboard.press('Meta'),
+		'another view takes its place': async () => {
+			await page.goto('./#/help');
+			await expect(canvas).toBeHidden();
+		},
 		'a dialog opens': () => page.keyboard.press('d'),
 		'a dialog opens with the pointer alone over the canvas': async () => {
 			await canvas.blur();
@@ -380,6 +385,8 @@ test('a held key moves the camera no more once the pointer or the focus goes, th
 			await page.clock.runFor(200);
 			await page.keyboard.up('ArrowLeft');
 			if (await page.getByRole('dialog').count() > 0) await page.keyboard.press('Escape');
+			if (!await canvas.isVisible()) await page.goto('./#/orbit');
+			await expect(canvas).toBeVisible();
 			await expectAt(page, COMET, {});
 			await expectAt(page, OTHER, {});
 		});
