@@ -151,20 +151,45 @@ test('a line is 1.5 px wide, its edges antialiased', async ({ page }) => {
 
 test('where two orbits cross on the canvas the nearer shows, whichever is drawn first', async ({ page }) => {
 	await mountRenderer(page);
-	const { differing, shared } = await page.evaluate(comets => {
+	const { differing, nearer, wrong } = await page.evaluate(({ comets, size, ratio }) => {
 		const { orbit } = /** @type {any} */ (window);
 		const orbits = comets.map((comet, k) => ({ comet, colors: [{ upper: '#FF0000', lower: '#FF0000' }, { upper: '#0000FF', lower: '#0000FF' }][k] }));
 		const camera = { h: 100, v: 75, zoom: 40 };
-		const [one, other, first, second] = [[orbits[0]], [orbits[1]], orbits, [...orbits].reverse()]
-			.map(cometOrbits => orbit.picture({ camera, cometOrbits }).data);
-		let differing = 0, shared = 0;
+		const pictures = [[orbits[0]], [orbits[1]], orbits, [...orbits].reverse()].map(cometOrbits => orbit.picture({ camera, cometOrbits }));
+		const [one, other, first, second] = pictures.map(picture => picture.data);
+		const lines = comets.map(comet => orbit.points(comet).map((/** @type {any} */ point) => orbit.project(pictures[0].projection, point)));
+		/** the depth of a line's nearest part over a point of the canvas, in CSS pixels */
+		const depthAt = (/** @type {any[]} */ line, /** @type {number} */ x, /** @type {number} */ y) => {
+			let depth = -Infinity;
+			for (let k = 1; k < line.length; k++) {
+				const a = line[k - 1], b = line[k];
+				const dx = b.x - a.x, dy = b.y - a.y;
+				const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+				// half the line's 1.5 px
+				if (Math.hypot(a.x + dx * t - x, a.y + dy * t - y) <= 0.75) depth = Math.max(depth, a.depth + (b.depth - a.depth) * t);
+			}
+			return depth;
+		};
+		let differing = 0, wrong = 0;
+		/** the pixels on both lines where each is clearly the nearer */
+		const nearer = [0, 0];
 		for (let i = 0; i < one.length; i += 4) {
-			if (one[i] === 255 && other[i + 2] === 255) shared++;
 			if (first[i] !== second[i] || first[i + 2] !== second[i + 2]) differing++;
+			// both cover the whole pixel, and it is one of them: not the two in part, on the edge of an arc
+			if (one[i] !== 255 || other[i + 2] !== 255 || first[i] !== 255 && first[i + 2] !== 255) continue;
+			const x = (i / 4 % (size.width * ratio) + 0.5) / ratio;
+			const y = (Math.floor(i / 4 / (size.width * ratio)) + 0.5) / ratio;
+			const [a, b] = lines.map(line => depthAt(line, x, y));
+			// closer in depth than this, the lines meet
+			if (Math.abs(a - b) < 0.5) continue;
+			const k = a > b ? 0 : 1;
+			nearer[k]++;
+			if (first[i + (k === 0 ? 0 : 2)] !== 255) wrong++;
 		}
-		return { differing, shared };
-	}, [HALLEY, PONS]);
-	expect(shared).toBeGreaterThan(20);
+		return { differing, nearer, wrong };
+	}, { comets: [HALLEY, PONS], size: SIZE, ratio: RATIO });
+	expect(Math.min(...nearer)).toBeGreaterThan(0);
+	expect(wrong).toBe(0);
 	expect(differing).toBe(0);
 });
 
