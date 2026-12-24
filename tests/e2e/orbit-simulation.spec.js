@@ -54,7 +54,7 @@ test('it plays forward and back, 20 steps a second, and goes on from its own clo
 	expect(Math.abs(await moved(page, 300) / 365.25 - 6)).toBeLessThan(0.5);
 	await stepOf(page).selectOption('1 Hour');
 	const hours = await moved(page, 200) * 24;
-	expect(hours % 1).toBeCloseTo(0, 6);
+	expect(hours).toBeCloseTo(Math.round(hours), 6);
 	await expectPlaying(page, 'forward');
 
 	await button(page, 'Stop').click();
