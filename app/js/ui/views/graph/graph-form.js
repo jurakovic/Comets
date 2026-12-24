@@ -1,9 +1,10 @@
 // The Graph view's settings form (`FormGraphSettings`): the calculation form with the chart type,
 // the chart options with their colours and the value range. What the fields give is
 // core/graph/form.js. INTERNALS.md, Views.
-import { fieldsOf, settingsOf, typedLimit } from '../../../core/graph/form.js';
+import { fieldsOf, settingsOf } from '../../../core/graph/form.js';
 import { CHART_TYPES, RANGE_INPUT, validateGraphSettings } from '../../../core/graph/settings.js';
-import { check, createCalculationForm, createCheckedNumber, group } from '../../components/calculation-form.js';
+import { createCalculationForm, createNumberSlot, group } from '../../components/calculation-form.js';
+import { check } from '../../components/checked-number.js';
 import { el } from '../../dom.js';
 
 /** @typedef {import('../../../core/graph/settings.js').GraphSettings} GraphSettings */
@@ -35,7 +36,7 @@ function graphFields(changed) {
 		nowLine: { box: check('Now line'), colour: colour('Now line colour') }
 	};
 	/** @param {string} label */
-	const limit = label => createCheckedNumber({ label, range: RANGE_INPUT, typed: typedLimit, onChange: changed });
+	const limit = label => createNumberSlot({ label, range: RANGE_INPUT, onChange: changed });
 	const minimum = limit('Minimum');
 	const maximum = limit('Maximum');
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createComet } from '../../../../app/js/core/comets/comet.js';
 import {
 	asksLongCalculation, calculationInput, canCalculate, cometsOf, ephemerisFileName, fieldsOf, fieldText, INTERVAL_FIELDS, intervalOf,
-	requirementOf, settingsOf, typedRequirement
+	settingsOf
 } from '../../../../app/js/core/ephemeris/form.js';
 import { defaultEphemerisSettings, INTERVAL_INPUT, LONG_CALCULATION_STEPS } from '../../../../app/js/core/ephemeris/settings.js';
 import { ALL_COMETS, NO_CHOICE } from '../../../../app/js/core/input/comet-picker.js';
@@ -32,16 +32,6 @@ test('a value\'s text, and the interval the texts give: whole numbers, empty 0',
 	assert.deepEqual({ ...intervalOf({ days: '', hours: '2', minutes: '30' }) }, { days: 0, hours: 2, minutes: 30 });
 	assert.deepEqual({ ...intervalOf({ days: '3652', hours: '23', minutes: '59' }) }, { days: 3652, hours: 23, minutes: 59 });
 	assert.ok(Object.isFrozen(intervalOf({ days: '', hours: '', minutes: '' })));
-});
-
-test('a requirement: its box and its field, no value while empty; typing checks it while the field holds text', () => {
-	assert.deepEqual({ ...requirementOf(true, '') }, { checked: true, value: null });
-	assert.deepEqual({ ...requirementOf(false, '1.5') }, { checked: false, value: 1.5 });
-	// text that is not a number reads as 0, as Double() gives
-	assert.deepEqual({ ...requirementOf(true, '-') }, { checked: true, value: 0 });
-	assert.deepEqual({ ...typedRequirement('9.9') }, { checked: true, value: 9.9 });
-	assert.deepEqual({ ...typedRequirement('.') }, { checked: true, value: 0 });
-	assert.deepEqual({ ...typedRequirement('') }, { checked: false, value: null });
 });
 
 test('the fields of settings, and the settings of fields, both ways', () => {

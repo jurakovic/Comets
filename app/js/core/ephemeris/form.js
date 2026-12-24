@@ -1,14 +1,13 @@
 // The Ephemeris view's settings form: what its fields show for settings and the settings they
 // give, when Calculate can run and asks first, what it calculates, and a result's file name.
 import { stampedFileName } from '../format/dates.js';
-import { numberOf } from '../input/number.js';
+import { checkedNumber, numberOf } from '../input/number.js';
 import { cometsToCalculate } from './calculation.js';
 import { COLUMNS } from './columns.js';
 import { calculationSteps, LONG_CALCULATION_STEPS, REQUIREMENTS } from './settings.js';
 
 /** @typedef {import('./settings.js').EphemerisSettings} EphemerisSettings */
 /** @typedef {import('./settings.js').Interval} Interval */
-/** @typedef {import('./settings.js').Requirement} Requirement */
 /** @typedef {import('../input/comet-picker.js').PickerChoice} PickerChoice */
 /** @typedef {import('../input/comet-picker.js').PickerList} PickerList */
 
@@ -48,26 +47,6 @@ export function intervalOf(texts) {
 	/** @param {keyof Interval} key */
 	const part = key => Math.trunc(numberOf(texts[key]) ?? 0);
 	return Object.freeze({ days: part('days'), hours: part('hours'), minutes: part('minutes') });
-}
-
-/**
- * a requirement as its checkbox and field give it: no value while the field is empty
- * @param {boolean} checked
- * @param {string} text
- * @returns {Readonly<Requirement>}
- */
-export function requirementOf(checked, text) {
-	return Object.freeze({ checked, value: numberOf(text) });
-}
-
-/**
- * a requirement once its field is typed into: checked while the field holds text, unchecked when
- * it is emptied (`RequirementsControl.txtMaxSunDist_TextChanged`)
- * @param {string} text
- * @returns {Readonly<Requirement>}
- */
-export function typedRequirement(text) {
-	return requirementOf(text.length > 0, text);
 }
 
 /**
@@ -113,7 +92,7 @@ export function settingsOf({ start, end, interval, localTime, columns, requireme
 		interval: intervalOf(interval),
 		localTime,
 		columns: Object.freeze(Object.fromEntries(COLUMNS.map(({ key }) => [key, columns[key]]))),
-		requirements: Object.freeze(Object.fromEntries(REQUIREMENTS.map(({ key }) => [key, requirementOf(requirements[key].checked, requirements[key].text)])))
+		requirements: Object.freeze(Object.fromEntries(REQUIREMENTS.map(({ key }) => [key, checkedNumber(requirements[key].checked, requirements[key].text)])))
 	});
 }
 

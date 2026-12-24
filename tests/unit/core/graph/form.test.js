@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createComet } from '../../../../app/js/core/comets/comet.js';
 import { LONG_CALCULATION_STEPS } from '../../../../app/js/core/ephemeris/settings.js';
 import {
-	asksLongCalculation, calculationInput, cometsOf, fieldsOf, graphFileName, IMAGE_FORMATS, limitOf, settingsOf, typedLimit
+	asksLongCalculation, calculationInput, cometsOf, fieldsOf, graphFileName, IMAGE_FORMATS, settingsOf
 } from '../../../../app/js/core/graph/form.js';
 import { defaultGraphSettings, validateGraphSettings } from '../../../../app/js/core/graph/settings.js';
 import { ALL_COMETS } from '../../../../app/js/core/input/comet-picker.js';
@@ -18,16 +18,6 @@ const [a, b] = [comet('a'), comet('b')];
 const list = Object.freeze({ comets: Object.freeze([a, b]), filters: Object.freeze([]), sort: Object.freeze({ property: 'sortkey', ascending: true }) });
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 9, 18, 12);
-
-test('an end of the value range: its box and its field, no value while empty; typing checks it while the field holds text', () => {
-	assert.deepEqual({ ...limitOf(true, '') }, { checked: true, value: null });
-	assert.deepEqual({ ...limitOf(false, '-1.5') }, { checked: false, value: -1.5 });
-	// text that is not a number reads as 0, as Double() gives
-	assert.deepEqual({ ...limitOf(true, '-') }, { checked: true, value: 0 });
-	assert.deepEqual({ ...typedLimit('12') }, { checked: true, value: 12 });
-	assert.deepEqual({ ...typedLimit('') }, { checked: false, value: null });
-	assert.ok(Object.isFrozen(typedLimit('1')));
-});
 
 test('the fields of settings, and the settings of fields, both ways', () => {
 	const settings = defaultGraphSettings(NOW);
