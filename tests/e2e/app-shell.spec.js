@@ -1,7 +1,7 @@
 // The shell around the views: the status area, the theme from settings, the start-up question,
 // dialogs, notifications and Help.
 import { readFileSync } from 'node:fs';
-import { expect, holdDatabase, holdFile, landDatabase, seed, test } from './fixtures.js';
+import { expect, holdDatabase, holdFile, landDatabase, seed, takesKey, test } from './fixtures.js';
 
 const SAMPLE = readFileSync(new URL('../vectors/data/import/sample.txt', import.meta.url), 'utf8');
 const NOW = new Date('2026-10-18T12:00:00Z');
@@ -87,6 +87,31 @@ test.describe('the update question at start-up', () => {
 	test('Esc answers No', async ({ page }) => {
 		const dialog = page.getByRole('alertdialog');
 		await expect(dialog).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		await expect(page).toHaveURL(/#\/database$/);
+	});
+
+	test('a close the browser itself makes, as Back does on Android, answers No', async ({ page }) => {
+		const dialog = page.getByRole('alertdialog');
+		await expect(dialog).toBeVisible();
+		await dialog.evaluate(element => /** @type {HTMLDialogElement} */ (element).requestClose());
+		await expect(dialog).toHaveCount(0);
+		await expect(page).toHaveURL(/#\/database$/);
+		// Esc is the app's only while a question waits for its answer
+		expect(await takesKey(page.locator('body'), { key: 'Escape' })).toBe(false);
+	});
+
+	test('Esc closes the Update dialog opened over the question, which the next Esc answers No', async ({ page }) => {
+		const dialog = page.getByRole('alertdialog', { name: 'Last update was 10 days ago. Update now?' });
+		await expect(dialog).toBeVisible();
+		await page.goto('./#/update');
+		const update = page.getByRole('dialog', { name: 'Update' });
+		await expect(update).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(update).toBeHidden();
+		await expect(page).toHaveURL(/#\/database$/);
+		await expect(dialog.getByRole('button', { name: 'Yes' })).toBeFocused();
 		await page.keyboard.press('Escape');
 		await expect(dialog).toHaveCount(0);
 		await expect(page).toHaveURL(/#\/database$/);

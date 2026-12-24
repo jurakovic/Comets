@@ -1,7 +1,7 @@
-// Confirmation dialogs: modal, answered by a button, closed as a No by Esc, or by the view that
-// asked once another shows. Open dialogs form a stack, so the Esc command closes the top one.
-// INTERNALS.md, The shell.
-import { openModal } from '../components/modal.js';
+// Confirmation questions: modal dialogs answered by a button, closed as a No by Esc, or by the view
+// that asked once another shows. While one is open, the Esc command closes the top dialog, which may
+// be another one over it. INTERNALS.md, The shell.
+import { openModal, topModal } from '../components/modal.js';
 import { el } from '../dom.js';
 
 /**
@@ -16,8 +16,9 @@ import { el } from '../dom.js';
 /**
  * @typedef {object} Dialogs
  * @property {(options: ConfirmOptions) => Promise<boolean>} confirm
- * @property {() => boolean} isOpen whether a dialog is open
- * @property {() => void} closeTop closes the top dialog as Esc does
+ * @property {() => boolean} isOpen whether a question is open, on top or under another dialog
+ * @property {() => void} closeTop closes the top dialog: the question, as a No, or one opened over it, as
+ *   Forward opens the Update dialog
  * @property {(owner: HTMLElement) => void} dismiss answers the question the owner has open No, if there is one
  */
 
@@ -26,7 +27,7 @@ import { el } from '../dom.js';
  * @returns {Dialogs}
  */
 export function createDialogs(host) {
-	/** @type {Array<{ owner: HTMLElement | null, cancel: () => void }>} the open dialogs, the top last */
+	/** @type {Array<{ owner: HTMLElement | null, cancel: () => void }>} the open questions */
 	const open = [];
 	let ids = 0;
 
@@ -52,18 +53,16 @@ export function createDialogs(host) {
 				const question = { owner, cancel };
 				yesButton.addEventListener('click', () => answer(true));
 				noButton.addEventListener('click', cancel);
-				// the browser's own Esc, for when the key never reaches the command
-				dialog.addEventListener('cancel', event => {
-					event.preventDefault();
-					cancel();
-				});
 				open.push(question);
-				const close = openModal(dialog, { host });
+				// closed by closeTop, or by the browser's own Esc when the key never reaches the command
+				const close = openModal(dialog, { host, onClose: cancel });
 				yesButton.focus();
 			});
 		},
 		isOpen: () => open.length > 0,
-		closeTop: () => { open.at(-1)?.cancel(); },
+		// a dialog over the question isn't left to the browser's own Esc, which closes together the dialogs
+		// opened with no click or key before them, as start-up's question and the Update dialog may be
+		closeTop: () => { topModal()?.close(); },
 		dismiss(owner) {
 			for (const question of open.filter(q => q.owner === owner)) question.cancel();
 		}

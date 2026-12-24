@@ -51,7 +51,7 @@ export function browseImportResults({ merge, value, clock, observer }) {
 		closeButton.addEventListener('click', () => close());
 
 		show();
-		// Esc closes the dialog natively
+		// Esc closes the dialog natively, or by the Esc command over a question
 		close = openModal(dialog, {
 			onClose: () => {
 				details.stop();
