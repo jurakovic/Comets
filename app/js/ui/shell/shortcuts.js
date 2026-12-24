@@ -1,6 +1,6 @@
-// The app's commands: each one an id, a label, its keys and an enabled test, registered once, so
-// that key handling, the text-field guard and the Help's list are written against the registry.
-// INTERNALS.md, The shell.
+// The commands keys run, the app's and a view's own: each one an id, a label, its keys and an enabled
+// test, registered once, so that key handling, the text-field guard and the Help's list are written
+// against a registry. INTERNALS.md, The shell.
 
 /**
  * a key that runs a command; `mod` is Ctrl, or ⌘ on a Mac
@@ -74,7 +74,7 @@ export function matchesBinding(binding, press) {
 const KEY_NAMES = Object.freeze(/** @type {Record<string, string>} */ ({ Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ' ': 'Space' }));
 
 /**
- * a binding as the Help shows it: `Ctrl/⌘+S`, `Esc`
+ * a binding as the Help shows it, without the key before it in a chord: `Ctrl/⌘+S`, `Esc`
  * @param {Readonly<KeyBinding>} binding
  * @returns {string}
  */
@@ -83,11 +83,50 @@ export function bindingLabel(binding) {
 	return [binding.mod ? 'Ctrl/⌘' : '', binding.alt ? 'Alt' : '', binding.shift ? 'Shift' : '', key].filter(Boolean).join('+');
 }
 
+/**
+ * a key of a command as the Help shows it, or some digits in a row: `O` then `1` to `8`
+ * @typedef {object} KeyRun
+ * @property {string | null} after the key before it in a chord
+ * @property {string} first
+ * @property {string | null} last of the digits; null for one key
+ */
+
+/**
+ * a command's keys as the Help shows them
+ * @param {ReadonlyArray<KeyBinding>} keys
+ * @returns {ReadonlyArray<KeyRun>}
+ */
+export function keyRuns(keys) {
+	/** @type {Array<{ first: KeyBinding, last: KeyBinding }>} */
+	const runs = [];
+	for (const binding of keys) {
+		const run = runs.at(-1);
+		if (run && followsDigit(run.last, binding)) run.last = binding;
+		else runs.push({ first: binding, last: binding });
+	}
+	return Object.freeze(runs.map(({ first, last }) => Object.freeze({
+		after: first.after === undefined ? null : bindingLabel({ key: first.after }),
+		first: bindingLabel(first),
+		last: last === first ? null : bindingLabel(last)
+	})));
+}
+
+/**
+ * whether a binding is the digit after another one's, the rest of it the same
+ * @param {KeyBinding} binding
+ * @param {KeyBinding} next
+ */
+function followsDigit(binding, next) {
+	return /^\d$/.test(next.key) && binding.key === String(Number(next.key) - 1)
+		&& bindingLabel({ ...binding, key: next.key }) === bindingLabel(next) && binding.after === next.after;
+}
+
 /** the input types that take typing; the rest (checkbox, button, range…) do not */
 const TEXT_INPUTS = new Set(['text', 'search', 'url', 'email', 'tel', 'password', 'number', 'date', 'datetime-local', 'time', 'month', 'week']);
 
 /**
- * whether keys typed at a target belong to it: a text input, a text area, a menu or an editable element
+ * whether keys typed at a target belong to it: a text input, a text area or an editable element, but not
+ * a `<select>`, which has the focus still when the pointer has gone on to what the keys are for
  * @param {unknown} target
  * @returns {boolean}
  */
@@ -95,7 +134,7 @@ export function isTextField(target) {
 	if (typeof target !== 'object' || target === null) return false;
 	const { tagName, type, isContentEditable } = /** @type {{ tagName?: unknown, type?: unknown, isContentEditable?: unknown }} */ (target);
 	if (isContentEditable === true) return true;
-	if (tagName === 'TEXTAREA' || tagName === 'SELECT') return true;
+	if (tagName === 'TEXTAREA') return true;
 	return tagName === 'INPUT' && TEXT_INPUTS.has(String(type).toLowerCase());
 }
 

@@ -1,10 +1,11 @@
 // The Orbit viewer's canvas under the mouse and the fingers: a click, a double click, a drag, the
-// wheel and a pinch. Where a comet is found afterwards tells how the camera has moved.
+// wheel and a pinch; and the viewer's keys. Where a comet is found afterwards tells how the camera has
+// moved.
 import { SAMPLE } from '../helpers/ephemeris.js';
 import { OPENING_CAMERA, turnCamera, zoomCamera } from '../../app/js/core/orbit/camera.js';
 import { centerOnComet } from '../../app/js/core/orbit/center.js';
 import { expect, test } from './fixtures.js';
-import { BRIGHTEST, canvasBox, checkbox, open, panelOf, placeOf, titleOf, viewOf } from './orbit-page.js';
+import { BRIGHTEST, canvasBox, checkbox, comboOf, open, panelOf, placeOf, titleOf, viewOf } from './orbit-page.js';
 
 /** two comets in sight on a phone too, whatever the tests do with the camera */
 const COMET = '2P/Encke';
@@ -17,6 +18,12 @@ const titleWith = full => `Orbit Viewer - ${full} (34 comets)`;
 async function emptyPlace(page) {
 	const { x, y, width } = await canvasBox(page);
 	return { x: x + width - 20, y: y + 20 };
+}
+
+/** the pointer over the canvas, away from the comets @param {import('@playwright/test').Page} page */
+async function hover(page) {
+	const { x, y } = await emptyPlace(page);
+	await page.mouse.move(x, y);
 }
 
 /**
@@ -182,4 +189,110 @@ test('touch: a tap selects, a double tap centres, a finger turns and two zoom', 
 	await expect(panelOf(page, 'Display').getByRole('radio', { name: 'Center Comets' })).toBeChecked();
 	await expect(titleOf(page)).toHaveText(titleWith(COMET));
 	expect(await page.evaluate(() => visualViewport?.scale)).toBe(1);
+});
+
+test('the keys work while the pointer is over the canvas or it has the focus, but not in a text field', async ({ page }) => {
+	await open(page);
+	await viewOf(page).getByText('Display', { exact: true }).click();
+	const display = panelOf(page, 'Display');
+	const center = (/** @type {string} */ name) => display.getByRole('radio', { name: `Center ${name}` });
+	await comboOf(page).selectOption({ label: COMET });
+	// the pointer is off the canvas
+	await page.mouse.move(0, 0);
+	await comboOf(page).blur();
+	await page.keyboard.press('Digit3');
+	await expect(center('Sun')).toBeChecked();
+
+	await hover(page);
+	await page.keyboard.press('Digit3');
+	await expect(center('Earth')).toBeChecked();
+	await page.keyboard.press('Shift+Digit3');
+	await expect(display.getByRole('checkbox', { name: 'Label Earth' })).not.toBeChecked();
+	await page.keyboard.press('o');
+	await page.keyboard.press('Digit6');
+	await expect(display.getByRole('checkbox', { name: 'Orbit Saturn' })).toBeChecked();
+	await expect(center('Earth')).toBeChecked();
+	await page.keyboard.press('Enter');
+	await expect(panelOf(page, 'Comet').getByRole('button', { name: 'Mark', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('b');
+	const date = panelOf(page, 'Date').getByRole('button').first();
+	await expect(date).not.toHaveText('18.10.2026. 00:00:00');
+	await page.keyboard.press('n');
+	await expect(date).toHaveText('18.10.2026. 00:00:00');
+
+	// with a comet just chosen, whose list would take a letter for a name
+	await comboOf(page).selectOption({ label: OTHER });
+	await comboOf(page).focus();
+	await page.keyboard.press('c');
+	await expect(center('Comets')).toBeChecked();
+	await expect(titleOf(page)).toHaveText(titleWith(OTHER));
+	const limit = panelOf(page, 'Filter on date').getByRole('textbox', { name: 'Magnitude ≤' });
+	await limit.focus();
+	await hover(page);
+	await page.keyboard.press('Digit4');
+	await expect(limit).toHaveValue('4');
+	await expect(center('Comets')).toBeChecked();
+
+	// the focus alone
+	await page.mouse.move(0, 0);
+	const canvas = viewOf(page).getByRole('application', { name: 'Orbit viewer' });
+	await canvas.focus();
+	await page.keyboard.press('Digit4');
+	await expect(center('Mars')).toBeChecked();
+	await page.keyboard.press('Escape');
+	await expect(titleOf(page)).toHaveText('Orbit Viewer (34 comets)');
+	// which a click gives it
+	await limit.focus();
+	const { x, y } = await emptyPlace(page);
+	await page.mouse.click(x, y);
+	await expect(canvas).toBeFocused();
+});
+
+test('the keys open Find, Filter, the date editor and JPL\'s page, and hide the toolbox; what is open has the keys', async ({ page }) => {
+	await open(page);
+	await comboOf(page).selectOption({ label: COMET });
+	const canvas = viewOf(page).getByRole('application', { name: 'Orbit viewer' });
+	await canvas.focus();
+	await hover(page);
+	const toolbox = viewOf(page).getByRole('group', { name: 'Toolbox' });
+	await page.keyboard.press('t');
+	await expect(toolbox).toBeHidden();
+	await expect(viewOf(page).getByRole('button', { name: 'Toolbox' })).toHaveAttribute('aria-expanded', 'false');
+
+	for (const [key, name] of /** @type {const} */ ([['f', 'Find comet'], ['/', 'Find comet'], ['Shift+F', /^Database/], ['d', 'Universal Time (UTC)']])) {
+		await page.keyboard.press(key);
+		const dialog = page.getByRole('dialog', { name });
+		await expect(dialog, key).toBeVisible();
+		// not the viewer's: neither these nor the Esc that closes the dialog
+		await page.keyboard.press('t');
+		await page.keyboard.press('Escape');
+		await expect(dialog, key).toHaveCount(0);
+		await expect(canvas, key).toBeFocused();
+		await expect(toolbox, key).toBeHidden();
+		// the t in Find's field has found one
+		await expect(titleOf(page), key).toHaveText(titleWith(OTHER));
+	}
+	await page.keyboard.press('t');
+	await expect(toolbox).toBeVisible();
+
+	const menu = page.getByRole('menu', { name: 'Sort by' });
+	await panelOf(page, 'Comet').getByRole('button', { name: 'Sort by' }).click();
+	await expect(menu).toBeVisible();
+	await hover(page);
+	await page.keyboard.press('t');
+	await expect(toolbox).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+	await expect(titleOf(page)).toHaveText(titleWith(OTHER));
+
+	await page.context().route('https://ssd.jpl.nasa.gov/**', route => route.fulfill({ contentType: 'text/html', body: 'JPL' }));
+	const opened = page.context().waitForEvent('page');
+	await page.keyboard.press('i');
+	const jpl = await opened;
+	await expect.poll(() => jpl.url()).toBe('https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=73P');
+
+	// another view has none of them
+	await page.goto('./#/help');
+	await page.keyboard.press('f');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 });

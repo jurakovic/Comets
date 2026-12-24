@@ -13,7 +13,8 @@ import { SUN_CENTER } from '../../../../app/js/core/orbit/center.js';
 import { NO_DATE_FILTER } from '../../../../app/js/core/orbit/date-filter.js';
 import {
 	canMark, clearMarks, clickCanvas, DISPLAY_OBJECTS, doubleClickComet, openViewer, perihelionOf, readAgain, selectComet, setCamera, setCenter,
-	setDate, setDateLimit, setDefaultDisplay, setExtent, setList, setMultiple, setOption, setShown, sortList, toggleMark, viewerTitle
+	setDate, setDateLimit, setDefaultDisplay, setExtent, setList, setMultiple, setOption, setShown, sortList, toggleMark, toggleOption,
+	toggleShown, viewerTitle
 } from '../../../../app/js/core/orbit/viewer.js';
 import { createObservationsService } from '../../../../app/js/services/observations.js';
 
@@ -225,6 +226,17 @@ test('the display: a planet, a whole row, All, and Default, which leaves the sel
 	const back = setDefaultDisplay(setOption(setCenter(all, 'Mars'), 'selectedOrbit', false));
 	assert.deepEqual([on(back.orbits), on(back.labels), back.center], [on(state.orbits), on(state.labels), SUN_CENTER]);
 	assert.equal(back.selectedOrbit, false);
+});
+
+test('an object of a row, or an option, switched the other way leaves the others as they are', () => {
+	const state = open();
+	const saturn = toggleShown(state, 'orbits', 'Saturn');
+	assert.deepEqual([on(saturn.orbits), saturn.labels], [PLANETS.slice(0, 6), state.labels]);
+	assert.deepEqual(on(toggleShown(saturn, 'orbits', 'Saturn').orbits), on(state.orbits));
+	assert.deepEqual(on(toggleShown(state, 'labels', 'Comet').labels), DISPLAY_OBJECTS);
+	const off = toggleOption(state, 'selectedMarker');
+	assert.deepEqual({ ...off }, { ...state, selectedMarker: false });
+	assert.deepEqual({ ...toggleOption(off, 'selectedMarker') }, { ...state });
 });
 
 test('a date is clamped to the date range', () => {

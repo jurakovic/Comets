@@ -284,6 +284,17 @@ export function setShown(state, row, objects, on) {
 }
 
 /**
+ * an object of the Orbit or the Label row switched the other way
+ * @param {ViewerState} state
+ * @param {'orbits' | 'labels'} row
+ * @param {DisplayObject} object
+ * @returns {ViewerState}
+ */
+export function toggleShown(state, row, object) {
+	return setShown(state, row, [object], !state[row].has(object));
+}
+
+/**
  * Default: the orbits and labels the viewer opens with, centred on the Sun; the selected comet's own
  * Orbit, Label and Marker stay, as on the desktop
  * @param {ViewerState} state
@@ -301,6 +312,15 @@ export function setDefaultDisplay(state) {
  */
 export function setOption(state, option, on) {
 	return Object.freeze({ ...state, [option]: on });
+}
+
+/**
+ * @param {ViewerState} state
+ * @param {keyof ViewerOptions} option
+ * @returns {ViewerState}
+ */
+export function toggleOption(state, option) {
+	return setOption(state, option, !state[option]);
 }
 
 /**

@@ -12,7 +12,8 @@ import { createWebGlRenderer } from './webgl-renderer.js';
  * it lives as long as the page, as the views do
  * @typedef {object} OrbitCanvas
  * @property {HTMLElement} element fills the box its owner gives it
- * @property {boolean} interactive whether it takes the pointer: not where the message shows
+ * @property {boolean} interactive whether it takes the pointer and the focus, for the keys: not where
+ *   the message shows
  * @property {(comets: ReadonlyArray<import('../../../core/comets/comet.js').Comet>) => void} setOrbits
  *   the comets loaded, before a frame has the orbit of one
  * @property {() => void} draw asks for the frame and draws it, at once; nothing while hidden, since
@@ -44,7 +45,8 @@ export function createOrbitCanvas(frameAt) {
 	}
 	// a canvas of its own, since the scene's draws with WebGL2 alone
 	const overlay = el('canvas', { class: 'orbit-canvas__canvas', 'aria-hidden': 'true' });
-	const element = el('div', { class: 'orbit-canvas' }, canvas, overlay);
+	// an application, whose keys a screen reader leaves to it
+	const element = el('div', { class: 'orbit-canvas', role: 'application', 'aria-label': 'Orbit viewer', tabindex: '0' }, canvas, overlay);
 	const context = overlay.getContext('2d');
 	const fonts = sceneFonts();
 	const { resize, setOrbits, draw: drawScene, capture } = renderer;

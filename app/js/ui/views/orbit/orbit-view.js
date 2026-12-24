@@ -1,6 +1,7 @@
 // The Orbit viewer (`FormOrbitViewer`, `OrbitViewerControl`): the canvas with the toolbox beside it,
-// over one state, which the toolbox's controls and the pointer on the canvas change
+// over one state, which the toolbox's controls, the pointer on the canvas and the keys change
 // (core/orbit/viewer.js). INTERNALS.md, Views.
+import { jplUrl } from '../../../core/comets/details.js';
 import { bodiesOver } from '../../../core/orbit/bodies.js';
 import { zoomCamera } from '../../../core/orbit/camera.js';
 import { cometsToFind } from '../../../core/orbit/find.js';
@@ -10,12 +11,17 @@ import { frameOf } from '../../../core/orbit/scene.js';
 import { clickCanvas, doubleClickComet, openViewer, readAgain, selectComet, setCamera, viewerTitle } from '../../../core/orbit/viewer.js';
 import { instantToJd } from '../../../core/time/julian.js';
 import { el } from '../../dom.js';
+import { createCommandRegistry, listenForShortcuts } from '../../shell/shortcuts.js';
 import { openFind } from './find-comet.js';
 import { createOrbitCanvas } from './orbit-canvas.js';
 import { followPointer } from './pointer-input.js';
 import { createToolbox } from './toolbox.js';
+import { VIEWER_KEYS } from './viewer-keys.js';
 
 /** @typedef {import('../../../core/orbit/viewer.js').ViewerState} ViewerState */
+
+/** what is open over the view and has the keys to itself: a dialog, or a menu */
+const OPEN_OVER = 'dialog:modal, [popover="auto"]:popover-open';
 
 /**
  * @param {import('../../shell/context.js').AppContext} context
@@ -108,33 +114,53 @@ export function createOrbitView({ selection, database, observations, clock }) {
 			}
 		});
 	}
-	findButton.addEventListener('click', () => {
+
+	function find() {
+		if (state.list.comets.length === 0) return;
 		closeFind = openFind({
 			comets: cometsToFind(state.list.comets, observations.value),
 			selected: state.selected,
 			canvas: canvas.element,
 			onSelect: comet => change(current => selectComet(current, comet))
 		});
-	});
-	toolboxButton.addEventListener('click', () => {
+	}
+
+	function toggleToolbox() {
 		toolbox.element.hidden = !toolbox.element.hidden;
 		toolboxButton.setAttribute('aria-expanded', String(!toolbox.element.hidden));
-	});
+	}
+
+	function showJplInfo() {
+		if (state.selected) open(jplUrl(state.selected), '_blank', 'noopener');
+	}
+
+	/** the keys are the viewer's while its canvas has the focus or the pointer over it */
+	const enabled = () => canvas.interactive && canvas.element.matches(':focus, :hover') && !document.querySelector(OPEN_OVER);
+	const keys = createCommandRegistry();
+	const viewer = { change, now: clock.now, find, filter: toolbox.filter, editDate: toolbox.editDate, showJplInfo, toggleToolbox };
+	for (const { run, ...command } of VIEWER_KEYS) keys.register({ ...command, enabled, run: press => run(viewer, press) });
+
+	findButton.addEventListener('click', find);
+	toolboxButton.addEventListener('click', toggleToolbox);
 	render();
 
 	/** @type {(() => void) | null} */
 	let unsubscribe = null;
+	/** @type {(() => void) | null} */
+	let stopKeys = null;
 	return {
 		element,
 		show() {
 			unsubscribe ??= database.state.subscribe(follow);
+			stopKeys ??= listenForShortcuts(keys);
 			follow();
 		},
 		hide() {
 			closeFind();
 			toolbox.close();
 			unsubscribe?.();
-			unsubscribe = null;
+			stopKeys?.();
+			unsubscribe = stopKeys = null;
 		}
 	};
 }

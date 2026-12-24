@@ -1,8 +1,9 @@
 // The Help view: the controls, the app-wide keys listed from the command registry, and About.
 // INTERNALS.md, Views.
-import { bindingLabel } from '../../shell/shortcuts.js';
+import { keyRuns } from '../../shell/shortcuts.js';
 import { el } from '../../dom.js';
 import { POINTER_CONTROLS } from '../orbit/pointer-input.js';
+import { VIEWER_KEYS } from '../orbit/viewer-keys.js';
 import { APP_VERSION, COPYRIGHT, CREDITS, LICENCE, REFERENCES, REPOSITORY } from './about.js';
 
 /** @param {import('./about.js').Line} line */
@@ -21,13 +22,18 @@ function controlsTable(heading, rows) {
 		el('tbody', {}, ...rows.map(({ control, label }) => el('tr', {}, el('td', {}, ...control), el('td', {}, label)))));
 }
 
+/** @param {string} label */
+const key = label => el('kbd', {}, label);
+
 /**
- * the keys of commands
- * @param {ReadonlyArray<import('../../shell/shortcuts.js').Command>} commands
+ * the keys of commands: `F, /`, `O then 1–8`
+ * @param {ReadonlyArray<Pick<import('../../shell/shortcuts.js').Command, 'keys' | 'label'>>} commands
  */
 function keysTable(commands) {
 	return controlsTable('Keys', commands.filter(({ keys }) => keys.length > 0).map(({ keys, label }) => ({
-		control: keys.flatMap((binding, index) => [index > 0 ? ', ' : '', el('kbd', {}, bindingLabel(binding))]),
+		control: keyRuns(keys).flatMap(({ after, first, last }, index) => [
+			index > 0 ? ', ' : '', ...(after ? [key(after), ' then '] : []), key(first), ...(last ? ['–', key(last)] : [])
+		]),
 		label
 	})));
 }
@@ -45,6 +51,8 @@ export function createHelpView({ commands }) {
 		controls,
 		el('h3', {}, 'Orbit Viewer'),
 		controlsTable('Mouse and touch', POINTER_CONTROLS.map(({ control, label }) => ({ control: [control], label }))),
+		el('p', {}, 'The keys work while the pointer is over the picture, or the picture has the focus.'),
+		keysTable(VIEWER_KEYS),
 		el('h2', {}, 'About'),
 		el('p', { class: 'help-view__version' }, `Comets ${APP_VERSION}`),
 		el('p', {}, COPYRIGHT),

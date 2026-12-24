@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bindingLabel, createCommandRegistry, isTextField, keyOf, listenForShortcuts, matchesBinding } from '../../../app/js/ui/shell/shortcuts.js';
+import { bindingLabel, createCommandRegistry, isTextField, keyOf, keyRuns, listenForShortcuts, matchesBinding } from '../../../app/js/ui/shell/shortcuts.js';
 
 /**
  * a keydown as key handling reads it
@@ -54,13 +54,25 @@ test('bindings as the Help shows them', () => {
 	assert.equal(bindingLabel({ key: 'F1' }), 'F1');
 });
 
-test('text fields: inputs that take typing, text areas, menus and editable elements', () => {
+test('a command\'s keys as the Help shows them: digits in a row as the first and the last, a chord with its first key', () => {
+	const one = (/** @type {string} */ first) => ({ after: null, first, last: null });
+	assert.deepEqual(keyRuns([{ key: 's' }, { key: '0' }]), [one('S'), one('0')]);
+	const digits = ['1', '2', '3'];
+	assert.deepEqual(keyRuns(digits.map(key => ({ key }))), [{ after: null, first: '1', last: '3' }]);
+	assert.deepEqual(keyRuns(digits.map(key => ({ key, shift: true }))), [{ after: null, first: 'Shift+1', last: 'Shift+3' }]);
+	assert.deepEqual(keyRuns(digits.map(key => ({ key, after: 'o' }))), [{ after: 'O', first: '1', last: '3' }]);
+	// not in a row, or not alike
+	assert.deepEqual(keyRuns([{ key: '1' }, { key: '3' }, { key: '4', shift: true }, { key: '5', after: 'o' }]),
+		[one('1'), one('3'), one('Shift+4'), { after: 'O', first: '5', last: null }]);
+	assert.deepEqual(keyRuns([]), []);
+});
+
+test('text fields: inputs that take typing, text areas and editable elements', () => {
 	for (const type of ['text', 'search', 'number', 'url', 'TEXT']) assert.equal(isTextField({ tagName: 'INPUT', type }), true, type);
 	for (const type of ['checkbox', 'radio', 'button', 'range', 'file']) assert.equal(isTextField({ tagName: 'INPUT', type }), false, type);
 	assert.equal(isTextField({ tagName: 'TEXTAREA' }), true);
-	assert.equal(isTextField({ tagName: 'SELECT' }), true);
 	assert.equal(isTextField({ tagName: 'DIV', isContentEditable: true }), true);
-	assert.equal(isTextField({ tagName: 'BUTTON' }), false);
+	for (const tagName of ['BUTTON', 'SELECT']) assert.equal(isTextField({ tagName }), false, tagName);
 	assert.equal(isTextField(null), false);
 	assert.equal(isTextField(undefined), false);
 });

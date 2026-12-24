@@ -127,7 +127,7 @@ test.describe('the update question at start-up', () => {
 	});
 });
 
-test('Help lists the app-wide keys, what the pointer does in the Orbit viewer, and About', async ({ page }) => {
+test('Help lists the app-wide keys, what the pointer and the keys do in the Orbit viewer, and About', async ({ page }) => {
 	await page.goto('./#/help');
 	const view = page.locator('[data-view="help"]');
 	/** the rows under a heading of the controls @param {string} heading */
@@ -142,6 +142,10 @@ test('Help lists the app-wide keys, what the pointer does in the Orbit viewer, a
 		'Drag, with the left or right button or a fingerRotate',
 		'Wheel or pinchZoom in/out'
 	]);
+	expect(await rows('Keys').allTextContents()).toEqual(expect.arrayContaining([
+		'S, 0Center on Sun', '1–8Center on planet', 'Shift+C, Shift+9Toggle on/off comet label', 'O then 1–8Toggle on/off planet orbit',
+		'O then C, O then 9Toggle on/off comet orbit', 'EscClear selection', 'F, /Find comet', 'Shift+FFilter comets'
+	]));
 	await expect(view.getByText(/^Comets \S+$/)).toBeVisible();
 	await expect(view.getByText('Copyright © 2026 jurakovic')).toBeVisible();
 	await expect(view.getByRole('link', { name: 'https://github.com/jurakovic/Comets' })).toHaveAttribute('href', 'https://github.com/jurakovic/Comets');
