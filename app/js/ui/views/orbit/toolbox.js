@@ -26,6 +26,8 @@ import { displayControls } from './display-controls.js';
  * @property {(state: ViewerState) => void} show
  * @property {() => void} close closes the Filter dialog, the date editor or the menu open over it,
  *   if one is
+ * @property {() => void} filter opens the Filter dialog, as its button does
+ * @property {() => void} editDate opens the date editor, as the date's button does
  */
 
 /**
@@ -45,6 +47,8 @@ import { displayControls } from './display-controls.js';
  * @property {ReadonlyArray<HTMLElement>} content
  * @property {(state: ViewerState) => void} [show] none where the controls hold all they show
  * @property {() => void} [close]
+ * @property {() => void} [filter] the Toolbox's, of the panel with that dialog, as is editDate
+ * @property {() => void} [editDate]
  */
 
 /** the panels, in their order; all but Display start open */
@@ -65,11 +69,11 @@ const PANELS = Object.freeze(/** @type {{ title: string, collapsed?: boolean, co
  */
 export function createToolbox(options) {
 	const panels = PANELS.map(({ title, collapsed = false, controls }) => {
-		const { content, show, close } = controls(options);
+		const { content, ...rest } = controls(options);
 		const element = el('details', { class: 'orbit-toolbox__panel', open: !collapsed },
 			el('summary', { class: 'orbit-toolbox__title' }, title),
 			el('div', { class: 'orbit-toolbox__controls', role: 'group', 'aria-label': title }, ...content));
-		return { element, show, close };
+		return { element, ...rest };
 	});
 	return Object.freeze({
 		element: el('div', { class: 'orbit-toolbox', role: 'group', 'aria-label': 'Toolbox' }, ...panels.map(({ element }) => element)),
@@ -78,6 +82,12 @@ export function createToolbox(options) {
 		},
 		close() {
 			for (const { close } of panels) close?.();
+		},
+		filter() {
+			for (const { filter } of panels) filter?.();
+		},
+		editDate() {
+			for (const { editDate } of panels) editDate?.();
 		}
 	});
 }
@@ -128,10 +138,11 @@ function cometControls({ change, database, value, now, timeZone }) {
 	const sortMenu = createSortMenu({ sort: () => current.list.sort, onSort: sort => change(state => sortList(state, sort, value)) });
 
 	select.addEventListener('change', () => change(state => selectComet(state, state.list.comets[select.selectedIndex] ?? null)));
-	filterButton.addEventListener('click', () => {
+	function openFilter() {
 		filteredFrom = current;
 		filter.open();
-	});
+	}
+	filterButton.addEventListener('click', openFilter);
 	markButton.addEventListener('click', () => change(toggleMark));
 	clearButton.addEventListener('click', () => change(clearMarks));
 
@@ -155,7 +166,8 @@ function cometControls({ change, database, value, now, timeZone }) {
 		close() {
 			filter.close();
 			sortMenu.close();
-		}
+		},
+		filter: openFilter
 	};
 }
 
@@ -189,7 +201,8 @@ function dateControls({ change, now, timeZone }) {
 			if (picker.value() !== state.date) picker.setValue(state.date);
 			picker.setPerihelionDate(perihelionOf(state));
 		},
-		close: picker.close
+		close: picker.close,
+		editDate: picker.edit
 	};
 }
 

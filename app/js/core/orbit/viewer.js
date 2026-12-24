@@ -8,7 +8,7 @@ import { startOfDay } from '../time/calendar.js';
 import { jdToInstant } from '../time/julian.js';
 import { clampToRange } from '../time/range.js';
 import { OPENING_CAMERA } from './camera.js';
-import { centerOn, rebindCenter, SUN_CENTER } from './center.js';
+import { centerOn, centerOnComet, rebindCenter, SUN_CENTER } from './center.js';
 import { NO_DATE_FILTER } from './date-filter.js';
 import { EXTENT_RANGE } from './grid.js';
 import { simulationStep } from './steps.js';
@@ -138,6 +138,43 @@ export function selectComet(state, comet) {
 }
 
 /**
+ * a click on the canvas, which selects the comet it picks, and none where it picks none; in single mode
+ * it does nothing
+ * @param {ViewerState} state
+ * @param {Comet | null} comet
+ * @returns {ViewerState}
+ */
+export function clickCanvas(state, comet) {
+	return state.multiple ? selectComet(state, comet) : state;
+}
+
+/**
+ * a double click on a comet, which selects it and centres the camera on it; on the one centred already
+ * it switches the selected comet's Orbit and Label, both on if only one is
+ * (`CometControl.SetDoubleClickDisplay`)
+ * @param {ViewerState} state
+ * @param {Comet} comet
+ * @returns {ViewerState}
+ */
+export function doubleClickComet(state, comet) {
+	const { center, selectedOrbit, selectedLabel } = state;
+	const selected = selectComet(state, comet);
+	if (center.object !== 'Comet' || center.comet !== comet) return Object.freeze({ ...selected, center: centerOnComet(comet) });
+	const on = selectedOrbit !== selectedLabel || !selectedOrbit;
+	return Object.freeze({ ...selected, selectedOrbit: on, selectedLabel: on });
+}
+
+/**
+ * the scene from another camera
+ * @param {ViewerState} state
+ * @param {import('./camera.js').Camera} camera
+ * @returns {ViewerState}
+ */
+export function setCamera(state, camera) {
+	return Object.freeze({ ...state, camera });
+}
+
+/**
  * multiple mode, or single mode, which drops the marks
  * @param {ViewerState} state
  * @param {boolean} multiple
@@ -247,6 +284,17 @@ export function setShown(state, row, objects, on) {
 }
 
 /**
+ * an object of the Orbit or the Label row switched the other way
+ * @param {ViewerState} state
+ * @param {'orbits' | 'labels'} row
+ * @param {DisplayObject} object
+ * @returns {ViewerState}
+ */
+export function toggleShown(state, row, object) {
+	return setShown(state, row, [object], !state[row].has(object));
+}
+
+/**
  * Default: the orbits and labels the viewer opens with, centred on the Sun; the selected comet's own
  * Orbit, Label and Marker stay, as on the desktop
  * @param {ViewerState} state
@@ -264,6 +312,15 @@ export function setDefaultDisplay(state) {
  */
 export function setOption(state, option, on) {
 	return Object.freeze({ ...state, [option]: on });
+}
+
+/**
+ * @param {ViewerState} state
+ * @param {keyof ViewerOptions} option
+ * @returns {ViewerState}
+ */
+export function toggleOption(state, option) {
+	return setOption(state, option, !state[option]);
 }
 
 /**

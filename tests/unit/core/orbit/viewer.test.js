@@ -12,8 +12,9 @@ import { OPENING_CAMERA } from '../../../../app/js/core/orbit/camera.js';
 import { SUN_CENTER } from '../../../../app/js/core/orbit/center.js';
 import { NO_DATE_FILTER } from '../../../../app/js/core/orbit/date-filter.js';
 import {
-	canMark, clearMarks, DISPLAY_OBJECTS, openViewer, perihelionOf, readAgain, selectComet, setCenter, setDate, setDateLimit,
-	setDefaultDisplay, setExtent, setList, setMultiple, setOption, setShown, sortList, toggleMark, viewerTitle
+	canMark, clearMarks, clickCanvas, DISPLAY_OBJECTS, doubleClickComet, openViewer, perihelionOf, readAgain, selectComet, setCamera, setCenter,
+	setDate, setDateLimit, setDefaultDisplay, setExtent, setList, setMultiple, setOption, setShown, sortList, toggleMark, toggleOption,
+	toggleShown, viewerTitle
 } from '../../../../app/js/core/orbit/viewer.js';
 import { createObservationsService } from '../../../../app/js/services/observations.js';
 
@@ -85,6 +86,41 @@ test('single mode loads the selected comet alone, multiple mode the whole list a
 	assert.equal(over(halley, [HALLEY, PONS]).comets, halley.comets);
 	assert.equal(setMultiple(multiple, true), multiple);
 	assert.equal(selectComet(multiple, HALLEY), multiple);
+});
+
+test('a click selects the comet it picks, or none, in multiple mode only', () => {
+	const state = open();
+	assert.equal(clickCanvas(state, HALLEY).selected, HALLEY);
+	assert.equal(clickCanvas(state, null).selected, null);
+	const single = setMultiple(state, false);
+	assert.equal(clickCanvas(single, null), single);
+	assert.equal(clickCanvas(single, BRIGHTEST), single);
+});
+
+test('a double click selects a comet and centres on it, and then switches its Orbit and Label', () => {
+	const state = open();
+	const centred = doubleClickComet(state, HALLEY);
+	assert.deepEqual([centred.selected, centred.center], [HALLEY, { object: 'Comet', comet: HALLEY }]);
+	assert.deepEqual([centred.selectedOrbit, centred.selectedLabel], [true, true]);
+	// from one comet to another, still centred on a comet
+	const other = doubleClickComet(centred, PONS);
+	assert.deepEqual([other.selected, other.center.comet, other.selectedOrbit], [PONS, PONS, true]);
+
+	/** the Orbit and Label of a state that has them so, after a double click on its centre @param {boolean} orbit @param {boolean} label */
+	const after = (orbit, label) => {
+		const next = doubleClickComet(setOption(setOption(centred, 'selectedOrbit', orbit), 'selectedLabel', label), HALLEY);
+		assert.equal(next.center, centred.center);
+		return [next.selectedOrbit, next.selectedLabel];
+	};
+	assert.deepEqual([after(true, true), after(false, false)], [[false, false], [true, true]]);
+	assert.deepEqual([after(true, false), after(false, true)], [[true, true], [true, true]]);
+
+	// the one centred, with another selected since: selected again, and its own switched
+	const back = doubleClickComet(selectComet(centred, PONS), HALLEY);
+	assert.deepEqual([back.selected, back.center.comet, back.selectedOrbit, back.selectedLabel], [HALLEY, HALLEY, false, false]);
+	// in single mode, the comet shown
+	const single = doubleClickComet(setMultiple(state, false), BRIGHTEST);
+	assert.deepEqual([single.multiple, single.center.comet], [false, BRIGHTEST]);
 });
 
 test('Mark marks the selected comet or removes its mark, in multiple mode only', () => {
@@ -192,6 +228,17 @@ test('the display: a planet, a whole row, All, and Default, which leaves the sel
 	assert.equal(back.selectedOrbit, false);
 });
 
+test('an object of a row, or an option, switched the other way leaves the others as they are', () => {
+	const state = open();
+	const saturn = toggleShown(state, 'orbits', 'Saturn');
+	assert.deepEqual([on(saturn.orbits), saturn.labels], [PLANETS.slice(0, 6), state.labels]);
+	assert.deepEqual(on(toggleShown(saturn, 'orbits', 'Saturn').orbits), on(state.orbits));
+	assert.deepEqual(on(toggleShown(state, 'labels', 'Comet').labels), DISPLAY_OBJECTS);
+	const off = toggleOption(state, 'selectedMarker');
+	assert.deepEqual({ ...off }, { ...state, selectedMarker: false });
+	assert.deepEqual({ ...toggleOption(off, 'selectedMarker') }, { ...state });
+});
+
 test('a date is clamped to the date range', () => {
 	const state = open();
 	assert.equal(setDate(state, VECTOR_NOW).date, VECTOR_NOW);
@@ -232,7 +279,8 @@ test('the extent: clamped to 150, 0 and no number ignored, and a changed one sho
 
 test('every state is frozen', () => {
 	const state = open();
-	for (const next of [state, selectComet(state, HALLEY), setMultiple(state, false), toggleMark(state), readAgain(state, SAMPLE, value, NOW_JD)]) {
+	for (const next of [state, selectComet(state, HALLEY), setMultiple(state, false), toggleMark(state), readAgain(state, SAMPLE, value, NOW_JD),
+		doubleClickComet(state, HALLEY), doubleClickComet(doubleClickComet(state, HALLEY), HALLEY), setCamera(state, OPENING_CAMERA)]) {
 		assert.ok(Object.isFrozen(next));
 	}
 });

@@ -234,12 +234,26 @@
 	background: #000000;
 }
 
+/* the canvas' focus shows around its box, which would cut its own outline off */
+.orbit-canvas:focus-visible {
+	outline: none;
+}
+
+.orbit-view__canvas:has(> .orbit-canvas:focus-visible) {
+	outline: 2px solid var(--color-accent);
+	outline-offset: 2px;
+}
+
 /* the scene's canvas, and the texts' over it: each is given the size of its own pixels, the box's to
    the nearest device pixel; placed, so that they never size the box */
 .orbit-canvas__canvas {
 	position: absolute;
 	top: 0;
 	left: 0;
+	/* fingers turn and zoom the scene, not the page, and a drag selects no text */
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
 }
 
 .orbit-canvas__message {

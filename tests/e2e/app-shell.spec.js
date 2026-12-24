@@ -127,14 +127,25 @@ test.describe('the update question at start-up', () => {
 	});
 });
 
-test('Help lists the app-wide keys and About', async ({ page }) => {
+test('Help lists the app-wide keys, what the pointer and the keys do in the Orbit viewer, and About', async ({ page }) => {
 	await page.goto('./#/help');
 	const view = page.locator('[data-view="help"]');
-	const rows = view.locator('.help-view__controls tbody tr');
-	await expect(rows).toHaveText([
-		/Ctrl\/⌘\+S\s*Save the current result: ephemeris text, graph image, orbit viewer image, or element file/,
-		/Esc\s*Close the open dialog/
+	/** the rows under a heading of the controls @param {string} heading */
+	const rows = heading => view.getByRole('table').filter({ has: page.getByRole('columnheader', { name: heading }) }).locator('tbody tr');
+	await expect(rows('Keys').first()).toHaveText(
+		/Ctrl\/⌘\+S\s*Save the current result: ephemeris text, graph image, orbit viewer image, or element file/);
+	await expect(rows('Keys').nth(1)).toHaveText(/Esc\s*Close the open dialog/);
+	await expect(rows('Mouse and touch')).toHaveText([
+		'Click or tap a cometSelect comet (multiple mode)',
+		'Click or tap where there is no cometClear selection (multiple mode)',
+		'Double-click or double-tap a cometCenter on comet; when it is centered already, toggle on/off its orbit and label',
+		'Drag, with the left or right button or a fingerRotate',
+		'Wheel or pinchZoom in/out'
 	]);
+	expect(await rows('Keys').allTextContents()).toEqual(expect.arrayContaining([
+		'←, →, ↑, ↓Rotate', '+, =, QZoom in', 'S, 0Center on Sun', '1–8Center on planet', 'Shift+C, Shift+9Toggle on/off comet label', 'O then 1–8Toggle on/off planet orbit',
+		'O then C, O then 9Toggle on/off comet orbit', 'EscClear selection', 'F, /Find comet', 'Shift+FFilter comets'
+	]));
 	await expect(view.getByText(/^Comets \S+$/)).toBeVisible();
 	await expect(view.getByText('Copyright © 2026 jurakovic')).toBeVisible();
 	await expect(view.getByRole('link', { name: 'https://github.com/jurakovic/Comets' })).toHaveAttribute('href', 'https://github.com/jurakovic/Comets');
