@@ -15,7 +15,8 @@ import { createStore, readonly } from '../../lib/store.js';
  * @property {(params: URLSearchParams) => void} show runs on every navigation to the view's route,
  *   also while it is shown, with no `hide()` between: new parameters, or a dialog route over it closed
  * @property {() => void} hide runs when another view takes its place, or a dialog route closes:
- *   clocks and animation stop
+ *   clocks, animation and following the stores stop, and the view closes the dialogs and menus open
+ *   over it that are not to stay open, since the router closes none
  * @property {() => void} [save] what Ctrl/⌘+S runs while the view is shown
  */
 

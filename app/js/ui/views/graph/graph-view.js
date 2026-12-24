@@ -96,6 +96,8 @@ export function createGraphView({ selection, database, settings, observations, j
 			form.follow();
 		},
 		hide() {
+			// a dialog open over the form would stay over the next view, and a menu come back with the form
+			form.closePopups();
 			unsubscribe?.();
 			unsubscribe = null;
 		},
