@@ -1,0 +1,20 @@
+/* The orbit viewer's canvas, which fills the box its owner gives it: black in both themes. */
+.orbit-canvas {
+	position: relative;
+	height: 100%;
+	background: #000000;
+}
+
+/* the renderer gives it the size of its own pixels, the box's to the nearest device pixel; placed,
+   so that it never sizes the box */
+.orbit-canvas__canvas {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+
+.orbit-canvas__message {
+	margin: 0;
+	padding: var(--space-4);
+	color: #ffffff;
+}
