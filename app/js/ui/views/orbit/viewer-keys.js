@@ -86,7 +86,10 @@ export const VIEWER_KEYS = Object.freeze([
 	{ id: 'today', label: 'Set date to today', keys: bind(['n']), run: ({ change, now }) => change(state => setDate(state, startOfDay(now()))) },
 	{
 		id: 'perihelion', label: 'Set date to perihelion date of selected comet', keys: bind(['b']),
-		run: ({ change }) => change(state => setDate(state, perihelionOf(state) ?? state.date))
+		run: ({ change }) => change(state => {
+			const perihelion = perihelionOf(state);
+			return perihelion === null ? state : setDate(state, perihelion);
+		})
 	},
 	{ id: 'toolbox', label: 'Toggle on/off toolbox', keys: bind(['t']), run: viewer => viewer.toggleToolbox() }
 ]);

@@ -1,5 +1,6 @@
 // How the pointer, the wheel and the keys held down move the orbit viewer's camera.
 import { turnCamera, zoomCamera } from './camera.js';
+import { frameTime } from './frame-time.js';
 
 /** @typedef {import('./camera.js').Camera} Camera */
 
@@ -36,8 +37,6 @@ export function wheelZoom(delta, inPixels) {
 /** degrees a second a held key turns or tilts the camera by, and what one zooms by in a second */
 const HELD_TURN = 60;
 const HELD_ZOOM = 2.5;
-/** the most of a frame's time that counts, ms: a stall costs movement, never a jump */
-const LONGEST_FRAME = 100;
 
 /**
  * which way a held key moves the camera: 1 or -1 for its turn, its tilt or its zoom, 0 for the others
@@ -60,7 +59,7 @@ export const CAMERA_MOVES = Object.freeze({
  * @returns {Camera}
  */
 export function moveCamera(camera, moves, elapsed) {
-	const seconds = Math.min(elapsed, LONGEST_FRAME) / 1000;
+	const seconds = frameTime(elapsed) / 1000;
 	let [h, v, zoom] = [0, 0, 0];
 	for (const held of new Set(moves)) {
 		h += held.h;

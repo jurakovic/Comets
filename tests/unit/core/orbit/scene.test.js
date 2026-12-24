@@ -7,6 +7,7 @@ import { DEFAULT_SORT } from '../../../../app/js/core/comets/sort.js';
 import { instantToJd } from '../../../../app/js/core/time/julian.js';
 import { bodiesAt } from '../../../../app/js/core/orbit/bodies.js';
 import { frameOf } from '../../../../app/js/core/orbit/scene.js';
+import { advance, play, sceneDate, stop } from '../../../../app/js/core/orbit/simulation.js';
 import {
 	DISPLAY_OBJECTS, openViewer, selectComet, setCenter, setDate, setDateLimit, setMultiple, setOption, setShown, toggleMark
 } from '../../../../app/js/core/orbit/viewer.js';
@@ -21,7 +22,7 @@ const BRIGHTEST = 'C/2026 T99 (Parabola Test)';
 const HALLEY = SAMPLE.find(c => c.full === '1P/Halley') ?? null;
 
 /** @param {ViewerState} state */
-const scene = state => frameOf(state, bodiesAt(state.comets, instantToJd(state.date)), SIZE);
+const scene = state => frameOf(state, bodiesAt(state.comets, instantToJd(sceneDate(state))), SIZE);
 /** @param {ViewerState} state */
 const texts = state => scene(state).texts.map(({ text }) => text);
 /** the comets whose orbits are drawn, with their upper colour @param {ViewerState} state */
@@ -92,4 +93,12 @@ test('the camera looks at the centre, where the body is at the date', () => {
 	const comet = setCenter(OPENED, 'Comet');
 	const dot = scene(comet).dots.find(({ name }) => name === BRIGHTEST);
 	assert.deepEqual(scene(comet).projection.target, dot?.position);
+});
+
+test('a simulation draws the scene at its own clock and shows the date rounded, also once it has stopped', () => {
+	const playing = advance(play(OPENED), 30);
+	for (const state of [playing, stop(playing)]) {
+		assert.equal(scene(state).jd, 2461331.5 + 0.6);
+		assert.ok(texts(state).includes('18 Oct 2026 00:00:00 UT'));
+	}
 });

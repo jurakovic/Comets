@@ -12,8 +12,8 @@ import { instantToParts } from '../time/calendar.js';
  * @property {import('../comets/comet.js').Comet | null} selected
  * @property {boolean} showDistances whether Magnitude and distances is on
  * @property {boolean} showDate whether Date and Time is on
- * @property {number} date the date to show, UTC milliseconds; the scene's own may be a finer one,
- *   which a simulation shows rounded
+ * @property {number} date the date to show, UTC milliseconds; the scene's own is a finer one in a
+ *   simulation, which shows it rounded
  */
 
 /** CSS pixels between the texts and the edges of the canvas */

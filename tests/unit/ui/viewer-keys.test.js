@@ -83,7 +83,8 @@ test('Enter marks the selected comet or removes its mark, Delete removes all, Es
 test('N goes to today, B to the selected comet\'s perihelion, and nowhere without one', () => {
 	const { state } = after('b');
 	assert.equal(state.date, utcInstant('2061-08-01T12:31:23Z'));
-	assert.equal(after('b', { state: selectComet(state, null) }).state.date, state.date);
+	const none = selectComet(state, null);
+	assert.equal(after('b', { state: none }).state, none);
 	assert.equal(after('n', { state }).state.date, utcInstant('2026-10-18T00:00:00Z'));
 });
 

@@ -8,6 +8,7 @@ import { cometsToFind } from '../../../core/orbit/find.js';
 import { dragCamera, moveCamera } from '../../../core/orbit/navigation.js';
 import { pickComet } from '../../../core/orbit/picking.js';
 import { frameOf } from '../../../core/orbit/scene.js';
+import { sceneDate } from '../../../core/orbit/simulation.js';
 import { clickCanvas, doubleClickComet, openViewer, readAgain, selectComet, setCamera, viewerTitle } from '../../../core/orbit/viewer.js';
 import { instantToJd } from '../../../core/time/julian.js';
 import { el } from '../../dom.js';
@@ -47,7 +48,7 @@ export function createOrbitView({ selection, database, observations, clock }) {
 
 	const title = el('h1', { id: 'view-title-orbit' });
 	const canvas = createOrbitCanvas(size => {
-		bodies = bodiesOver(bodies, state.comets, instantToJd(state.date));
+		bodies = bodiesOver(bodies, state.comets, instantToJd(sceneDate(state)));
 		const frame = frameOf(state, bodies, size);
 		({ projection } = frame);
 		return frame;
