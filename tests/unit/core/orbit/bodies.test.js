@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { assertClose, readVector } from '../../../helpers/vectors.js';
 import { SAMPLE } from '../../../helpers/ephemeris.js';
 import { PLANETS } from '../../../../app/js/core/astro/planets.js';
-import { bodiesAt, bodyDots, cometLook, isPlanetVisible } from '../../../../app/js/core/orbit/bodies.js';
+import { bodiesAt, bodiesOver, bodyDots, cometLook, isPlanetVisible } from '../../../../app/js/core/orbit/bodies.js';
 import { NO_DATE_FILTER } from '../../../../app/js/core/orbit/date-filter.js';
 
 /** the vectors' clock */
@@ -28,6 +28,21 @@ test('the bodies at a date: the vectors\' positions, magnitudes and distances, c
 		assertClose(ephemeris.EarthDist, values.get(full).CurrentEarthDist, 1e-8, `${full} Earth distance`);
 		assertClose(ephemeris.Magnitude, values.get(full).CurrentMag, 1e-8, `${full} magnitude`);
 	}
+});
+
+test('the bodies are kept until the date or the comets change', () => {
+	const comets = SAMPLE.slice(0, 3);
+	const before = bodiesOver(null, comets, JD);
+	assert.deepEqual(before, bodiesAt(comets, JD));
+	assert.equal(bodiesOver(before, comets, JD), before);
+	// another array of the same comets too
+	assert.equal(bodiesOver(before, [...comets], JD), before);
+	for (const [next, jd] of /** @type {const} */ ([[comets, JD + 1], [comets.slice(1), JD], [comets.toReversed(), JD], [[...comets.slice(0, 2), SAMPLE[3]], JD]])) {
+		const after = bodiesOver(before, next, jd);
+		assert.notEqual(after, before);
+		assert.deepEqual(after, bodiesAt(next, jd));
+	}
+	assert.deepEqual(bodiesOver(before, [], JD).comets, []);
 });
 
 test('the planets drawn at a zoom, the inner ones hidden as it zooms out', () => {

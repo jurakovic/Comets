@@ -6,11 +6,7 @@ import { el } from '../../dom.js';
 import { paintTexts, sceneFonts } from './scene-texts.js';
 import { createWebGlRenderer } from './webgl-renderer.js';
 
-/**
- * what the canvas shows at one moment
- * @typedef {import('./webgl-renderer.js').OrbitScene & { texts: ReadonlyArray<import('../../../core/orbit/labels.js').SceneText> }} OrbitFrame
- *   texts: over the scene, in drawing order
- */
+/** @typedef {import('../../../core/orbit/scene.js').OrbitFrame} OrbitFrame */
 
 /**
  * it lives as long as the page, as the views do

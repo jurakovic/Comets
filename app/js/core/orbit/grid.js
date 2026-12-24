@@ -31,6 +31,9 @@ import { project } from './camera.js';
  *   writesDepth: whether they hide what is behind them, which a faded grid must not
  */
 
+/** what the extent's field takes, AU */
+export const EXTENT_RANGE = Object.freeze({ min: 1, max: 150, decimals: 0 });
+
 /** the least extent, AU, as on the desktop, so that the axes and the grid always have a length */
 const MIN_EXTENT = 0.01;
 

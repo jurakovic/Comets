@@ -2,9 +2,10 @@
 // interval, the output data and the requirements. What the fields give is core/ephemeris/form.js.
 // INTERNALS.md, Views.
 import { COLUMNS } from '../../../core/ephemeris/columns.js';
-import { fieldsOf, fieldText, INTERVAL_FIELDS, settingsOf, typedRequirement } from '../../../core/ephemeris/form.js';
+import { fieldsOf, fieldText, INTERVAL_FIELDS, settingsOf } from '../../../core/ephemeris/form.js';
 import { DEFAULT_INTERVAL, INTERVAL_INPUT, REQUIREMENTS, validateEphemerisSettings } from '../../../core/ephemeris/settings.js';
-import { check, createCalculationForm, createCheckedNumber, group, row } from '../../components/calculation-form.js';
+import { createCalculationForm, createNumberSlot, group, row } from '../../components/calculation-form.js';
+import { check } from '../../components/checked-number.js';
 import { createNumberField } from '../../components/number-field.js';
 import { el } from '../../dom.js';
 
@@ -38,7 +39,7 @@ function ephemerisFields(changed) {
 	const columns = new Map(COLUMNS.map(({ key, label }) => [key, check(label)]));
 
 	const requirements = new Map(REQUIREMENTS.map(({ key, label, input }) =>
-		[key, createCheckedNumber({ label, range: input, typed: typedRequirement, onChange: changed })]));
+		[key, createNumberSlot({ label, range: input, onChange: changed })]));
 
 	defaultInterval.addEventListener('click', () => {
 		for (const { key } of INTERVAL_FIELDS) interval.get(key)?.setText(fieldText(DEFAULT_INTERVAL[key]));

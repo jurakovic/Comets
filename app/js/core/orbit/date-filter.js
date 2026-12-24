@@ -1,4 +1,5 @@
-// The orbit viewer's Filter on date: which comets are near or bright enough at the scene's date.
+// The orbit viewer's Filter on date: its conditions, and which comets are near or bright enough at the
+// scene's date.
 
 /** @typedef {import('../astro/ephemeris.js').Ephemeris} Ephemeris */
 
@@ -13,14 +14,24 @@
 
 /** @typedef {Readonly<Record<DateCondition, DateLimit>>} DateFilter */
 
-/** @type {Readonly<Record<DateCondition, (ep: Ephemeris, limit: number) => boolean>>} */
-const CONDITIONS = Object.freeze({
-	maxSunDist: (ep, limit) => ep.SunDist <= limit,
-	maxEarthDist: (ep, limit) => ep.EarthDist <= limit,
-	maxMagnitude: (ep, limit) => ep.Magnitude <= limit
-});
+/**
+ * @typedef {object} DateConditionEntry
+ * @property {DateCondition} key
+ * @property {string} label as the toolbox shows it
+ * @property {Readonly<import('../input/number.js').NumberRange>} range its field's
+ * @property {(ep: Ephemeris, limit: number) => boolean} passes
+ */
 
-const KEYS = /** @type {ReadonlyArray<DateCondition>} */ (Object.keys(CONDITIONS));
+/** AU, of both distances */
+const DISTANCE = Object.freeze({ min: 0, max: 99.99, decimals: 2 });
+const MAGNITUDE = Object.freeze({ min: -20, max: 40, decimals: 2 });
+
+/** the conditions, in the toolbox's order */
+export const DATE_CONDITIONS = Object.freeze(/** @type {DateConditionEntry[]} */ ([
+	{ key: 'maxSunDist', label: 'Distance from Sun ≤', range: DISTANCE, passes: (ep, limit) => ep.SunDist <= limit },
+	{ key: 'maxEarthDist', label: 'Distance from Earth ≤', range: DISTANCE, passes: (ep, limit) => ep.EarthDist <= limit },
+	{ key: 'maxMagnitude', label: 'Magnitude ≤', range: MAGNITUDE, passes: (ep, limit) => ep.Magnitude <= limit }
+]).map(entry => Object.freeze(entry)));
 
 const OFF = Object.freeze({ checked: false, value: null });
 
@@ -34,8 +45,8 @@ export const NO_DATE_FILTER = Object.freeze({ maxSunDist: OFF, maxEarthDist: OFF
  * @returns {boolean}
  */
 export function passesDateFilter(filter, ep) {
-	return KEYS.every(key => {
+	return DATE_CONDITIONS.every(({ key, passes }) => {
 		const { checked, value } = filter[key];
-		return !checked || value === null || CONDITIONS[key](ep, value);
+		return !checked || value === null || passes(ep, value);
 	});
 }

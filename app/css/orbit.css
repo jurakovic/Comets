@@ -1,4 +1,233 @@
-/* The orbit viewer's canvas, which fills the box its owner gives it: black in both themes. */
+/* The Orbit viewer: the toolbox beside the canvas, or under it on narrow screens, and Find; then the
+   canvas itself, which fills the box its owner gives it: black in both themes. */
+.orbit-view {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	gap: var(--space-3);
+	height: 100%;
+	min-height: 420px;
+}
+
+.orbit-view__header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-4);
+}
+
+.orbit-view__header h1 {
+	margin: 0;
+	font-size: 22px;
+}
+
+.orbit-view__tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.orbit-view__body {
+	display: flex;
+	gap: var(--space-3);
+	min-width: 0;
+	min-height: 0;
+}
+
+.orbit-view__canvas {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	border-radius: var(--radius);
+}
+
+/* the panels in a column, which scrolls by itself beside the canvas */
+.orbit-toolbox {
+	flex: none;
+	width: 290px;
+	overflow: auto;
+}
+
+.orbit-toolbox__panel {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+}
+
+.orbit-toolbox__panel + .orbit-toolbox__panel {
+	margin-top: var(--space-2);
+}
+
+.orbit-toolbox__title {
+	padding: var(--space-1) var(--space-2);
+	color: var(--color-muted);
+	cursor: pointer;
+}
+
+.orbit-toolbox__title:focus-visible {
+	outline-offset: -2px;
+}
+
+.orbit-toolbox__controls {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space-2);
+	padding: var(--space-1) var(--space-2) var(--space-2);
+}
+
+.orbit-toolbox__row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.orbit-toolbox__select {
+	box-sizing: border-box;
+	width: 100%;
+	padding: var(--space-1) var(--space-2);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-bg);
+	color: var(--color-text);
+	font: inherit;
+}
+
+.orbit-toolbox .button[aria-pressed="true"] {
+	border-color: var(--color-accent);
+	background: var(--color-accent);
+	color: var(--color-accent-text);
+}
+
+.orbit-toolbox__simulation {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.orbit-toolbox .checked-number {
+	width: 100%;
+	column-gap: var(--space-2);
+}
+
+.orbit-toolbox__field {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.orbit-toolbox__extent {
+	width: 6ch;
+	text-align: right;
+}
+
+/* Display's grid: a column for the Sun, each planet and the comets, a row for what they show */
+.orbit-display {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.orbit-display th {
+	color: var(--color-muted);
+	font-weight: normal;
+}
+
+.orbit-display th[scope="row"] {
+	text-align: left;
+}
+
+.orbit-display td {
+	padding: 0;
+	text-align: center;
+	vertical-align: middle;
+}
+
+.orbit-display .check__box {
+	vertical-align: middle;
+}
+
+.orbit-display abbr {
+	text-decoration: none;
+}
+
+.orbit-display__all {
+	display: grid;
+	grid-template-columns: 4rem auto auto;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+/* Find, over the canvas' top left corner, the rest of which stays in sight; never higher than the
+   window, 7px from its edges, as find-comet.js places it */
+.find-comet {
+	position: fixed;
+	box-sizing: border-box;
+	width: min(320px, calc(100vw - 2 * var(--space-4)));
+	max-height: calc(100dvh - 14px);
+	margin: 0;
+	padding: var(--space-3);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-bg);
+	color: var(--color-text);
+	box-shadow: var(--shadow);
+}
+
+.find-comet[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+.find-comet::backdrop {
+	background: none;
+}
+
+.find-comet__form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	min-height: 0;
+}
+
+.find-comet__title {
+	margin: 0;
+	font-size: 16px;
+}
+
+/* the part that gives way in a low window */
+.find-comet .comet-list {
+	flex: 0 1 180px;
+}
+
+.find-comet .button {
+	align-self: flex-end;
+}
+
+@media (width < 720px) {
+	.orbit-view {
+		height: auto;
+	}
+
+	.orbit-view__body {
+		flex-direction: column;
+	}
+
+	/* the picture first */
+	.orbit-view__canvas {
+		flex: none;
+		order: -1;
+		height: 60vh;
+	}
+
+	.orbit-toolbox {
+		width: auto;
+		overflow: visible;
+	}
+}
+
 .orbit-canvas {
 	position: relative;
 	height: 100%;

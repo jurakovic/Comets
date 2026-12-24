@@ -4,7 +4,7 @@ import { readVector, VECTOR_NOW } from '../../../helpers/vectors.js';
 import { SAMPLE } from '../../../helpers/ephemeris.js';
 import { ephemeris } from '../../../../app/js/core/astro/ephemeris.js';
 import { instantToJd } from '../../../../app/js/core/time/julian.js';
-import { NO_DATE_FILTER, passesDateFilter } from '../../../../app/js/core/orbit/date-filter.js';
+import { DATE_CONDITIONS, NO_DATE_FILTER, passesDateFilter } from '../../../../app/js/core/orbit/date-filter.js';
 
 /** @typedef {import('../../../../app/js/core/orbit/date-filter.js').DateFilter} DateFilter */
 
@@ -18,6 +18,15 @@ const passing = filter => NOW.filter(({ ep }) => passesDateFilter({ ...NO_DATE_F
 
 /** the full names of the vector comets whose values then meet a test @param {(comet: any) => boolean} meets */
 const expected = meets => EXPECTED.filter(meets).map((/** @type {any} */ comet) => comet.full);
+
+test('the conditions as the toolbox shows them, with the ranges of their fields', () => {
+	assert.deepEqual(DATE_CONDITIONS.map(({ key, label, range }) => [key, label, range.min, range.max, range.decimals]), [
+		['maxSunDist', 'Distance from Sun ≤', 0, 99.99, 2],
+		['maxEarthDist', 'Distance from Earth ≤', 0, 99.99, 2],
+		['maxMagnitude', 'Magnitude ≤', -20, 40, 2]
+	]);
+	assert.deepEqual(DATE_CONDITIONS.map(({ key }) => key), Object.keys(NO_DATE_FILTER));
+});
 
 test('no condition: every comet passes', () => {
 	assert.equal(passing({}).length, 34);

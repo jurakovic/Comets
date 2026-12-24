@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-	acceptsText, deleteFrom, inputModeOf, insertInto, matchesPattern, normalizeTyped, numberOf, stepText
+	acceptsText, checkedNumber, deleteFrom, inputModeOf, insertInto, matchesPattern, normalizeTyped, numberOf, stepText, typedNumber
 } from '../../../../app/js/core/input/number.js';
 
 const MAGNITUDE = { min: -20, max: 40, decimals: 2 };
@@ -105,4 +105,15 @@ test('the keyboard a phone shows', () => {
 	assert.equal(inputModeOf(DAYS), 'numeric');
 	assert.equal(inputModeOf(LATITUDE), 'decimal');
 	assert.equal(inputModeOf(MAGNITUDE), 'text');
+});
+
+test('a number with a checkbox: no value while its field is empty; typing checks it while the field holds text', () => {
+	assert.deepEqual({ ...checkedNumber(true, '') }, { checked: true, value: null });
+	assert.deepEqual({ ...checkedNumber(false, '-1.5') }, { checked: false, value: -1.5 });
+	// text that is not a number reads as 0, as Double() gives
+	assert.deepEqual({ ...checkedNumber(true, '-') }, { checked: true, value: 0 });
+	assert.deepEqual({ ...typedNumber('9.9') }, { checked: true, value: 9.9 });
+	assert.deepEqual({ ...typedNumber('.') }, { checked: true, value: 0 });
+	assert.deepEqual({ ...typedNumber('') }, { checked: false, value: null });
+	assert.ok(Object.isFrozen(typedNumber('1')));
 });

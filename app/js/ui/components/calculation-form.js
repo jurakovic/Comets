@@ -4,9 +4,9 @@
 import { canCalculate } from '../../core/ephemeris/form.js';
 import { pickerListOver } from '../../core/input/comet-picker.js';
 import { el } from '../dom.js';
+import { createCheckedNumber } from './checked-number.js';
 import { createCometPicker } from './comet-picker.js';
 import { createDatePicker } from './date-picker.js';
-import { createNumberField } from './number-field.js';
 
 /** @typedef {import('../../core/comets/comet.js').Comet} Comet */
 /** @typedef {import('../../core/input/comet-picker.js').PickerChoice} PickerChoice */
@@ -81,17 +81,6 @@ const errorMessage = () =>
 	el('p', { id: `calculation-form-error-${++ids}`, class: 'calculation-form__error', role: 'alert', hidden: true });
 
 /**
- * a checkbox or radio button with its label after it
- * @param {string} label
- * @param {Record<string, string>} [attributes]
- * @returns {{ element: HTMLElement, input: HTMLInputElement }}
- */
-export function check(label, attributes = { type: 'checkbox' }) {
-	const input = el('input', { class: 'calculation-form__box', ...attributes });
-	return { input, element: el('label', { class: 'calculation-form__check' }, input, label) };
-}
-
-/**
  * @param {string} legend
  * @param {...(Node | string)} children
  */
@@ -102,35 +91,14 @@ export const group = (legend, ...children) =>
 export const row = (...children) => el('div', { class: 'calculation-form__row' }, ...children);
 
 /**
- * a number that counts only while its checkbox is checked: the checkbox, the field and its error
- * @param {object} options
- * @param {string} options.label the checkbox's, which names the field too
- * @param {Readonly<import('../../core/input/number.js').NumberRange>} options.range
- * @param {(text: string) => { checked: boolean }} options.typed whether the box is checked once the
- *   field is typed into
- * @param {() => void} options.onChange
+ * a number with its checkbox, and its error under them
+ * @param {Parameters<typeof createCheckedNumber>[0]} options
  */
-export function createCheckedNumber({ label, range, typed, onChange }) {
-	const box = check(label);
-	const field = createNumberField({
-		range, label, className: 'calculation-form__number',
-		onInput: text => {
-			box.input.checked = typed(text).checked;
-			onChange();
-		}
-	});
+export function createNumberSlot(options) {
+	const number = createCheckedNumber(options);
 	const message = errorMessage();
-	box.input.addEventListener('change', onChange);
-	return Object.freeze({
-		element: el('div', { class: 'calculation-form__checked-number' }, box.element, field.element, message),
-		control: field.element,
-		message,
-		value: () => ({ checked: box.input.checked, text: field.text() }),
-		setValue(/** @type {Readonly<{ checked: boolean, text: string }>} */ { checked, text }) {
-			box.input.checked = checked;
-			field.setText(text);
-		}
-	});
+	number.element.append(message);
+	return Object.freeze({ ...number, message });
 }
 
 /**

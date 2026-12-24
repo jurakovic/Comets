@@ -1,5 +1,5 @@
 // What a number field accepts (`ValNumManager`): its text, an edit to it, and ↑/↓ on an integer
-// field.
+// field; and what a number with a checkbox gives.
 import { parseDouble, trim } from '../format/parse.js';
 
 /**
@@ -31,6 +31,27 @@ export function numberOf(text) {
 	const trimmed = trim(text);
 	if (trimmed === '') return null;
 	return parseDouble(trimmed) ?? 0;
+}
+
+/**
+ * a number that counts only while its checkbox is checked, as its checkbox and its field give it: no
+ * value while the field is empty (`RequirementsControl`, `ValueRangeControl.MinValue`)
+ * @param {boolean} checked
+ * @param {string} text the field's
+ * @returns {Readonly<{ checked: boolean, value: number | null }>}
+ */
+export function checkedNumber(checked, text) {
+	return Object.freeze({ checked, value: numberOf(text) });
+}
+
+/**
+ * a number with a checkbox once its field is typed into: checked while the field holds text, unchecked
+ * when it is emptied (`RequirementsControl.txtMaxSunDist_TextChanged`)
+ * @param {string} text
+ * @returns {ReturnType<typeof checkedNumber>}
+ */
+export function typedNumber(text) {
+	return checkedNumber(text.length > 0, text);
 }
 
 /**

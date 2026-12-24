@@ -1,18 +1,15 @@
 // The comet picker (`SelectCometControl`): a combo box of its own list, `[ALL COMETS (n)]` first,
-// with the chosen comet's tooltip; the quick-select menu; Filter, a dialog with the filters panel
-// over the whole database; and the sort menu. Its rules are core/input/comet-picker.js.
+// with the chosen comet's tooltip; the quick-select menu; Filter, a dialog over the whole database;
+// and the sort menu. Its rules are core/input/comet-picker.js.
 // INTERNALS.md, How the UI is written.
-import { databaseTitle } from '../../core/comets/counts.js';
 import { QUICK_SELECTIONS, quickSelect } from '../../core/comets/selection.js';
 import {
-	choiceAt, cometTooltip, entryIndex, filterPickerList, NO_CHOICE, perihelionDate, pickerEntries, rebindChoice, sortPickerList
+	choiceAt, cometTooltip, entryIndex, NO_CHOICE, perihelionDate, pickerEntries, rebindChoice, sortPickerList
 } from '../../core/input/comet-picker.js';
 import { instantToJd } from '../../core/time/julian.js';
-import { valid } from '../../core/validation.js';
 import { el } from '../dom.js';
-import { createFiltersPanel } from './filters-panel.js';
+import { createFilterDialog } from './filter-dialog.js';
 import { createMenu } from './menu.js';
-import { openModal } from './modal.js';
 import { createSortMenu } from './sort-menu.js';
 
 /** @typedef {import('../../core/comets/comet.js').Comet} Comet */
@@ -30,8 +27,6 @@ import { createSortMenu } from './sort-menu.js';
  * @property {() => void} close closes Filter, with a date editor open over it, or a menu, if one is
  *   open; the filters applied stay
  */
-
-let ids = 0;
 
 /**
  * @param {object} options
@@ -51,7 +46,6 @@ let ids = 0;
  * @returns {CometPicker}
  */
 export function createCometPicker({ list, choice = NO_CHOICE, database, value, now, timeZone, datePickers = [], onChange = () => {}, label = 'Comet' }) {
-	const id = `comet-picker-${++ids}`;
 	const select = el('select', { class: 'comet-picker__comet', 'aria-label': label });
 	const quick = createMenu({
 		label: 'Quick select',
@@ -60,11 +54,10 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 		entries: () => QUICK_SELECTIONS.map(({ key, label: text }) => ({ label: text, run: () => quickSelected(key) }))
 	});
 	const filterButton = el('button', { type: 'button', class: 'button', 'aria-haspopup': 'dialog' }, 'Filter');
+	const filter = createFilterDialog({ list: () => current, database, value, now, timeZone, onList: next => relist(next, filteredFrom) });
 	const sortMenu = createSortMenu({ sort: () => current.sort, onSort: sort => relist(sortPickerList(current, sort, value), chosen) });
 	const element = el('div', { class: 'comet-picker', role: 'group', 'aria-label': label },
 		select, el('div', { class: 'comet-picker__tools' }, quick.element, filterButton, sortMenu.element));
-	// Filter's, one for every time it opens, so that it counts a list set while Filter is open too
-	const filterTitle = el('h2', { id: `${id}-filter-title`, class: 'comet-picker__filter-title' });
 
 	/** @type {Readonly<PickerList>} */
 	let current = list;
@@ -72,8 +65,9 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 	let chosen = NO_CHOICE;
 	/** @type {ReadonlyArray<Comet> | null} the comets the entries show */
 	let shown = null;
-	/** @type {(() => void) | null} closes Filter, while it is open */
-	let closeFilter = null;
+	/** the choice made before Filter opened, which each list it gives keeps, as the desktop kept it for
+	 * the list its Database dialog gave on OK */
+	let filteredFrom = NO_CHOICE;
 
 	const nowJd = () => instantToJd(now());
 
@@ -109,7 +103,7 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 		// nothing to choose from an empty list, nor to select quickly
 		select.disabled = next.comets.length === 0;
 		quick.button.disabled = next.comets.length === 0;
-		filterTitle.textContent = databaseTitle(next.comets.length, database().length);
+		filter.count();
 		choose(rebindChoice(next.comets, previous, value, nowJd()));
 	}
 
@@ -137,36 +131,13 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 		if (comet) changed(Object.freeze({ all: false, comet }));
 	}
 
-	// Filter: the filters panel in a dialog over the whole database, from the picker's own filters,
-	// applied to its list after every edit, in its sort. The choice made before it opened is the one
-	// each list keeps, as the desktop kept it for the list its Database dialog gave on OK
-	function filter() {
-		const opened = chosen;
-		const panel = createFiltersPanel({
-			filters: current.filters,
-			now,
-			timeZone,
-			apply(rows) {
-				const result = filterPickerList(database(), rows, current.sort, value);
-				if (!result.ok) return result;
-				relist(result.value, opened);
-				return valid(result.value.filters);
-			},
-			onClose: () => closeFilter?.()
-		});
-		const dialog = el('dialog', { class: 'comet-picker__filter', 'aria-labelledby': filterTitle.id }, filterTitle, panel.element);
-		// Esc closes it natively; the focus goes back to Filter
-		const closeDialog = openModal(dialog, { onClose: () => { closeFilter = null; } });
-		closeFilter = () => {
-			panel.closeEditor();
-			closeDialog();
-		};
-	}
-
 	select.addEventListener('change', () => changed(choiceAt(current.comets, select.selectedIndex)));
 	select.addEventListener('pointerenter', describe);
 	select.addEventListener('focus', describe);
-	filterButton.addEventListener('click', filter);
+	filterButton.addEventListener('click', () => {
+		filteredFrom = chosen;
+		filter.open();
+	});
 
 	show(list, choice);
 	return Object.freeze({
@@ -175,7 +146,7 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 		list: () => current,
 		setList: (next, keep = chosen) => show(next, keep),
 		close() {
-			closeFilter?.();
+			filter.close();
 			quick.close();
 			sortMenu.close();
 		}

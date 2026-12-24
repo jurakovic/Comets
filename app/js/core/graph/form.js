@@ -3,7 +3,7 @@
 import { fieldText } from '../ephemeris/form.js';
 import { LONG_CALCULATION_STEPS } from '../ephemeris/settings.js';
 import { stampedFileName } from '../format/dates.js';
-import { numberOf } from '../input/number.js';
+import { checkedNumber } from '../input/number.js';
 import { instantToJd } from '../time/julian.js';
 import { graphCalculationSteps } from './settings.js';
 
@@ -12,7 +12,6 @@ export { cometsOf } from '../ephemeris/form.js';
 
 /** @typedef {import('./settings.js').GraphSettings} GraphSettings */
 /** @typedef {import('./settings.js').LineOption} LineOption */
-/** @typedef {import('./settings.js').RangeLimit} RangeLimit */
 
 /**
  * what the form's fields hold: the dates, the chart type, the colours as a colour input holds
@@ -45,28 +44,6 @@ export const IMAGE_FORMATS = Object.freeze(/** @type {ImageFormat[]} */ ([
 
 /** a saved graph's name, before its time stamp (`FormGraph.Save`) */
 const FILE_PREFIX = 'Comets_Graph';
-
-
-/**
- * an end of the value range as its checkbox and field give it: no value while the field is empty
- * (`ValueRangeControl.MinValue`)
- * @param {boolean} checked
- * @param {string} text
- * @returns {Readonly<RangeLimit>}
- */
-export function limitOf(checked, text) {
-	return Object.freeze({ checked, value: numberOf(text) });
-}
-
-/**
- * an end of the value range once its field is typed into: checked while the field holds text,
- * unchecked when it is emptied (`ValueRangeControl.txtMinMag_TextChanged`)
- * @param {string} text
- * @returns {Readonly<RangeLimit>}
- */
-export function typedLimit(text) {
-	return limitOf(text.length > 0, text);
-}
 
 /**
  * a line's option with its colour converted
@@ -109,8 +86,8 @@ export function settingsOf({ start, end, chartType, valueColor, perihelionLine, 
 		valueColor: upper(valueColor),
 		perihelionLine: lineOf(perihelionLine, upper),
 		nowLine: lineOf(nowLine, upper),
-		minimum: limitOf(minimum.checked, minimum.text),
-		maximum: limitOf(maximum.checked, maximum.text)
+		minimum: checkedNumber(minimum.checked, minimum.text),
+		maximum: checkedNumber(maximum.checked, maximum.text)
 	});
 }
 
