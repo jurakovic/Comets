@@ -1,14 +1,19 @@
 // The Orbit viewer over the sample collection at the vectors' clock: how it opens, what each panel of
 // the toolbox changes in the picture, the comets it shows (single and multiple mode, Filter, the sort,
 // the marks), Find, the toolbox shown and hidden, the view following the database, and the comets its
-// renderer is given.
+// renderer is given; and over the whole MPC file, the picture as it opens and as it plays.
+import { readVectorText } from '../helpers/vectors.js';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 import { BRIGHTEST, checkbox, comboOf, NOW, open, panelOf, SAMPLE_TEXT, shownOf, titleOf, viewOf } from './orbit-page.js';
+
+/** the whole MPC database, 963 comets */
+const FULL = readVectorText('import/full/Soft00Cmt.txt');
 
 /** colours of the scene and its texts, `#RRGGBB` */
 const COLOR = Object.freeze({
 	marker: '#FF0000', marked: '#00BFFF', axis: '#FFFF00', grid: '#1E2864', planet: '#00FF00', planetName: '#32CD32',
-	cometName: '#CD853F', highlight: '#FFD700', cometOrbit: '#FF6347', info: '#FFFFFF', weak: '#191946', sun: '#FFA500', planetOrbit: '#4682B4'
+	cometName: '#CD853F', highlight: '#FFD700', cometOrbit: '#FF6347', info: '#FFFFFF', faint: '#464646',
+	weak: '#191946', sun: '#FFA500', planetOrbit: '#4682B4'
 });
 
 /**
@@ -528,4 +533,26 @@ test('the renderer is given the comets loaded before a frame has the orbit of on
 	await comboOf(page).selectOption({ label: '1P/Halley' });
 	expect(await drawn()).toBeGreaterThan(before);
 	expect(await missed()).toEqual([]);
+});
+
+test('over the whole MPC file it opens with its comets in the picture, and plays', async ({ page }) => {
+	await open(page, { database: FULL, count: 963 });
+	await expect(titleOf(page)).toHaveText('Orbit Viewer - 161P/Hartley-IRAS (963 comets)');
+	const opened = await pixels(page);
+	for (const name of /** @type {const} */ (['sun', 'planet', 'planetOrbit', 'planetName', 'cometOrbit', 'cometName', 'marker', 'info'])) {
+		expect(opened[name], name).toBeGreaterThan(0);
+	}
+	// hundreds of dots
+	expect(opened.faint).toBeGreaterThan(2000);
+
+	const date = panelOf(page, 'Date').getByRole('button').first();
+	const simulation = panelOf(page, 'Simulation');
+	await page.clock.pauseAt(NOW);
+	await simulation.getByRole('button', { name: 'Play forward' }).click();
+	await page.clock.runFor(200);
+	await expect(simulation.getByRole('button', { name: 'Play forward' })).toHaveAttribute('aria-pressed', 'true');
+	await expect(date).toHaveText(/^2\d\.10\.2026\. 00:00:00$/);
+	const playing = await pixels(page);
+	expect(playing.faint).toBeGreaterThan(2000);
+	expect(playing).not.toEqual(opened);
 });
