@@ -215,6 +215,21 @@ test('a changed database: the list read again through its filters and sort, with
 	assert.equal(early.selected, BRIGHTEST);
 });
 
+test('a changed database selects no comet where the user has cleared the selection', () => {
+	const changed = SAMPLE.filter(c => c !== PONS);
+	const cleared = readAgain(selectComet(toggleMark(open()), null), changed, value, NOW_JD);
+	assert.equal(cleared.selected, null);
+	assert.deepEqual([cleared.comets, [...cleared.marked]], [changed, [BRIGHTEST]]);
+	// a camera with no comet to centre on stays where it is
+	const centred = readAgain(setCenter(selectComet(open(), null), 'Comet'), changed, value, NOW_JD);
+	assert.deepEqual(centred.center, { object: 'Comet', comet: null });
+	// and in single mode none shows
+	const single = readAgain(selectComet(setMultiple(open(), false), null), changed, value, NOW_JD);
+	assert.deepEqual([single.selected, single.comets], [null, []]);
+	// a list emptied and filled again has a comet selected, as when the viewer opens
+	assert.equal(readAgain(readAgain(cleared, [], value, NOW_JD), SAMPLE, value, NOW_JD).selected, BRIGHTEST);
+});
+
 test('the display: a planet, a whole row, All, and Default, which leaves the selected comet\'s own', () => {
 	const state = open();
 	assert.deepEqual(on(setShown(state, 'orbits', ['Saturn'], true).orbits), PLANETS.slice(0, 6));
