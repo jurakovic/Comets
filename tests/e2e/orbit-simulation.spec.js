@@ -1,5 +1,6 @@
 // The Orbit viewer's simulation: its buttons, step menu and keys, how fast it goes, how it goes on from
-// where it was, and what stops it. The page's time goes only as the tests have it.
+// where it was and under the viewer's dialogs, and what stops it. The page's time goes only as the
+// tests have it.
 import { expect, test } from './fixtures.js';
 import { canvasBox, comboOf, NOW, open, panelOf, titleOf, viewOf } from './orbit-page.js';
 
@@ -147,6 +148,29 @@ test('its keys start and stop it, turn it, and make it faster and slower', async
 	await page.clock.runFor(200);
 	await page.keyboard.up('ArrowLeft');
 	expect(await daysShown(page)).toBeGreaterThan(before);
+});
+
+test('it goes on under Find and the date editor, which closes with its date dropped as another view shows', async ({ page }) => {
+	await openHeld(page);
+	await button(page, 'Play forward').click();
+	await viewOf(page).getByRole('button', { name: 'Find comet' }).click();
+	const find = page.getByRole('dialog', { name: 'Find comet' });
+	await expect(find).toBeVisible();
+	expect(await moved(page, 200)).toBeGreaterThan(0);
+	await page.keyboard.press('Escape');
+	await expect(find).toHaveCount(0);
+
+	await dateOf(page).click();
+	const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+	await expect(editor).toBeVisible();
+	expect(await moved(page, 200)).toBeGreaterThan(0);
+	await expectPlaying(page, 'forward');
+	const date = await dateOf(page).innerText();
+	await page.goto('./#/help');
+	await expect(titleOf(page)).toBeHidden();
+	await expect(editor).toHaveCount(0);
+	await page.goto('./#/orbit');
+	await expect(dateOf(page)).toHaveText(date);
 });
 
 test('it waits while Filter is open, and stops as the page is hidden or another view shows', async ({ page }) => {
