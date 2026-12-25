@@ -526,7 +526,8 @@ test('the renderer is given the comets loaded before a frame has the orbit of on
 	await open(page);
 	const drawn = () => page.evaluate(() => /** @type {any} */ (window).orbitsDrawn);
 	const missed = () => page.evaluate(() => /** @type {any} */ (window).orbitsMissed);
-	expect(await drawn()).toBeGreaterThan(0);
+	// the first frame waits for the canvas' size, which the browser reports after the layout
+	await expect.poll(drawn).toBeGreaterThan(0);
 	expect(await missed()).toEqual([]);
 	const before = await drawn();
 	await panelOf(page, 'Mode').getByRole('radio', { name: 'Single' }).check();
