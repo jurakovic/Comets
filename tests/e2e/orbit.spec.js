@@ -1,6 +1,7 @@
 // The Orbit viewer over the sample collection at the vectors' clock: how it opens, what each panel of
 // the toolbox changes in the picture, the comets it shows (single and multiple mode, Filter, the sort,
-// the marks), Find, the toolbox shown and hidden, and the view following the database.
+// the marks), Find, the toolbox shown and hidden, the view following the database, and the comets its
+// renderer is given.
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 import { BRIGHTEST, checkbox, comboOf, NOW, open, panelOf, SAMPLE_TEXT, shownOf, titleOf, viewOf } from './orbit-page.js';
 
@@ -492,4 +493,39 @@ test('a view opened before the stored database has loaded shows its comets once 
 	await landDatabase(page);
 	await expect(titleOf(page)).toHaveText(`Orbit Viewer - ${BRIGHTEST} (34 comets)`);
 	expect((await pixels(page)).marker).toBeGreaterThan(0);
+});
+
+test('the renderer is given the comets loaded before a frame has the orbit of one, also those the viewer opens with', async ({ page }) => {
+	// watched: how many comets' orbits it draws, and which it was not given
+	await page.route('**/orbit/webgl-renderer.js', route => route.fulfill({ contentType: 'text/javascript', body: `
+		import { createWebGlRenderer as create } from './webgl-renderer.js?watched';
+		export function createWebGlRenderer(...args) {
+			const renderer = create(...args);
+			let loaded = [];
+			Object.assign(window, { orbitsDrawn: 0, orbitsMissed: [] });
+			return {
+				...renderer,
+				setOrbits(comets) {
+					loaded = comets;
+					renderer.setOrbits(comets);
+				},
+				draw(scene) {
+					for (const { comet } of scene.cometOrbits) {
+						window.orbitsDrawn += 1;
+						if (!loaded.includes(comet)) window.orbitsMissed.push(comet.full);
+					}
+					renderer.draw(scene);
+				}
+			};
+		}` }));
+	await open(page);
+	const drawn = () => page.evaluate(() => /** @type {any} */ (window).orbitsDrawn);
+	const missed = () => page.evaluate(() => /** @type {any} */ (window).orbitsMissed);
+	expect(await drawn()).toBeGreaterThan(0);
+	expect(await missed()).toEqual([]);
+	const before = await drawn();
+	await panelOf(page, 'Mode').getByRole('radio', { name: 'Single' }).check();
+	await comboOf(page).selectOption({ label: '1P/Halley' });
+	expect(await drawn()).toBeGreaterThan(before);
+	expect(await missed()).toEqual([]);
 });
