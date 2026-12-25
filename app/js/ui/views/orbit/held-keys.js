@@ -1,5 +1,6 @@
 // The keys that move the orbit viewer's camera for as long as they are held, by the time each frame
 // takes, however fast the keyboard repeats them. INTERNALS.md, How the UI is written.
+import { createFrameLoop } from '../../frame-loop.js';
 
 /** @typedef {import('../../../core/orbit/navigation.js').CameraMove} CameraMove */
 
@@ -22,26 +23,15 @@
 export function createHeldKeys(canvas, { enabled, onMove }) {
 	/** by the key's place, since what it types may change while it is held, as + with Shift @type {Map<string, CameraMove>} */
 	const held = new Map();
-	/** the frame asked for; 0 while no key is held */
-	let frame = 0;
-	let last = 0;
+	const loop = createFrameLoop(elapsed => {
+		// a dialog that opens over a pointer lying still takes it from the canvas some frames later, if at all
+		if (enabled()) onMove([...held.values()], elapsed);
+		else stop();
+	});
 
 	function stop() {
 		held.clear();
-		cancelAnimationFrame(frame);
-		frame = 0;
-	}
-
-	function step() {
-		// a dialog that opens over a pointer lying still takes it from the canvas some frames later, if at all
-		if (!enabled()) {
-			stop();
-			return;
-		}
-		const now = performance.now();
-		onMove([...held.values()], now - last);
-		last = now;
-		frame = requestAnimationFrame(step);
+		loop.stop();
 	}
 
 	document.addEventListener('keyup', ({ code }) => {
@@ -61,9 +51,7 @@ export function createHeldKeys(canvas, { enabled, onMove }) {
 	return Object.freeze({
 		hold(/** @type {string} */ code, /** @type {CameraMove} */ move) {
 			held.set(code, move);
-			if (frame !== 0) return;
-			last = performance.now();
-			frame = requestAnimationFrame(step);
+			loop.start();
 		},
 		stop
 	});

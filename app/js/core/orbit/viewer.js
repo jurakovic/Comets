@@ -41,14 +41,18 @@ import { simulationStep } from './steps.js';
  *   one alone in single mode, or none
  * @property {Comet | null} selected one of the list
  * @property {ReadonlySet<Comet>} marked of the list, in multiple mode only
- * @property {number} date UTC milliseconds, within the date range
+ * @property {number} date the one that shows, UTC milliseconds, within the date range
  * @property {import('./camera.js').Camera} camera
  * @property {Center} center
  * @property {ReadonlySet<DisplayObject>} orbits what is switched on in the Orbit row
  * @property {ReadonlySet<DisplayObject>} labels what is switched on in the Label row
  * @property {import('./date-filter.js').DateFilter} filter
  * @property {number} extent AU, of the axes and the grid
- * @property {import('./steps.js').SimulationStep} step
+ * @property {import('./steps.js').SimulationStep} step the simulation's, and the single steps'
+ * @property {boolean} playing whether the simulation moves the date
+ * @property {boolean} forward which way it does, or will
+ * @property {number | null} clock the simulation's own, UTC milliseconds, within the date range, which
+ *   the scene is drawn at (sceneDate) while the date shows it rounded; null once the date is set
  */
 
 /** @typedef {Readonly<ViewerFields & ViewerOptions>} ViewerState */
@@ -113,7 +117,10 @@ export function openViewer(list, value, now, nowJd) {
 		axesLabels: false,
 		grid: false,
 		extent: EXTENT_RANGE.max,
-		step: simulationStep('1 Day')
+		step: simulationStep('1 Day'),
+		playing: false,
+		forward: true,
+		clock: null
 	});
 }
 
@@ -324,13 +331,14 @@ export function toggleOption(state, option) {
 }
 
 /**
- * the scene at another date, or at the nearest end of the date range
+ * the scene at another date, or at the nearest end of the date range, which stops the simulation: it
+ * goes on from there
  * @param {ViewerState} state
  * @param {number} instant UTC milliseconds
  * @returns {ViewerState}
  */
 export function setDate(state, instant) {
-	return Object.freeze({ ...state, date: clampToRange(instant) });
+	return Object.freeze({ ...state, date: clampToRange(instant), playing: false, clock: null });
 }
 
 /**

@@ -31,9 +31,10 @@ let ids = 0;
  * @param {() => string} options.timeZone the filters' date pickers' local time
  * @param {(list: Readonly<PickerList>) => void} options.onList the list each edit that validates
  *   gives, which the owner takes over
+ * @param {() => void} [options.onClose] once the dialog has closed
  * @returns {FilterDialog}
  */
-export function createFilterDialog({ list, database, value, now, timeZone, onList }) {
+export function createFilterDialog({ list, database, value, now, timeZone, onList, onClose }) {
 	// one for every time it opens, so that it is counted while the dialog is open too
 	const title = el('h2', { id: `filter-dialog-${++ids}-title`, class: 'filter-dialog__title' });
 	/** @type {(() => void) | null} closes the dialog, while it is open */
@@ -55,7 +56,12 @@ export function createFilterDialog({ list, database, value, now, timeZone, onLis
 			});
 			const dialog = el('dialog', { class: 'filter-dialog', 'aria-labelledby': title.id }, title, panel.element);
 			// Esc closes it natively; the focus goes back to where it was
-			const closeDialog = openModal(dialog, { onClose: () => { closeOpen = null; } });
+			const closeDialog = openModal(dialog, {
+				onClose() {
+					closeOpen = null;
+					onClose?.();
+				}
+			});
 			closeOpen = () => {
 				panel.closeEditor();
 				closeDialog();

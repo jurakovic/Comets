@@ -1,16 +1,20 @@
 // The Orbit viewer (`FormOrbitViewer`, `OrbitViewerControl`): the canvas with the toolbox beside it,
 // over one state, which the toolbox's controls, the pointer on the canvas and the keys change
-// (core/orbit/viewer.js). INTERNALS.md, Views.
+// (core/orbit/viewer.js, core/orbit/simulation.js). INTERNALS.md, Views.
 import { jplUrl } from '../../../core/comets/details.js';
 import { bodiesOver } from '../../../core/orbit/bodies.js';
 import { zoomCamera } from '../../../core/orbit/camera.js';
 import { cometsToFind } from '../../../core/orbit/find.js';
+import { IMAGE_ACTIONS, NOT_CAPTURED, orbitFileName } from '../../../core/orbit/image.js';
 import { dragCamera, moveCamera } from '../../../core/orbit/navigation.js';
 import { pickComet } from '../../../core/orbit/picking.js';
 import { frameOf } from '../../../core/orbit/scene.js';
+import { advance, sceneDate, stop } from '../../../core/orbit/simulation.js';
 import { clickCanvas, doubleClickComet, openViewer, readAgain, selectComet, setCamera, viewerTitle } from '../../../core/orbit/viewer.js';
 import { instantToJd } from '../../../core/time/julian.js';
-import { el } from '../../dom.js';
+import { localPartsIn } from '../../../core/time/local.js';
+import { el, saveFile } from '../../dom.js';
+import { createFrameLoop } from '../../frame-loop.js';
 import { createCommandRegistry, listenForShortcuts } from '../../shell/shortcuts.js';
 import { openFind } from './find-comet.js';
 import { createHeldKeys } from './held-keys.js';
@@ -28,7 +32,7 @@ const OPEN_OVER = 'dialog:modal, [popover="auto"]:popover-open';
  * @param {import('../../shell/context.js').AppContext} context
  * @returns {import('../../shell/router.js').View}
  */
-export function createOrbitView({ selection, database, observations, clock }) {
+export function createOrbitView({ selection, database, observations, clock, notify }) {
 	const comets = () => database.state.get().comets;
 	const nowJd = () => instantToJd(clock.now());
 
@@ -47,12 +51,12 @@ export function createOrbitView({ selection, database, observations, clock }) {
 
 	const title = el('h1', { id: 'view-title-orbit' });
 	const canvas = createOrbitCanvas(size => {
-		bodies = bodiesOver(bodies, state.comets, instantToJd(state.date));
+		bodies = bodiesOver(bodies, state.comets, instantToJd(sceneDate(state)));
 		const frame = frameOf(state, bodies, size);
 		({ projection } = frame);
 		return frame;
 	});
-	const toolbox = createToolbox({ change, database: comets, value: observations.value, now: clock.now, timeZone: clock.timeZone });
+	const toolbox = createToolbox({ change, saveImage, database: comets, value: observations.value, now: clock.now, timeZone: clock.timeZone });
 	toolbox.element.id = 'orbit-toolbox';
 	const toolboxButton = el('button', { type: 'button', class: 'button', 'aria-expanded': 'true', 'aria-controls': toolbox.element.id }, 'Toolbox');
 	const findButton = el('button', { type: 'button', class: 'button', 'aria-haspopup': 'dialog' }, 'Find comet');
@@ -65,10 +69,29 @@ export function createOrbitView({ selection, database, observations, clock }) {
 		return openViewer(Object.freeze({ comets: list, filters, sort }), observations.value, clock.now(), nowJd());
 	}
 
+	/** the simulation, of which the date is all that changes from frame to frame */
+	const simulation = createFrameLoop(elapsed => {
+		state = advance(state, elapsed);
+		if (!state.playing) simulation.stop();
+		toolbox.show(state);
+		canvas.draw();
+	});
+
 	/** @param {(state: ViewerState) => ViewerState} next the change the user makes */
 	function change(next) {
 		state = next(state);
+		if (state.playing) simulation.start();
+		else simulation.stop();
 		render();
+	}
+
+	function stopSimulation() {
+		if (state.playing) change(stop);
+	}
+
+	/** the picture drawn again; a simulation does it itself, in its next frame */
+	function draw() {
+		if (!state.playing) canvas.draw();
 	}
 
 	/**
@@ -77,7 +100,7 @@ export function createOrbitView({ selection, database, observations, clock }) {
 	 */
 	function look(next) {
 		state = setCamera(state, next(state.camera));
-		canvas.draw();
+		draw();
 	}
 
 	/** @param {import('./pointer-input.js').Place} place of the canvas */
@@ -92,7 +115,7 @@ export function createOrbitView({ selection, database, observations, clock }) {
 			loaded = state.comets;
 			canvas.setOrbits(loaded);
 		}
-		canvas.draw();
+		draw();
 	}
 
 	/** the viewer's list read again if the database has changed since */
@@ -126,6 +149,17 @@ export function createOrbitView({ selection, database, observations, clock }) {
 		});
 	}
 
+	/**
+	 * the frame that shows, also of a simulation that goes on, named for the local time of the save
+	 * @param {Readonly<import('../../../core/format/images.js').ImageFormat>} format
+	 */
+	async function saveImage(format) {
+		const name = orbitFileName(localPartsIn(clock.timeZone())(clock.now()), format);
+		const image = await canvas.image(format.type);
+		if (image) saveFile(name, image);
+		else notify(NOT_CAPTURED, { kind: 'error' });
+	}
+
 	function toggleToolbox() {
 		toolbox.element.hidden = !toolbox.element.hidden;
 		toolboxButton.setAttribute('aria-expanded', String(!toolbox.element.hidden));
@@ -147,6 +181,8 @@ export function createOrbitView({ selection, database, observations, clock }) {
 
 	findButton.addEventListener('click', find);
 	toolboxButton.addEventListener('click', toggleToolbox);
+	// a hidden page has no frames: it would only wait, and go on by itself once the page shows again
+	document.addEventListener('visibilitychange', stopSimulation);
 	render();
 
 	/** @type {(() => void) | null} */
@@ -163,10 +199,15 @@ export function createOrbitView({ selection, database, observations, clock }) {
 		hide() {
 			closeFind();
 			toolbox.close();
+			// after Filter, which starts it again as it closes
+			stopSimulation();
 			unsubscribe?.();
 			stopKeys?.();
 			stopMoving();
 			unsubscribe = stopKeys = null;
+		},
+		save() {
+			saveImage(IMAGE_ACTIONS[0].format);
 		}
 	};
 }

@@ -3,6 +3,7 @@
 import { fieldText } from '../ephemeris/form.js';
 import { LONG_CALCULATION_STEPS } from '../ephemeris/settings.js';
 import { stampedFileName } from '../format/dates.js';
+import { JPEG, PNG } from '../format/images.js';
 import { checkedNumber } from '../input/number.js';
 import { instantToJd } from '../time/julian.js';
 import { graphCalculationSteps } from './settings.js';
@@ -28,18 +29,14 @@ export { cometsOf } from '../ephemeris/form.js';
  */
 
 /**
- * an image a graph saves as
- * @typedef {object} ImageFormat
- * @property {string} key
- * @property {string} label the action that saves in it
- * @property {string} type the media type a canvas encodes
- * @property {string} extension of the file, without its dot
+ * an image a graph saves as, with the label of the action that saves in it
+ * @typedef {import('../format/images.js').ImageFormat & { key: string, label: string }} ImageFormat
  */
 
 /** the formats a graph saves as: PNG first, which `Ctrl/⌘+S` writes too, or JPEG */
 export const IMAGE_FORMATS = Object.freeze(/** @type {ImageFormat[]} */ ([
-	{ key: 'png', label: 'Save', type: 'image/png', extension: 'png' },
-	{ key: 'jpeg', label: 'Save as JPEG', type: 'image/jpeg', extension: 'jpg' }
+	{ key: 'png', label: 'Save', ...PNG },
+	{ key: 'jpeg', label: 'Save as JPEG', ...JPEG }
 ]).map(format => Object.freeze(format)));
 
 /** a saved graph's name, before its time stamp (`FormGraph.Save`) */

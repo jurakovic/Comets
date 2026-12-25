@@ -29,7 +29,7 @@ import { cometOrbits, planetOrbits } from './orbits.js';
 
 /**
  * @param {import('./viewer.js').ViewerState} state
- * @param {import('./bodies.js').BodiesAtDate} bodies at the state's date, the comets loaded
+ * @param {import('./bodies.js').BodiesAtDate} bodies at the state's sceneDate, the comets loaded
  * @param {{ width: number, height: number }} size of the canvas, CSS pixels
  * @returns {Readonly<OrbitFrame>}
  */

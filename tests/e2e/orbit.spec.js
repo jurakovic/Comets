@@ -40,13 +40,13 @@ test('it opens on the whole list with the brightest comet selected, as the toolb
 	await expect(panelOf(page, 'Mode').getByRole('radio', { name: 'Multiple' })).toBeChecked();
 	await expect(panelOf(page, 'Date').getByRole('button').first()).toHaveText('18.10.2026. 00:00:00');
 	await expect(panelOf(page, 'Simulation').getByRole('combobox', { name: 'Step' })).toHaveValue('1 Day');
-	for (const button of await panelOf(page, 'Simulation').getByRole('button').all()) await expect(button).toBeDisabled();
+	for (const name of ['Play backward', 'Play forward']) await expect(panelOf(page, 'Simulation').getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
 	await expect(checkbox(page, 'Filter on date', 'Show in weak color')).toBeChecked();
 	for (const name of ['Distance from Sun ≤', 'Distance from Earth ≤', 'Magnitude ≤']) await expect(checkbox(page, 'Filter on date', name)).not.toBeChecked();
 	for (const name of ['Magnitude and distances', 'Date and Time']) await expect(checkbox(page, 'Info labels', name)).toBeChecked();
 	for (const name of ['Show axes', 'Show axes labels', 'Show grid']) await expect(checkbox(page, 'Misc.', name)).not.toBeChecked();
 	await expect(panelOf(page, 'Misc.').getByRole('textbox', { name: 'Extent' })).toHaveValue('150');
-	await expect(panelOf(page, 'Misc.').getByRole('button', { name: 'Save image' })).toBeDisabled();
+	await expect(panelOf(page, 'Misc.').getByRole('button')).toHaveText(['Save image', 'Save as JPEG']);
 
 	// Display starts collapsed, the others open
 	await expect(panelOf(page, 'Display')).toBeHidden();

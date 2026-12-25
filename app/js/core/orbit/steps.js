@@ -1,4 +1,4 @@
-// The orbit viewer's simulation steps: the step menu and the single steps (|<, >|).
+// The orbit viewer's simulation steps: the step menu, a step's length, and the single steps (|<, >|).
 import { addDays, addHours, addMonths, addYears, instantToParts, partsToInstant } from '../time/calendar.js';
 
 /**
@@ -46,6 +46,15 @@ export function simulationStep(label) {
 	const found = SIMULATION_STEPS.find(entry => entry.label === label);
 	if (!found) throw new Error(`no simulation step ${label}`);
 	return found;
+}
+
+/**
+ * a step's length as the simulation moves by it, a year and a month as long as they are on average
+ * @param {SimulationStep} span
+ * @returns {number} days
+ */
+export function stepDays({ years, months, days, hours }) {
+	return years * 365.25 + months * (365.25 / 12) + days + hours / 24;
 }
 
 /**

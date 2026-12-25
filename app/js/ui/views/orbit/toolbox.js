@@ -1,9 +1,11 @@
 // The orbit viewer's toolbox (`Controls/Toolbox`): its panels, each of which shows the viewer's state
-// and changes it as the user works its controls. What each change does is core/orbit/viewer.js.
-// INTERNALS.md, How the UI is written.
+// and changes it as the user works its controls. What each change does is core/orbit/viewer.js and
+// core/orbit/simulation.js. INTERNALS.md, How the UI is written.
 import { checkedNumber } from '../../../core/input/number.js';
 import { DATE_CONDITIONS } from '../../../core/orbit/date-filter.js';
 import { EXTENT_RANGE } from '../../../core/orbit/grid.js';
+import { IMAGE_ACTIONS } from '../../../core/orbit/image.js';
+import { play, setStep, stepOnce, stop } from '../../../core/orbit/simulation.js';
 import { SIMULATION_STEPS } from '../../../core/orbit/steps.js';
 import {
 	canMark, clearMarks, perihelionOf, selectComet, setDate, setDateLimit, setExtent, setList, setMultiple, setOption, sortList, toggleMark
@@ -35,6 +37,8 @@ import { displayControls } from './display-controls.js';
  * @typedef {object} ToolboxOptions
  * @property {(next: (state: ViewerState) => ViewerState) => void} change makes a change to the state
  *   and shows the state after it, before it returns
+ * @property {(format: Readonly<import('../../../core/format/images.js').ImageFormat>) => void} saveImage
+ *   the picture that shows
  * @property {() => ReadonlyArray<Comet>} database the main collection, as it is now
  * @property {import('../../../core/comets/properties.js').ValueAccessor} value
  * @property {() => number} now
@@ -125,6 +129,8 @@ function cometControls({ change, database, value, now, timeZone }) {
 	let current;
 	/** the state before Filter opened, whose comet and centre each list it gives keeps @type {ViewerState} */
 	let filteredFrom;
+	/** whether the simulation goes on once Filter closes: it stops while Filter is open */
+	let resumes = false;
 	/** @type {ReadonlyArray<Comet> | null} the comets the entries show */
 	let listed = null;
 	const filter = createFilterDialog({
@@ -133,12 +139,17 @@ function cometControls({ change, database, value, now, timeZone }) {
 		value,
 		now,
 		timeZone,
-		onList: list => change(state => setList(state, list, filteredFrom, value, instantToJd(now())))
+		onList: list => change(state => setList(state, list, filteredFrom, value, instantToJd(now()))),
+		onClose() {
+			if (resumes) change(state => play(state));
+		}
 	});
 	const sortMenu = createSortMenu({ sort: () => current.list.sort, onSort: sort => change(state => sortList(state, sort, value)) });
 
 	select.addEventListener('change', () => change(state => selectComet(state, state.list.comets[select.selectedIndex] ?? null)));
 	function openFilter() {
+		resumes = current.playing;
+		if (resumes) change(stop);
 		filteredFrom = current;
 		filter.open();
 	}
@@ -206,23 +217,39 @@ function dateControls({ change, now, timeZone }) {
 	};
 }
 
-/** the buttons, as the desktop draws them, with what they do */
+/**
+ * the buttons, as the desktop draws them, each with its name, its change, and for the two that play the
+ * way they do
+ * @type {ReadonlyArray<{ text: string, name: string, next: (state: ViewerState) => ViewerState, forward?: boolean }>}
+ */
 const SIMULATION_BUTTONS = Object.freeze([
-	['<<', 'Play backward'], ['|<', 'Step back'], ['||', 'Stop'], ['>|', 'Step forward'], ['>>', 'Play forward']
+	{ text: '<<', name: 'Play backward', next: state => play(state, false), forward: false },
+	{ text: '|<', name: 'Step back', next: state => stepOnce(state, false) },
+	{ text: '||', name: 'Stop', next: stop },
+	{ text: '>|', name: 'Step forward', next: state => stepOnce(state, true) },
+	{ text: '>>', name: 'Play forward', next: state => play(state, true), forward: true }
 ]);
 
 /**
- * the buttons and the step menu, all disabled: the viewer has no simulation
+ * the buttons, of which the one the simulation plays by is pressed, and the step menu
+ * @param {ToolboxOptions} options
  * @returns {PanelControls}
  */
-function simulationControls() {
+function simulationControls({ change }) {
+	const buttons = SIMULATION_BUTTONS.map(({ text, name, next, forward }) => {
+		const button = el('button', { type: 'button', class: 'button', 'aria-label': name, title: name }, text);
+		button.addEventListener('click', () => change(next));
+		return { button, forward };
+	});
 	const step = el('select', { class: 'orbit-toolbox__select', 'aria-label': 'Step' },
 		...SIMULATION_STEPS.map(({ label }) => el('option', { value: label }, label)));
+	step.addEventListener('change', () => change(state => setStep(state, SIMULATION_STEPS[step.selectedIndex])));
 	return {
-		content: [el('fieldset', { class: 'orbit-toolbox__simulation', disabled: true },
-			row(...SIMULATION_BUTTONS.map(([text, name]) => el('button', { type: 'button', class: 'button', 'aria-label': name, title: name }, text))),
-			step)],
+		content: [row(...buttons.map(({ button }) => button)), step],
 		show(state) {
+			for (const { button, forward } of buttons) {
+				if (forward !== undefined) button.setAttribute('aria-pressed', String(state.playing && state.forward === forward));
+			}
 			step.value = state.step.label;
 		}
 	};
@@ -266,17 +293,21 @@ function infoControls({ change }) {
 
 /**
  * the axes, their labels, which need them, and the grid, with the extent, applied on Enter and as its
- * field loses the focus; Save image is disabled: the view saves no image
+ * field loses the focus; and Save image, in either format
  * @param {ToolboxOptions} options
  * @returns {PanelControls}
  */
-function miscControls({ change }) {
+function miscControls({ change, saveImage }) {
 	const axes = optionCheck('Show axes', 'axes', change);
 	const labels = optionCheck('Show axes labels', 'axesLabels', change);
 	const grid = optionCheck('Show grid', 'grid', change);
 	// a larger number is typed as it is, and clamped as it is applied
 	const field = createNumberField({ range: EXTENT_RANGE, markOutOfRange: true, className: 'orbit-toolbox__extent' });
-	const save = el('button', { type: 'button', class: 'button', disabled: true }, 'Save image');
+	const saves = IMAGE_ACTIONS.map(({ label, format }) => {
+		const button = el('button', { type: 'button', class: 'button' }, label);
+		button.addEventListener('click', () => saveImage(format));
+		return button;
+	});
 	let extent = NaN;
 
 	function apply() {
@@ -290,7 +321,7 @@ function miscControls({ change }) {
 		if (event.key === 'Enter') apply();
 	});
 	return {
-		content: [axes.element, labels.element, grid.element, el('label', { class: 'orbit-toolbox__field' }, 'Extent', field.element), save],
+		content: [axes.element, labels.element, grid.element, el('label', { class: 'orbit-toolbox__field' }, 'Extent', field.element), row(...saves)],
 		show(state) {
 			for (const option of [axes, labels, grid]) option.show(state);
 			labels.input.disabled = !state.axes;
