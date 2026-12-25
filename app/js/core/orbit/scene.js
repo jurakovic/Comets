@@ -9,7 +9,9 @@ import { cometMarkers } from './markers.js';
 import { cometOrbits, planetOrbits } from './orbits.js';
 
 /**
- * what is drawn at one moment under the texts, each part back to front
+ * what is drawn at one moment under the texts: the grid, the orbits and the axes in this order, of
+ * which the later shows at the same depth, then the dots and the markers together, by the depth of
+ * their bodies
  * @typedef {object} OrbitScene
  * @property {number} jd
  * @property {import('./camera.js').Projection} projection

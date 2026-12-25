@@ -146,8 +146,9 @@ const PLANET_COLOR = '#00FF00';
 const WEAK_COLOR = '#191946';
 
 /**
- * the dots of the bodies, in drawing order: the Sun, the planets outwards, the comets in list
- * order
+ * the dots of the bodies: the Sun, the planets outwards, the comets in list order. They are drawn with
+ * the markers by the depth of their bodies, the farthest first; this order decides only at the same
+ * depth, where the later shows
  * @param {BodiesAtDate} bodies
  * @param {DotOptions} options
  * @returns {ReadonlyArray<Dot>}
