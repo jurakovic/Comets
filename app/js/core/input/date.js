@@ -183,7 +183,8 @@ export function okDate(instant) {
  * @property {number} now UTC milliseconds
  * @property {number} value the date shown, which the Add and Subtract presets move
  * @property {number | null} defaultDate the component's default; Default is shown only with one
- * @property {number | null} perihelionDate the comet's `Tn` as an instant; shown only with one
+ * @property {number | null} perihelionDate the comet's perihelion as an instant, its nearest (`Tn`) or,
+ *   in the orbit viewer, its own (`T`); shown only with one
  */
 
 const SEPARATOR = Object.freeze({ separator: /** @type {const} */ (true) });

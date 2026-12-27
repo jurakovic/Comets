@@ -69,8 +69,9 @@ export function acceptsText(text, range) {
 }
 
 /**
- * whether the text is only the pattern, whatever its number: the field marks such text instead
- * of refusing it when a range cannot be typed into digit by digit (a JD)
+ * whether the text is only the pattern, whatever its number: a field marks a number out of its range
+ * instead of refusing it where the range cannot be typed into digit by digit (a JD), or where its
+ * owner clamps the number once it is applied (the orbit viewer's extent)
  * @param {string} text
  * @param {Readonly<NumberRange>} range
  * @returns {boolean}

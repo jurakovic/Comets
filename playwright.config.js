@@ -22,7 +22,7 @@ export default defineConfig({
 		{ name: 'desktop', testIgnore: SCREENSHOTS, use: { ...devices['Desktop Chrome'] } },
 		{ name: 'phone', testIgnore: SCREENSHOTS, use: { ...devices['Pixel 7'] } },
 		// every view, and the states the Database, Ephemeris, Graph, Orbit viewer and Update views
-		// show, in both themes, for looking at: npm run screenshots
+		// show, in both themes, and the Orbit viewer's canvas alone, for looking at: npm run screenshots
 		{ name: 'screenshots', testMatch: SCREENSHOTS, use: { ...devices['Desktop Chrome'] } }
 	],
 	webServer: {

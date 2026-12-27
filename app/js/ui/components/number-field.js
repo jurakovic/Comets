@@ -23,7 +23,8 @@ import { el, modifierHeld } from '../dom.js';
  * @param {string} [options.label] the accessible name, when no label element names the field
  * @param {boolean} [options.step] whether ↑/↓ step the number: by default an integer field's do
  * @param {boolean} [options.markOutOfRange] keep the text to the pattern only and mark a number
- *   out of range, for a range that cannot be typed digit by digit (a JD)
+ *   out of range, for a range that cannot be typed digit by digit (a JD), or a number its owner clamps
+ *   once it is applied (the orbit viewer's extent)
  * @param {(text: string) => void} [options.onInput] after each change the user makes
  * @param {string} [options.className]
  * @returns {NumberField}

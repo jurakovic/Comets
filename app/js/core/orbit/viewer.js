@@ -220,7 +220,8 @@ export function sortList(state, sort, value) {
 
 /**
  * the viewer over a database that has changed: its list read again (pickerListOver), with the comet
- * selected, the marked ones and the centre as the list has them now
+ * selected, the marked ones and the centre as the list has them now. A selection cleared stays so: only
+ * where the list has lost the comet, or was empty, is the brightest selected
  * @param {ViewerState} state
  * @param {ReadonlyArray<Comet>} database the main collection as it is now
  * @param {ValueAccessor} value
@@ -230,7 +231,9 @@ export function sortList(state, sort, value) {
 export function readAgain(state, database, value, nowJd) {
 	const list = pickerListOver(state.list, database, value);
 	const marked = new Set([...state.marked].flatMap(comet => findComet(list.comets, comet) ?? []));
-	return Object.freeze({ ...setList(state, list, state, value, nowJd), marked });
+	const cleared = state.selected === null && state.list.comets.length > 0;
+	const selected = cleared ? null : rebindSelection(list.comets, state.selected, value, nowJd);
+	return reload({ ...state, list, selected, marked });
 }
 
 /**

@@ -44,8 +44,8 @@ export function createOrbitView({ selection, database, observations, clock, noti
 	let bodies = null;
 	/** the projection of the last frame, by which the pointer picks @type {import('../../../core/orbit/camera.js').Projection | null} */
 	let projection = null;
-	/** the comets the canvas was last given */
-	let loaded = state.comets;
+	/** the comets the canvas was last given; none until the first render @type {ViewerState['comets'] | null} */
+	let loaded = null;
 	/** closes Find, if it is open */
 	let closeFind = () => {};
 
