@@ -1,6 +1,7 @@
 // The Orbit viewer's scenes that the pictures of its canvas show: the orbits' colours with the markers
 // and the axes, the planets hidden by the zoom, the grid fading, the comets' looks and labels at two
-// dates, and the weak colour.
+// dates, and the weak colour. screenshots.spec.js takes the pictures for looking at, and
+// orbit-scenes.spec.js compares the canvas with the reference pictures.
 import { OPENING_CAMERA } from '../../app/js/core/orbit/camera.js';
 import { expect } from './fixtures.js';
 import { canvasBox, checkbox, comboOf, open, panelOf, viewOf } from './orbit-page.js';

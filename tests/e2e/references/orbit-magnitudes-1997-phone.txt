@@ -1,0 +1,39 @@
+1P/Halley | -605.4, 263.2 | left | 13.3333px | #cd853f
+2P/Encke | 253.1, 229.8 | left | 13.3333px | #cd853f
+3D-A/Biela | 349.7, 292.6 | left | 13.3333px | #cd853f
+12P/Pons-Brooks | -606.5, 134.4 | left | 13.3333px | #cd853f
+18D/Perrine-Mrkos | -208.8, 190 | left | 13.3333px | #cd853f
+29P/Schwassmann-Wachmann | -239.6, 297.5 | left | 13.3333px | #cd853f
+67P/Churyumov-Gerasimenko | -78.7, 250.1 | left | 13.3333px | #cd853f
+73P-BT/Schwassmann-Wachmann | 381.2, 171.8 | left | 13.3333px | #cd853f
+96P-B/Machholz | 141.2, 455.7 | left | 13.3333px | #cd853f
+141P-A/Machholz | -134.9, 335.9 | left | 13.3333px | #cd853f
+C/-146 P1 | -36484.6, 35481.7 | left | 13.3333px | #cd853f
+X/1106 C1 | 14880.8, -10037.5 | left | 13.3333px | #cd853f
+C/1860 D1-A (Liais) | 3709.8, 9015.9 | left | 13.3333px | #cd853f
+C/1942 EA (Vaisala) | 2064.4, 289.2 | left | 13.3333px | #cd853f
+C/1947 X1-B (Southern comet) | 3543.8, 834.7 | left | 13.3333px | #cd853f
+D/1993 F2-A (Shoemaker-Levy 9) | 298.3, 354.2 | left | 13.3333px | #cd853f
+C/1995 O1 (Hale-Bopp) | 186.7, 196.3 | left | 13.3333px | #ffffff
+P/1998 VS24 (LINEAR) | 330.3, 328.2 | left | 13.3333px | #cd853f
+C/1999 F1 (Catalina) | -628.5, 6.2 | left | 13.3333px | #cd853f
+P/2004 V5-A (LINEAR-Hill) | 781.2, 572.6 | left | 13.3333px | #cd853f
+C/2013 A1 (SidingSpring) | 188.6, 221.6 | left | 13.3333px | #cd853f
+C/2014 UN271 (Bernardinelli-Bernstein) | 3324.8, 1585.6 | left | 13.3333px | #cd853f
+A/2018 W3 | 1647.5, -1035.5 | left | 13.3333px | #cd853f
+C/2019 E3 (ATLAS) | -2150.6, -1125.1 | left | 13.3333px | #cd853f
+C/2022 E3 (ZTF) | 1411.8, 2064.8 | left | 13.3333px | #cd853f
+C/2023 A3 (Tsuchinshan-ATLAS) | -2198.7, -462.7 | left | 13.3333px | #cd853f
+C/2023 R1-B | 2305.5, -527.8 | left | 13.3333px | #cd853f
+C/2024 G3 (ATLAS) | -431, 3602.4 | left | 13.3333px | #cd853f
+C/2025 A6 (Lemmon) | -1576.4, 473.3 | left | 13.3333px | #cd853f
+A/2025 S2 | -1862.1, 2628.5 | left | 13.3333px | #cd853f
+C/2026 T99 (Parabola Test) | 1869.4, 3418.4 | left | 13.3333px | #cd853f
+1I/`Oumuamua | 128.5, -4587.6 | left | 13.3333px | #cd853f
+2I/Borisov | 6154.6, -8337.5 | left | 13.3333px | #cd853f
+3I/ATLAS | 3626.2, 7391.2 | left | 13.3333px | #cd853f
+C/1995 O1 (Hale-Bopp) | 8, 8 | left | bold 13.3333px | #ffffff
+Magnitude:      -1.66 | 8, 448.5 | left | bold 13.3333px | #ffffff
+Earth Distance:  1.361709 AU | 8, 463.5 | left | bold 13.3333px | #ffffff
+Sun Distance:    0.927509 AU | 8, 478.5 | left | bold 13.3333px | #ffffff
+01 Apr 1997 00:00:00 UT | 350, 478.5 | right | bold 13.3333px | #ffffff

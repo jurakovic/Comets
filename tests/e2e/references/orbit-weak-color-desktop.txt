@@ -1,0 +1,16 @@
+2P/Encke | 691.6, 309.5 | left | 13.3333px | #cd853f
+29P/Schwassmann-Wachmann | 431.5, 330.7 | left | 13.3333px | #ffffff
+67P/Churyumov-Gerasimenko | 594.4, 373 | left | 13.3333px | #cd853f
+73P-BT/Schwassmann-Wachmann | 603.5, 264.2 | left | 13.3333px | #cd853f
+141P-A/Machholz | 567.4, 321.3 | left | 13.3333px | #cd853f
+P/1998 VS24 (LINEAR) | 737.6, 337.1 | left | 13.3333px | #cd853f
+P/2004 V5-A (LINEAR-Hill) | 646.6, 232.3 | left | 13.3333px | #cd853f
+C/2023 R1-B | 543.5, 350.9 | left | 13.3333px | #cd853f
+C/2025 A6 (Lemmon) | 502.5, 403.6 | left | 13.3333px | #cd853f
+A/2025 S2 | 561.5, 242.5 | left | 13.3333px | #cd853f
+C/2026 T99 (Parabola Test) | 617.7, 303.6 | left | 13.3333px | #cd853f
+29P/Schwassmann-Wachmann | 8, 8 | left | bold 13.3333px | #ffffff
+Magnitude:      16.31 | 8, 579 | left | bold 13.3333px | #ffffff
+Earth Distance:  7.255948 AU | 8, 594 | left | bold 13.3333px | #ffffff
+Sun Distance:    6.317823 AU | 8, 609 | left | bold 13.3333px | #ffffff
+18 Oct 2026 00:00:00 UT | 1240, 609 | right | bold 13.3333px | #ffffff

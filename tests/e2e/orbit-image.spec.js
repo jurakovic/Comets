@@ -1,18 +1,7 @@
 // The Orbit viewer's Save image: the picture that shows, in either format, by its buttons and by
 // Ctrl/⌘+S, and the message where there is none.
-import { readFileSync } from 'node:fs';
 import { expect, test } from './fixtures.js';
-import { NOW, open, panelOf, viewOf } from './orbit-page.js';
-
-/**
- * a download: its name and its bytes
- * @param {import('@playwright/test').Page} page
- * @param {() => Promise<void>} save
- */
-async function savedBy(page, save) {
-	const [download] = await Promise.all([page.waitForEvent('download'), save()]);
-	return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()) };
-}
+import { NOW, open, panelOf, savedBy, viewOf } from './orbit-page.js';
 
 /** @param {import('@playwright/test').Page} page @param {string} name */
 const button = (page, name) => panelOf(page, 'Misc.').getByRole('button', { name });
