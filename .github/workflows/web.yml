@@ -51,6 +51,9 @@ jobs:
       - run: npm run test:e2e
       - run: npm run screenshots
         if: always()
+        env:
+          # apart from the browser tests' report, which it would replace
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/screenshots
       - uses: actions/upload-artifact@v6
         if: always()
         with:

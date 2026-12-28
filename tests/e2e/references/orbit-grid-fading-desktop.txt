@@ -1,0 +1,14 @@
+Mercury | 649, 327.7 | left | 13.3333px | #32cd32
+Venus | 690.5, 320.4 | left | 13.3333px | #32cd32
+Earth | 712.9, 316 | left | 13.3333px | #32cd32
+Mars | 654.6, 292.5 | left | 13.3333px | #32cd32
+Jupiter | 417, 243.4 | left | 13.3333px | #32cd32
+Saturn | 1434.5, 360.2 | left | 13.3333px | #32cd32
+Uranus | 1734, 107.7 | left | 13.3333px | #32cd32
+Neptune | 3125.1, 469.9 | left | 13.3333px | #32cd32
+C/2026 T99 (Parabola Test) | 598.8, 289 | left | 13.3333px | #cd853f
+C/2026 T99 (Parabola Test) | 8, 8 | left | bold 13.3333px | #ffffff
+Magnitude:       9.74 | 8, 579 | left | bold 13.3333px | #ffffff
+Earth Distance:  1.478942 AU | 8, 594 | left | bold 13.3333px | #ffffff
+Sun Distance:    0.868895 AU | 8, 609 | left | bold 13.3333px | #ffffff
+18 Oct 2026 00:00:00 UT | 1240, 609 | right | bold 13.3333px | #ffffff

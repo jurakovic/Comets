@@ -5,9 +5,13 @@ import { defineConfig, devices } from '@playwright/test';
 
 const port = 8085;
 const SCREENSHOTS = /screenshots\.spec\.js/;
+/** at the phone's size too, so in one project */
+const SCENES = /orbit-scenes\.spec\.js/;
 
 export default defineConfig({
 	testDir: 'tests/e2e',
+	// the reference pictures and the lists of their texts, one set for every machine
+	snapshotPathTemplate: '{testDir}/references/{arg}{ext}',
 	fullyParallel: true,
 	forbidOnly: Boolean(process.env.CI),
 	retries: 0,
@@ -20,7 +24,7 @@ export default defineConfig({
 	},
 	projects: [
 		{ name: 'desktop', testIgnore: SCREENSHOTS, use: { ...devices['Desktop Chrome'] } },
-		{ name: 'phone', testIgnore: SCREENSHOTS, use: { ...devices['Pixel 7'] } },
+		{ name: 'phone', testIgnore: [SCREENSHOTS, SCENES], use: { ...devices['Pixel 7'] } },
 		// every view, and the states the Database, Ephemeris, Graph, Orbit viewer and Update views
 		// show, in both themes, and the Orbit viewer's canvas alone, for looking at: npm run screenshots
 		{ name: 'screenshots', testMatch: SCREENSHOTS, use: { ...devices['Desktop Chrome'] } }

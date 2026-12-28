@@ -7,4 +7,5 @@ app/**/*.js text eol=lf
 app/**/*.json text eol=lf
 app/**/*.svg text eol=lf
 tests/**/*.js text eol=lf
+tests/e2e/references/*.txt text eol=lf
 *.md text eol=lf

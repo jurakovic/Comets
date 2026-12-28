@@ -1,5 +1,6 @@
 // The Orbit viewer's view for its browser tests: open over the sample collection at the vectors' clock,
-// its parts, and where a comet is on its canvas.
+// its parts, the picture it saves, and where a comet is on its canvas.
+import { readFileSync } from 'node:fs';
 import { SAMPLE } from '../helpers/ephemeris.js';
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
 import { bodiesAt } from '../../app/js/core/orbit/bodies.js';
@@ -40,6 +41,16 @@ export async function open(page, { database = SAMPLE_TEXT, count = 34 } = {}) {
 	await seed(page, { database });
 	await page.goto('./#/orbit');
 	await expect(comboOf(page).getByRole('option')).toHaveCount(count);
+}
+
+/**
+ * a download, such as the picture Save image gives: its name and its bytes
+ * @param {import('@playwright/test').Page} page
+ * @param {() => Promise<void>} save
+ */
+export async function savedBy(page, save) {
+	const [download] = await Promise.all([page.waitForEvent('download'), save()]);
+	return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()) };
 }
 
 /** the bodies at the date the viewer opens at */

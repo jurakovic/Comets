@@ -25,6 +25,7 @@ tests/vectors/           node --test, one file per vector file
 tests/vectors/data/      the test vectors, generated from the desktop sources
 tests/helpers/           vector loading, tolerance assertions, fakes
 tests/e2e/               Playwright, offline (fixtures.js), desktop and phone
+tests/e2e/references/    the Orbit viewer's reference pictures, each with the list of its texts
 tests/serve.js           the repository under /Comets/, as Pages serves it
 tools/spec-vectors/      generates the vectors from the desktop sources
 INTERNALS.md             how the web app's code is built, as it is now
@@ -41,13 +42,14 @@ src/                     the desktop app
 | Types (JSDoc, strict, per layer) | `npm run typecheck` |
 | Unit and vector tests | `npm test` |
 | One test file | `node --test tests/vectors/time.test.js` |
-| Browser tests (desktop and phone Chromium) | `npm run test:e2e` |
+| Browser tests (desktop and phone Chromium), with the Orbit viewer's canvas against its reference pictures | `npm run test:e2e` |
 | The gate: all of the above | `npm run check` |
 | Every view in both themes, over the sample collection, with the Database, Ephemeris, Graph, Orbit viewer and Update views' states, and the Orbit viewer's canvas alone, to `test-results/screenshots/*.png` | `npm run screenshots` |
+| Write the reference pictures that differ again | `npx playwright test --project=desktop orbit-scenes --update-snapshots` |
 | Serve the app at `http://127.0.0.1:8085/Comets/app/` | `npm run serve` |
 | Regenerate the vectors | `tools/spec-vectors/run.sh` |
 
-To look at a UI change, run `npm run screenshots` and open the PNGs; CI uploads the same set as the `comets-screenshots` artifact. Regenerating the vectors needs .NET 8 and libfaketime, which cloud sessions do not have until asked: `apt-get install -y faketime`, then `curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 8.0` and `export PATH=$HOME/.dotnet:$PATH`. A plain run reproduces the committed vectors byte for byte; CI's Spec vectors workflow checks that.
+To look at a UI change, run `npm run screenshots` and open the PNGs; CI uploads the same set as the `comets-screenshots` artifact. The Orbit viewer's reference pictures are ones the user has accepted: write them again only for a change of the picture made on purpose, and tell the user which ones changed, so that they can look at them before merging. Regenerating the vectors needs .NET 8 and libfaketime, which cloud sessions do not have until asked: `apt-get install -y faketime`, then `curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 8.0` and `export PATH=$HOME/.dotnet:$PATH`. A plain run reproduces the committed vectors byte for byte; CI's Spec vectors workflow checks that.
 
 CI (`.github/workflows/`): **Web** runs the gate and the screenshots on `web-app`, `master` and pull requests; **Spec vectors** regenerates the vectors when the generator, the vectors or the desktop engine change. Both run only when their inputs change (`paths`), so docs-only commits trigger neither. The desktop's **Publish** workflow is the user's.
 

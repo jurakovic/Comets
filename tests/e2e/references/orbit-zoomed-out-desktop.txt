@@ -1,0 +1,9 @@
+Jupiter | 619.5, 306.7 | left | 13.3333px | #32cd32
+Saturn | 665.2, 321 | left | 13.3333px | #32cd32
+Uranus | 678.7, 282.8 | left | 13.3333px | #32cd32
+Neptune | 741.3, 335.8 | left | 13.3333px | #32cd32
+C/2026 T99 (Parabola Test) | 8, 8 | left | bold 13.3333px | #ffffff
+Magnitude:       9.74 | 8, 579 | left | bold 13.3333px | #ffffff
+Earth Distance:  1.478942 AU | 8, 594 | left | bold 13.3333px | #ffffff
+Sun Distance:    0.868895 AU | 8, 609 | left | bold 13.3333px | #ffffff
+18 Oct 2026 00:00:00 UT | 1240, 609 | right | bold 13.3333px | #ffffff

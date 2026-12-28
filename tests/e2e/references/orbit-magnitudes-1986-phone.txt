@@ -1,0 +1,39 @@
+1P/Halley | 200, 254.1 | left | 13.3333px | #ffffff
+2P/Encke | 421.8, 288.3 | left | 13.3333px | #cd853f
+3D-A/Biela | 61, 361.9 | left | 13.3333px | #cd853f
+12P/Pons-Brooks | -711.5, 290.1 | left | 13.3333px | #cd853f
+18D/Perrine-Mrkos | 280.9, 281.1 | left | 13.3333px | #cd853f
+29P/Schwassmann-Wachmann | 132.5, 427.3 | left | 13.3333px | #cd853f
+67P/Churyumov-Gerasimenko | -119.5, 340.9 | left | 13.3333px | #cd853f
+73P-BT/Schwassmann-Wachmann | 383.2, 203.3 | left | 13.3333px | #cd853f
+96P-B/Machholz | 219.8, 283.3 | left | 13.3333px | #cd853f
+141P-A/Machholz | -153.8, 331.9 | left | 13.3333px | #cd853f
+C/-146 P1 | -36289.6, 35326.4 | left | 13.3333px | #cd853f
+X/1106 C1 | 14694.2, -9940.8 | left | 13.3333px | #cd853f
+C/1860 D1-A (Liais) | 3471, 8558.1 | left | 13.3333px | #cd853f
+C/1942 EA (Vaisala) | 2029.1, 220.6 | left | 13.3333px | #cd853f
+C/1947 X1-B (Southern comet) | 3045.3, 762.5 | left | 13.3333px | #cd853f
+D/1993 F2-A (Shoemaker-Levy 9) | 662.1, 157.5 | left | 13.3333px | #cd853f
+C/1995 O1 (Hale-Bopp) | 86, 1612.3 | left | 13.3333px | #cd853f
+P/1998 VS24 (LINEAR) | 60.1, 338.2 | left | 13.3333px | #cd853f
+C/1999 F1 (Catalina) | -1062.2, -1267.5 | left | 13.3333px | #cd853f
+P/2004 V5-A (LINEAR-Hill) | -102.7, 502.6 | left | 13.3333px | #cd853f
+C/2013 A1 (SidingSpring) | 57.7, 48.2 | left | 13.3333px | #cd853f
+C/2014 UN271 (Bernardinelli-Bernstein) | 4216, 1505.2 | left | 13.3333px | #cd853f
+A/2018 W3 | 2004.4, -1716.3 | left | 13.3333px | #cd853f
+C/2019 E3 (ATLAS) | -2638.8, -1955.3 | left | 13.3333px | #cd853f
+C/2022 E3 (ZTF) | 1772.4, 2673 | left | 13.3333px | #cd853f
+C/2023 A3 (Tsuchinshan-ATLAS) | -2758.8, -673.8 | left | 13.3333px | #cd853f
+C/2023 R1-B | 2685.2, -649.8 | left | 13.3333px | #cd853f
+C/2024 G3 (ATLAS) | -556.7, 4457.5 | left | 13.3333px | #cd853f
+C/2025 A6 (Lemmon) | -2037.6, 587.3 | left | 13.3333px | #cd853f
+A/2025 S2 | -2440.2, 3054.7 | left | 13.3333px | #cd853f
+C/2026 T99 (Parabola Test) | 2280.2, 4165.3 | left | 13.3333px | #cd853f
+1I/`Oumuamua | 110.7, -7135.3 | left | 13.3333px | #cd853f
+2I/Borisov | 9106.1, -12467.2 | left | 13.3333px | #cd853f
+3I/ATLAS | 4916.4, 10170.1 | left | 13.3333px | #cd853f
+1P/Halley | 8, 8 | left | bold 13.3333px | #ffffff
+Magnitude:       4.49 | 8, 448.5 | left | bold 13.3333px | #ffffff
+Earth Distance:  1.537863 AU | 8, 463.5 | left | bold 13.3333px | #ffffff
+Sun Distance:    0.571789 AU | 8, 478.5 | left | bold 13.3333px | #ffffff
+09 Feb 1986 00:00:00 UT | 350, 478.5 | right | bold 13.3333px | #ffffff

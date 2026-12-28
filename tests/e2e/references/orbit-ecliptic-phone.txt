@@ -1,0 +1,21 @@
+Autumnal equinox | 28.4, 239.4 | left | 11.3333px | #808080
+Winter solstice | 128.1, 318.2 | left | 11.3333px | #808080
+South ecliptic pole | 179, 406.5 | left | 11.3333px | #808080
+Vernal equinox | 344, 268.4 | left | 11.3333px | #808080
+Summer solstice | 215.1, 207.2 | left | 11.3333px | #808080
+North ecliptic pole | 179, 100 | left | 11.3333px | #808080
+Mercury | 167.3, 254.9 | left | 13.3333px | #32cd32
+Venus | 213.4, 255.6 | left | 13.3333px | #32cd32
+Earth | 165.9, 241 | left | 13.3333px | #32cd32
+Mars | 186.2, 229.4 | left | 13.3333px | #32cd32
+Jupiter | 385.7, 257.1 | left | 13.3333px | #32cd32
+Saturn | 453.8, 363.9 | left | 13.3333px | #32cd32
+Uranus | 856.6, 109.1 | left | 13.3333px | #32cd32
+Neptune | 1327.6, 420.7 | left | 13.3333px | #32cd32
+2P/Encke | 308.4, 254.3 | left | 13.3333px | #cd853f
+C/2022 E3 (ZTF) | 166.9, 230.1 | left | 13.3333px | #cd853f
+C/2022 E3 (ZTF) | 8, 8 | left | bold 13.3333px | #ffffff
+Magnitude:       5.43 | 8, 448.5 | left | bold 13.3333px | #ffffff
+Earth Distance:  0.285309 AU | 8, 463.5 | left | bold 13.3333px | #ffffff
+Sun Distance:    1.163183 AU | 8, 478.5 | left | bold 13.3333px | #ffffff
+01 Feb 2023 00:00:00 UT | 350, 478.5 | right | bold 13.3333px | #ffffff
