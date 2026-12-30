@@ -21,7 +21,7 @@
 	--space-2: 8px;
 	--space-3: 12px;
 	--space-4: 16px;
-	--radius: 6px;
+	--radius: 0;
 }
 
 @media (prefers-color-scheme: dark) {

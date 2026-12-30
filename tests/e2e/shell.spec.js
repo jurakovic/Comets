@@ -1,5 +1,5 @@
 // The shell: routes, navigation, views kept between visits, a view that fails to load, and what every
-// view looks like: its width, its font, and fields wide enough for their numbers.
+// view looks like: its width, its font and corners, and fields wide enough for their numbers.
 import { expect, holdFile, SIZES, test, VIEWS } from './fixtures.js';
 
 test('an empty hash opens the Database view', async ({ page }) => {
@@ -114,20 +114,25 @@ test('no view makes the page wider than the window', async ({ page }) => {
 	}
 });
 
-test('every text is in the one font, those of the fields included', async ({ page }) => {
+test('every text is in the one font, those of the fields included, and every corner is square', async ({ page }) => {
 	for (const [key] of VIEWS) {
 		await page.goto(`./#/${key}`);
 		await page.locator(`[data-view="${key}"]`).waitFor();
-		const { font, others } = await page.evaluate(() => {
+		const { font, others, round } = await page.evaluate(() => {
 			/** @param {Element} element */
 			const fontOf = element => { const { fontFamily } = getComputedStyle(element); return fontFamily; };
 			const font = fontOf(document.body);
-			const texts = [...document.body.querySelectorAll('*')].filter(element => element.matches('select, input:is([type="text"], [type="url"])')
+			const all = [...document.body.querySelectorAll('*')];
+			const texts = all.filter(element => element.matches('select, input:is([type="text"], [type="url"])')
 				|| [...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()));
-			return { font, others: texts.filter(element => fontOf(element) !== font).map(element => element.outerHTML) };
+			return {
+				font, others: texts.filter(element => fontOf(element) !== font).map(element => element.outerHTML),
+				round: all.filter(element => getComputedStyle(element).borderRadius !== '0px').map(element => element.outerHTML)
+			};
 		});
 		expect(font).toMatch(/ monospace$/);
 		expect(others, key).toEqual([]);
+		expect(round, key).toEqual([]);
 	}
 });
 
