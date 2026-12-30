@@ -17,7 +17,7 @@
 
 .database-view__header h1 {
 	margin: 0;
-	font-size: 22px;
+	font-size: 19px;
 }
 
 .database-view__tools {
@@ -129,12 +129,8 @@
 	overflow-wrap: anywhere;
 }
 
-.comet-details__number {
-	font-variant-numeric: tabular-nums;
-}
-
 .comet-details__unit {
-	margin-left: var(--space-1);
+	margin-left: 1ch;
 	color: var(--color-muted);
 }
 
@@ -173,7 +169,6 @@
 
 .live-ephemeris__trend {
 	margin-left: var(--space-2);
-	font-size: 12px;
 }
 
 .live-ephemeris__trend--better {

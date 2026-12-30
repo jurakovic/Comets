@@ -1,5 +1,6 @@
-// The shell: routes, navigation, views kept between visits, and a view that fails to load.
-import { expect, holdFile, test, VIEWS } from './fixtures.js';
+// The shell: routes, navigation, views kept between visits, a view that fails to load, and what every
+// view looks like: its width, its font, and fields wide enough for their numbers.
+import { expect, holdFile, SIZES, test, VIEWS } from './fixtures.js';
 
 test('an empty hash opens the Database view', async ({ page }) => {
 	await page.goto('./');
@@ -110,5 +111,60 @@ test('no view makes the page wider than the window', async ({ page }) => {
 			clientWidth: document.documentElement.clientWidth
 		}));
 		expect(scrollWidth, key).toBeLessThanOrEqual(clientWidth);
+	}
+});
+
+test('every text is in the one font, those of the fields included', async ({ page }) => {
+	for (const [key] of VIEWS) {
+		await page.goto(`./#/${key}`);
+		await page.locator(`[data-view="${key}"]`).waitFor();
+		const { font, others } = await page.evaluate(() => {
+			/** @param {Element} element */
+			const fontOf = element => { const { fontFamily } = getComputedStyle(element); return fontFamily; };
+			const font = fontOf(document.body);
+			const texts = [...document.body.querySelectorAll('*')].filter(element => element.matches('select, input:is([type="text"], [type="url"])')
+				|| [...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()));
+			return { font, others: texts.filter(element => fontOf(element) !== font).map(element => element.outerHTML) };
+		});
+		expect(font).toMatch(/ monospace$/);
+		expect(others, key).toEqual([]);
+	}
+});
+
+test('the number fields and the date editor show their longest texts whole', async ({ page }) => {
+	/** a field narrower than its text scrolls it @param {import('@playwright/test').Locator} field */
+	const showsWhole = async field => expect(await field.evaluate(input => input.scrollWidth <= input.clientWidth), String(field)).toBe(true);
+	/** each view's fields, with a number as long as they take @type {Record<string, Array<[string, string]>>} */
+	const fields = {
+		settings: [['Update interval in days', '99'], ['Latitude', '89.123456'], ['Longitude', '179.123456']],
+		ephemeris: [['Days', '3652'], ['Hours', '23'], ['Max Sun distance', '9.99'], ['Min magnitude', '-19.99']],
+		graph: [['Minimum', '-19.99'], ['Maximum', '-10.99']],
+		orbit: [['Distance from Earth ≤', '99.99'], ['Magnitude ≤', '-19.99'], ['Extent', '150']]
+	};
+	for (const [key, entries] of Object.entries(fields)) {
+		await page.goto(`./#/${key}`);
+		const view = page.locator(`[data-view="${key}"]`);
+		for (const [name, text] of entries) {
+			const field = view.getByRole('textbox', { name });
+			await field.fill(text);
+			await expect(field).toHaveValue(text);
+			await showsWhole(field);
+		}
+	}
+	await page.goto('./#/ephemeris');
+	await page.getByRole('group', { name: 'Start', exact: true }).getByRole('button').first().click();
+	const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+	await editor.getByRole('textbox', { name: 'JD' }).fill('2341973.12345');
+	await expect(editor.getByRole('textbox', { name: 'Year' })).toHaveValue('1700');
+	for (const field of await editor.getByRole('textbox').all()) await showsWhole(field);
+});
+
+test('at a phone\'s width the forms fit without scrolling sideways', async ({ page }) => {
+	await page.setViewportSize(SIZES.phone);
+	for (const key of ['ephemeris', 'graph']) {
+		await page.goto(`./#/${key}`);
+		const panel = page.locator(`[data-view="${key}"]`).getByRole('tabpanel');
+		await expect(panel.getByRole('button', { name: 'Calculate' })).toBeVisible();
+		expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth), key).toBe(true);
 	}
 });

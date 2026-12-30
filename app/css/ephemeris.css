@@ -10,7 +10,7 @@
 
 .ephemeris-view h1 {
 	margin: 0;
-	font-size: 22px;
+	font-size: 19px;
 }
 
 .ephemeris-form__part-label {
@@ -20,7 +20,7 @@
 }
 
 .ephemeris-form__part {
-	width: 6ch;
+	width: 7ch;
 }
 
 .ephemeris-form__times {
@@ -44,7 +44,8 @@
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius);
 	background: var(--color-surface);
-	font: 13px/1.4 var(--font-mono);
+	font: inherit;
+	line-height: 1.4;
 	tab-size: 8;
 	white-space: pre;
 }
@@ -60,5 +61,12 @@
 
 	.ephemeris-view__text {
 		max-height: 70vh;
+	}
+}
+
+/* too narrow for two columns of the output data's names */
+@media (width < 420px) {
+	.ephemeris-form__columns {
+		grid-template-columns: max-content;
 	}
 }

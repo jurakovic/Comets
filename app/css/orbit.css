@@ -18,7 +18,7 @@
 
 .orbit-view__header h1 {
 	margin: 0;
-	font-size: 22px;
+	font-size: 19px;
 }
 
 .orbit-view__tools {
@@ -155,7 +155,7 @@
 .find-comet {
 	position: fixed;
 	box-sizing: border-box;
-	width: min(320px, calc(100vw - 2 * var(--space-4)));
+	width: min(368px, calc(100vw - 2 * var(--space-4)));
 	max-height: calc(100dvh - 14px);
 	margin: 0;
 	padding: var(--space-3);
@@ -184,7 +184,7 @@
 
 .find-comet__title {
 	margin: 0;
-	font-size: 16px;
+	font-size: 14px;
 }
 
 /* the part that gives way in a low window */

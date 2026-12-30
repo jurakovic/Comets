@@ -127,10 +127,9 @@ test('the texts show over the scene, each at its place in its font and colour, t
 		const { orbit } = /** @type {any} */ (window);
 		const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector('#probe canvas[aria-hidden]'));
 		const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
-		const style = getComputedStyle(document.documentElement);
-		const [names, info] = ['--font-ui', '--font-mono'].map(name => style.getPropertyValue(name));
+		const family = getComputedStyle(document.documentElement).getPropertyValue('--font-ui');
 		// 10 and 8.5 points in CSS pixels
-		const fonts = { name: `${40 / 3}px ${names}`, axis: `${34 / 3}px ${names}`, info: `bold ${40 / 3}px ${info}` };
+		const fonts = { name: `${40 / 3}px ${family}`, axis: `${34 / 3}px ${family}`, info: `bold ${40 / 3}px ${family}` };
 		const read = () => context.getImageData(0, 0, canvas.width, canvas.height).data;
 		/** the box around what is painted, CSS pixels, and the colour of its fullest pixel */
 		const painted = () => {

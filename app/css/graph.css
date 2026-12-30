@@ -11,7 +11,7 @@
 
 .graph-view h1 {
 	margin: 0;
-	font-size: 22px;
+	font-size: 19px;
 }
 
 .graph-form__types {
@@ -89,7 +89,6 @@
 	background: var(--color-bg);
 	color: var(--color-text);
 	box-shadow: var(--shadow);
-	font-size: 0.85rem;
 	white-space: nowrap;
 	pointer-events: none;
 }

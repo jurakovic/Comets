@@ -1,6 +1,6 @@
 /* The Help view: the controls and About. */
 .help-view {
-	max-width: 760px;
+	max-width: 820px;
 }
 
 .help-view h2 {
@@ -31,8 +31,7 @@
 	border: 1px solid var(--color-border);
 	border-radius: 4px;
 	background: var(--color-surface);
-	font-family: var(--font-mono);
-	font-size: 13px;
+	font: inherit;
 	white-space: nowrap;
 }
 

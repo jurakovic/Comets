@@ -39,7 +39,7 @@ const OFFSET = 12;
 function themeOf(element) {
 	const style = getComputedStyle(element);
 	const value = (/** @type {string} */ name) => style.getPropertyValue(name).trim();
-	return Object.freeze({ background: value('--color-graph-bg'), text: value('--color-graph-text'), font: value('--font-ui') || 'sans-serif' });
+	return Object.freeze({ background: value('--color-graph-bg'), text: value('--color-graph-text'), font: value('--font-ui') || 'monospace' });
 }
 
 /**

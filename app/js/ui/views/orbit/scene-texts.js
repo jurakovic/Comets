@@ -6,14 +6,12 @@
 /** a font for each kind of text, as a Canvas 2D takes it @typedef {Readonly<Record<SceneText['font'], string>>} SceneFonts */
 
 /**
- * the texts' fonts, of the page's families, which are the same in both themes
+ * the texts' fonts, of the page's family, which is the same in both themes
  * @returns {SceneFonts}
  */
 export function sceneFonts() {
-	const style = getComputedStyle(document.documentElement);
-	const names = style.getPropertyValue('--font-ui').trim() || 'sans-serif';
-	const info = style.getPropertyValue('--font-mono').trim() || 'monospace';
-	return Object.freeze({ name: `10pt ${names}`, axis: `8.5pt ${names}`, info: `bold 10pt ${info}` });
+	const family = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() || 'monospace';
+	return Object.freeze({ name: `10pt ${family}`, axis: `8.5pt ${family}`, info: `bold 10pt ${family}` });
 }
 
 /**

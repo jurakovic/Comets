@@ -103,7 +103,6 @@ a.button {
 	background: var(--color-bg);
 	color: var(--color-text);
 	font: inherit;
-	font-variant-numeric: tabular-nums;
 }
 
 .text-field {
@@ -127,7 +126,6 @@ a.button {
 	background: var(--color-bg);
 	color: var(--color-text);
 	cursor: pointer;
-	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
 
@@ -161,7 +159,7 @@ a.button {
 
 .date-editor__title {
 	margin: 0 0 var(--space-3);
-	font-size: 16px;
+	font-size: 14px;
 }
 
 .date-editor__grid {
@@ -189,7 +187,6 @@ a.button {
 	display: flex;
 	flex-direction: column;
 	color: var(--color-muted);
-	font-size: 12px;
 	text-align: center;
 }
 
@@ -208,7 +205,7 @@ a.button {
 
 .date-editor__local {
 	width: 100%;
-	max-width: 22ch;
+	max-width: 23ch;
 	color: var(--color-muted);
 }
 
@@ -239,7 +236,7 @@ a.button {
 
 .filters-panel__row {
 	display: grid;
-	grid-template-columns: auto minmax(0, 15rem) minmax(0, 10rem) minmax(0, 14rem) 3rem auto;
+	grid-template-columns: auto minmax(0, 17.5rem) minmax(0, 10.5rem) minmax(0, 14rem) 3rem auto;
 	justify-content: start;
 	align-items: center;
 	gap: var(--space-1) var(--space-2);
@@ -390,7 +387,7 @@ a.button {
 
 .filter-dialog__title {
 	margin: 0;
-	font-size: 18px;
+	font-size: 16px;
 }
 
 /* result tabs: the list, which scrolls sideways when the titles do not fit, over the selected
@@ -412,7 +409,7 @@ a.button {
 
 .result-tabs__tab {
 	flex: none;
-	max-width: 24rem;
+	max-width: 26rem;
 	padding: var(--space-2) var(--space-3);
 	overflow: hidden;
 	border: 1px solid transparent;
@@ -482,7 +479,7 @@ a.button {
 }
 
 .checked-number__field {
-	width: 7ch;
+	width: 9ch;
 	text-align: right;
 }
 

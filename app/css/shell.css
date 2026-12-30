@@ -22,7 +22,8 @@ body {
 	grid-template-rows: auto 1fr auto;
 	background: var(--color-bg);
 	color: var(--color-text);
-	font: 15px/1.4 var(--font-ui);
+	/* lines of 21px */
+	font: 13px/calc(21 / 13) var(--font-ui);
 }
 
 .shell-header {
@@ -96,7 +97,7 @@ body {
 	border-top: 1px solid var(--color-border);
 	background: var(--color-surface);
 	color: var(--color-muted);
-	font-size: 13px;
+	line-height: 1.4;
 }
 
 .shell-status__bar {
@@ -131,6 +132,11 @@ body {
 
 button {
 	font: inherit;
+}
+
+/* as high as the fields and buttons beside it: browsers set its line's height by the font alone */
+select {
+	min-height: calc(21px + 2 * var(--space-1) + 2px);
 }
 
 .shell-status__cancel,
