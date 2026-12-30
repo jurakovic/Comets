@@ -1,6 +1,6 @@
 /* The shared components: menus and the sort menu, buttons, number and text fields, the date picker
-   and its editor, the filters panel, the comet picker, the Filter dialog, the result tabs, the
-   calculation tabs, the checkbox and the number with one, and the calculation form. */
+   and its editor, a modal dialog's title, the filters panel, the comet picker, the Filter dialog, the
+   result tabs, the calculation tabs, the checkbox and the number with one, and the calculation form. */
 .menu {
 	display: inline-block;
 }
@@ -145,6 +145,15 @@ a.button {
 
 .date-picker__presets .menu__button::after {
 	content: "▾" / "";
+}
+
+/* the title of a modal dialog, or a question's text, by which the mouse or a pen moves the dialog; a
+   pen would scroll the dialog instead */
+@media (width >= 720px) {
+	.modal-title {
+		cursor: move;
+		touch-action: pinch-zoom;
+	}
 }
 
 .date-editor {

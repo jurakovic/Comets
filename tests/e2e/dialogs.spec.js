@@ -1,6 +1,6 @@
 // What every modal dialog does by the pointer: a press outside closes the one on top as Esc does, and
-// nothing under it takes the press. On the Database view's question, the Update dialog, the import
-// result browser and the date editor.
+// nothing under it takes the press; its title moves it, inside the window. On the Database view's question,
+// the Update dialog, the import result browser and the date editor.
 import { readFileSync } from 'node:fs';
 import { expect, seed, test } from './fixtures.js';
 
@@ -217,4 +217,184 @@ test('a text selected and let go outside leaves the dialog open, and so does a p
 	await page.mouse.click(x + 2, y + 2);
 	await expect(dialog).toBeVisible();
 	await expect(page).toHaveURL(/#\/update$/);
+});
+
+/**
+ * the dialogs, each with what opens it
+ * @type {Array<[string, (page: Page) => Promise<Locator>]>}
+ */
+const DIALOGS = [
+	['the Update dialog', async page => { await page.goto('./#/update'); return updateOf(page); }],
+	['the import result browser', async page => { await openBrowser(page); return browserOf(page); }],
+	['the date editor', async page => { await openEditor(page); return editorOf(page); }],
+	['a question', async page => {
+		await seed(page, { database: SAMPLE });
+		await page.locator('[data-view="database"]').getByRole('button', { name: 'Delete' }).click();
+		return page.getByRole('alertdialog');
+	}]
+];
+
+/** a dialog's title, which moves it; a question's is its text @param {Locator} dialog */
+const titleOf = dialog => dialog.locator('.modal-title');
+
+/**
+ * drags a dialog by its title with the mouse, some CSS pixels to the right and down
+ * @param {Locator} dialog
+ * @param {number} dx
+ * @param {number} dy
+ */
+async function drag(dialog, dx, dy) {
+	const { mouse } = dialog.page();
+	const { x, y } = await middleOf(titleOf(dialog));
+	await mouse.move(x, y);
+	await mouse.down();
+	await mouse.move(x + dx / 2, y + dy / 2);
+	await mouse.move(x + dx, y + dy);
+	await mouse.up();
+}
+
+/**
+ * expects a dialog at a place, within the rounding of the browser's layout, and as large as it was
+ * @param {Locator} dialog
+ * @param {{ x: number, y: number, width: number, height: number }} expected
+ */
+async function expectAt(dialog, expected) {
+	const box = await boxOf(dialog);
+	for (const side of /** @type {const} */ (['x', 'y', 'width', 'height'])) expect(box[side], side).toBeCloseTo(expected[side], 1);
+}
+
+test.describe('in a window with room, the title moves a dialog', () => {
+	const ROOM = { width: 1100, height: 800 };
+	test.beforeEach(({ page }) => page.setViewportSize(ROOM));
+
+	for (const [name, open] of DIALOGS) {
+		test(`${name}, wholly in the window, with the focus left where it is; a double click there puts it back`, async ({ page }) => {
+			const dialog = await open(page);
+			await expect(dialog).toBeVisible();
+			const own = await boxOf(dialog);
+			const focus = await page.evaluateHandle(() => document.activeElement);
+			await drag(dialog, 60, -30);
+			await expectAt(dialog, { ...own, x: own.x + 60, y: own.y - 30 });
+			await drag(dialog, -10, 20);
+			await expectAt(dialog, { ...own, x: own.x + 50, y: own.y - 10 });
+			// further than the window goes, where the mouse button is let go outside the dialog
+			await drag(dialog, 3000, 3000);
+			await expectAt(dialog, { ...own, x: ROOM.width - own.width, y: ROOM.height - own.height });
+			await drag(dialog, -3000, -3000);
+			await expectAt(dialog, { ...own, x: 0, y: 0 });
+			expect(await focus.evaluate(element => element === document.activeElement)).toBe(true);
+			expect(await page.evaluate(() => String(getSelection()))).toBe('');
+			await titleOf(dialog).dblclick();
+			await expectAt(dialog, own);
+			await expect(dialog).toBeVisible();
+		});
+	}
+
+	test('and a press on it that hardly moves is a click; a click and a drag soon after it move it all the same', async ({ page }) => {
+		await page.goto('./#/update');
+		const dialog = updateOf(page);
+		const own = await boxOf(dialog);
+		await drag(dialog, 2, -3);
+		await expectAt(dialog, own);
+		const { x, y } = await middleOf(titleOf(dialog));
+		await page.mouse.click(x, y);
+		await page.mouse.down({ clickCount: 2 });
+		await page.mouse.move(x + 40, y + 30);
+		await page.mouse.up({ clickCount: 2 });
+		await expectAt(dialog, { ...own, x: own.x + 40, y: own.y + 30 });
+	});
+
+	test('a menu open in the dialog closes as it is moved', async ({ page }) => {
+		await openEditor(page);
+		const own = await boxOf(editorOf(page));
+		await editorOf(page).locator('.menu__button').click();
+		await expect(editorOf(page).getByRole('menu')).toBeVisible();
+		const { x, y } = await middleOf(titleOf(editorOf(page)));
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x + 40, y + 30);
+		await expect(editorOf(page).getByRole('menu')).toBeHidden();
+		await page.mouse.up();
+		await expectAt(editorOf(page), { ...own, x: own.x + 40, y: own.y + 30 });
+	});
+
+	test('a control in the title is itself', async ({ page }) => {
+		await page.goto('./#/help');
+		await page.locator('[data-view="help"]').waitFor();
+		await page.evaluate(async () => {
+			const { openModal } = await import(new URL('js/ui/components/modal.js', location.href).href);
+			const dialog = document.createElement('dialog');
+			dialog.setAttribute('aria-labelledby', 'probe-title');
+			dialog.innerHTML = '<h2 id="probe-title" style="width: 400px">Probe <button type="button">Copy</button></h2>';
+			openModal(dialog);
+		});
+		const dialog = page.getByRole('dialog', { name: 'Probe' });
+		const own = await boxOf(dialog);
+		const { x, y } = await middleOf(dialog.getByRole('button', { name: 'Copy' }));
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x + 60, y + 60);
+		await page.mouse.up();
+		await expectAt(dialog, own);
+		await dialog.getByRole('button', { name: 'Copy' }).dblclick();
+		await expect(dialog.getByRole('button', { name: 'Copy' })).toBeFocused();
+		await drag(dialog, 60, 60);
+		await expectAt(dialog, { ...own, x: own.x + 60, y: own.y + 60 });
+	});
+
+	test('in a smaller window, and as it grows, a moved dialog stays wholly in the window', async ({ page }) => {
+		await seed(page, { settings: { downloadUrl: 'no address' } });
+		await page.goto('./#/update');
+		const dialog = updateOf(page);
+		await drag(dialog, 3000, 3000);
+		const moved = await boxOf(dialog);
+		/** how far its right and bottom edges are from the window's */
+		const gaps = async () => {
+			const { x, y, width, height } = await boxOf(dialog);
+			const window = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+			return [window.width - x - width, window.height - y - height].map(Math.round);
+		};
+		await page.setViewportSize({ width: 800, height: 600 });
+		await expect.poll(gaps).toEqual([0, 0]);
+		await expectAt(dialog, { ...moved, x: 800 - moved.width, y: 600 - moved.height });
+		// the message under the download makes it higher
+		await dialog.getByRole('button', { name: 'Download' }).click();
+		await expect(dialog.getByRole('alert')).toBeVisible();
+		await expect.poll(gaps).toEqual([0, 0]);
+		expect((await boxOf(dialog)).height).toBeGreaterThan(moved.height);
+	});
+
+	test('a window with no room puts it at its own place, where its title doesn\'t move it, until there is room again', async ({ page }) => {
+		await page.goto('./#/update');
+		const dialog = updateOf(page);
+		await drag(dialog, -3000, -3000);
+		await expect.poll(async () => (await boxOf(dialog)).x).toBe(0);
+		await page.setViewportSize({ width: 719, height: 800 });
+		await expect.poll(async () => (await boxOf(dialog)).x).toBeGreaterThan(0);
+		const own = await boxOf(dialog);
+		expect(own.x).toBeCloseTo((719 - own.width) / 2, 0);
+		expect(own.y).toBeCloseTo((800 - own.height) / 2, 0);
+		await drag(dialog, 20, 20);
+		await expectAt(dialog, own);
+		await page.setViewportSize({ width: 720, height: 800 });
+		await expect.poll(async () => { const { x, y } = await boxOf(dialog); return [x, y]; }).toEqual([0, 0]);
+	});
+
+	test('a pen moves it as the mouse does, and a finger doesn\'t', async ({ page }) => {
+		await page.goto('./#/update');
+		const dialog = updateOf(page);
+		const own = await boxOf(dialog);
+		const { x, y } = await middleOf(titleOf(dialog));
+		const session = await page.context().newCDPSession(page);
+		const to = { x: x + 40, y: y + 30 };
+		await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+		await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+		await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+		await expectAt(dialog, own);
+		const pen = /** @type {const} */ ({ button: 'left', pointerType: 'pen' });
+		await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, ...pen, buttons: 1, clickCount: 1 });
+		await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...to, ...pen, buttons: 1 });
+		await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...to, ...pen, clickCount: 1 });
+		await expectAt(dialog, { ...own, x: own.x + 40, y: own.y + 30 });
+	});
 });

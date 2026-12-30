@@ -42,17 +42,15 @@ export function openFind({ comets, selected, canvas, onSelect }) {
 		onSelect(list.selected());
 	});
 
-	function place() {
+	// in the window as it is then: its size may change while the dialog is open, as when a phone is turned
+	function home() {
 		const { left, top } = canvas.getBoundingClientRect();
 		const lowest = innerHeight - MARGIN - dialog.getBoundingClientRect().height;
-		dialog.style.left = `${Math.max(left, 0) + MARGIN}px`;
-		dialog.style.top = `${Math.max(MARGIN, Math.min(Math.max(top, 0) + MARGIN, lowest))}px`;
+		dialog.style.marginLeft = `${Math.max(left, 0) + MARGIN}px`;
+		dialog.style.marginTop = `${Math.max(MARGIN, Math.min(Math.max(top, 0) + MARGIN, lowest))}px`;
 	}
 
-	const close = openModal(dialog, { onClose: () => removeEventListener('resize', place) });
-	// the window's size may change while it is open, as when a phone is turned
-	addEventListener('resize', place);
-	place();
+	const close = openModal(dialog, { home });
 	// once it is laid out, so that the comet selected is scrolled to
 	list.show(comets, selected ? comets.indexOf(selected) : -1);
 	return close;
