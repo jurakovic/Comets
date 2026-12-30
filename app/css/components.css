@@ -77,8 +77,12 @@ a.button {
 
 .menu__item:hover,
 .menu__item:focus-visible {
-	outline: none;
 	background: var(--color-surface);
+}
+
+/* within the menu, which would cut it off at its edges */
+.menu__item:focus-visible {
+	outline-offset: -2px;
 }
 
 .menu__item[aria-checked="true"]::before {

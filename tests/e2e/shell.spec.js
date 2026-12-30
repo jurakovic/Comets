@@ -1,5 +1,6 @@
 // The shell: routes, navigation, views kept between visits, a view that fails to load, and what every
-// view looks like: its width, its font and corners, and fields wide enough for their numbers.
+// view looks like: its width, its font and corners, fields wide enough for their numbers, and how the
+// focus shows.
 import { expect, holdFile, SIZES, test, VIEWS } from './fixtures.js';
 
 test('an empty hash opens the Database view', async ({ page }) => {
@@ -172,4 +173,59 @@ test('at a phone\'s width the forms fit without scrolling sideways', async ({ pa
 		await expect(panel.getByRole('button', { name: 'Calculate' })).toBeVisible();
 		expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth), key).toBe(true);
 	}
+});
+
+test('fields and selects show the focus by their border, clicked or tabbed to; the rest by a ring, for the keyboard only', async ({ page }) => {
+	// the light theme's --color-accent and --color-border
+	const [accent, border] = ['rgb(37, 99, 201)', 'rgb(212, 216, 223)'];
+	/** the focused control's ring and its border's colour @param {import('@playwright/test').Locator} control */
+	const focusOf = async control => {
+		await expect(control).toBeFocused();
+		return control.evaluate(element => {
+			const { outlineStyle, outlineWidth, outlineColor, borderTopColor } = getComputedStyle(element);
+			return { ring: outlineStyle === 'none' ? null : `${outlineWidth} ${outlineColor}`, border: borderTopColor };
+		});
+	};
+	const byBorder = { ring: null, border: accent };
+	const byRing = { ring: `2px ${accent}`, border };
+
+	await page.goto('./#/settings');
+	const view = page.locator('[data-view="settings"]');
+	const hemisphere = view.getByRole('combobox', { name: 'Longitude hemisphere' });
+	await hemisphere.click();
+	expect(await focusOf(hemisphere)).toEqual(byBorder);
+	// closes the list the click opened
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Tab');
+	const button = view.getByRole('button', { name: 'Use my location' });
+	expect(await focusOf(button)).toEqual(byRing);
+	await page.keyboard.press('Shift+Tab');
+	expect(await focusOf(hemisphere)).toEqual(byBorder);
+	await page.keyboard.press('Shift+Tab');
+	const longitude = view.getByRole('textbox', { name: 'Longitude' });
+	expect(await focusOf(longitude)).toEqual(byBorder);
+	const name = view.getByRole('textbox', { name: 'Name' });
+	await name.click();
+	expect(await focusOf(name)).toEqual(byBorder);
+	const restore = view.getByRole('button', { name: 'Restore default' });
+	await restore.click();
+	expect((await focusOf(restore)).ring).toBeNull();
+
+	// a field in error too, which has a border colour of its own
+	const interval = view.getByRole('textbox', { name: 'Update interval in days' });
+	await interval.fill('');
+	await expect(interval).toHaveAttribute('aria-invalid', 'true');
+	expect(await focusOf(interval)).toEqual(byBorder);
+
+	// the ring stays where the browser sets every border's colour itself
+	await page.emulateMedia({ forcedColors: 'active' });
+	expect((await focusOf(interval)).ring).not.toBeNull();
+	await hemisphere.click();
+	expect((await focusOf(hemisphere)).ring).not.toBeNull();
+	await page.emulateMedia({ forcedColors: 'none' });
+
+	await page.goto('./#/database');
+	await page.getByRole('button', { name: 'Sort by' }).press('Enter');
+	const entry = page.getByRole('menu').locator(':focus');
+	expect((await focusOf(entry)).ring).toBe(byRing.ring);
 });

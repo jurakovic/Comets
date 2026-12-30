@@ -238,3 +238,14 @@ select {
 	outline: 2px solid var(--color-accent);
 	outline-offset: 2px;
 }
+
+/* a field or a <select> shows the focus by its own border, in place of the ring, which browsers show
+   on them after a click too; forced colours give a border no colour of its own, so there the ring
+   stays */
+@media (forced-colors: none) {
+	input:is(.text-field, .number-field):focus,
+	select:focus {
+		border-color: var(--color-accent);
+		outline: none;
+	}
+}
