@@ -12,7 +12,7 @@ The desktop app is the reference for behaviour: web work does not change `src/`.
 app/                     the web app, served as is (Pages: /Comets/app/)
   index.html, css/
   js/main.js             composition root: the only module that knows every layer
-  js/lib/                generic helpers (store, queue, rpc, math)
+  js/lib/                generic helpers (store, queue, rpc, json, math)
   js/core/               domain and engine: pure, DOM-free, deterministic
                          (time, format, comets, astro, formats, ephemeris, graph, orbit, input;
                          jobs.js, validation.js)

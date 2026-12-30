@@ -135,7 +135,7 @@ export function editDate({ value, local, presets, signal }) {
 
 		show();
 		// Esc closes the dialog natively, or by the Esc command over a question, and a press outside does too
-		const close = openModal(dialog, { onClose: () => resolve(result) });
+		const close = openModal(dialog, { remember: 'date-editor', onClose: () => resolve(result) });
 		signal.addEventListener('abort', close);
 		ok.focus();
 	});

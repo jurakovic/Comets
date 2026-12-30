@@ -1,6 +1,7 @@
 // What every modal dialog does by the pointer: a press outside closes the one on top as Esc does, and
-// nothing under it takes the press; its title moves it, inside the window. On the Database view's question,
-// the Update dialog, the import result browser and the date editor.
+// nothing under it takes the press; its title moves it, inside the window, and some are left where they
+// are for the next time. On the Database view's question, the Update dialog, the import result browser and
+// the date editor.
 import { readFileSync } from 'node:fs';
 import { expect, seed, test } from './fixtures.js';
 
@@ -238,20 +239,26 @@ const DIALOGS = [
 const titleOf = dialog => dialog.locator('.modal-title');
 
 /**
- * drags a dialog by its title with the mouse, some CSS pixels to the right and down
+ * drags a dialog by its title with the mouse, some CSS pixels to the right and down, or as many of them as
+ * the pointer has in the window
  * @param {Locator} dialog
  * @param {number} dx
  * @param {number} dy
  */
 async function drag(dialog, dx, dy) {
 	const { mouse } = dialog.page();
-	const { x, y } = await middleOf(titleOf(dialog));
-	await mouse.move(x, y);
+	const { width, height } = dialog.page().viewportSize() ?? { width: 0, height: 0 };
+	const from = await middleOf(titleOf(dialog));
+	const to = { x: Math.max(1, Math.min(from.x + dx, width - 2)), y: Math.max(1, Math.min(from.y + dy, height - 2)) };
+	await mouse.move(from.x, from.y);
 	await mouse.down();
-	await mouse.move(x + dx / 2, y + dy / 2);
-	await mouse.move(x + dx, y + dy);
+	await mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2);
+	await mouse.move(to.x, to.y);
 	await mouse.up();
 }
+
+/** further than any window goes, CSS pixels */
+const FAR = 3000;
 
 /**
  * expects a dialog at a place, within the rounding of the browser's layout, and as large as it was
@@ -277,10 +284,9 @@ test.describe('in a window with room, the title moves a dialog', () => {
 			await expectAt(dialog, { ...own, x: own.x + 60, y: own.y - 30 });
 			await drag(dialog, -10, 20);
 			await expectAt(dialog, { ...own, x: own.x + 50, y: own.y - 10 });
-			// further than the window goes, where the mouse button is let go outside the dialog
-			await drag(dialog, 3000, 3000);
+			await drag(dialog, FAR, FAR);
 			await expectAt(dialog, { ...own, x: ROOM.width - own.width, y: ROOM.height - own.height });
-			await drag(dialog, -3000, -3000);
+			await drag(dialog, -FAR, -FAR);
 			await expectAt(dialog, { ...own, x: 0, y: 0 });
 			expect(await focus.evaluate(element => element === document.activeElement)).toBe(true);
 			expect(await page.evaluate(() => String(getSelection()))).toBe('');
@@ -302,6 +308,23 @@ test.describe('in a window with room, the title moves a dialog', () => {
 		await page.mouse.move(x + 40, y + 30);
 		await page.mouse.up({ clickCount: 2 });
 		await expectAt(dialog, { ...own, x: own.x + 40, y: own.y + 30 });
+	});
+
+	test('and goes on doing so with the pointer outside the window, where letting go of it doesn\'t close the dialog', async ({ page }) => {
+		await page.goto('./#/update');
+		const dialog = updateOf(page);
+		const own = await boxOf(dialog);
+		const { x, y } = await middleOf(titleOf(dialog));
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x + FAR, y + 10);
+		await expectAt(dialog, { ...own, x: ROOM.width - own.width, y: own.y + 10 });
+		await page.mouse.move(x - 40, y - FAR);
+		await expectAt(dialog, { ...own, x: own.x - 40, y: 0 });
+		await page.mouse.up();
+		await page.mouse.move(x, y);
+		await expect(dialog).toBeVisible();
+		await expectAt(dialog, { ...own, x: own.x - 40, y: 0 });
 	});
 
 	test('a menu open in the dialog closes as it is moved', async ({ page }) => {
@@ -346,7 +369,7 @@ test.describe('in a window with room, the title moves a dialog', () => {
 		await seed(page, { settings: { downloadUrl: 'no address' } });
 		await page.goto('./#/update');
 		const dialog = updateOf(page);
-		await drag(dialog, 3000, 3000);
+		await drag(dialog, FAR, FAR);
 		const moved = await boxOf(dialog);
 		/** how far its right and bottom edges are from the window's */
 		const gaps = async () => {
@@ -367,7 +390,7 @@ test.describe('in a window with room, the title moves a dialog', () => {
 	test('a window with no room puts it at its own place, where its title doesn\'t move it, until there is room again', async ({ page }) => {
 		await page.goto('./#/update');
 		const dialog = updateOf(page);
-		await drag(dialog, -3000, -3000);
+		await drag(dialog, -FAR, -FAR);
 		await expect.poll(async () => (await boxOf(dialog)).x).toBe(0);
 		await page.setViewportSize({ width: 719, height: 800 });
 		await expect.poll(async () => (await boxOf(dialog)).x).toBeGreaterThan(0);
@@ -396,5 +419,99 @@ test.describe('in a window with room, the title moves a dialog', () => {
 		await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...to, ...pen, buttons: 1 });
 		await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...to, ...pen, clickCount: 1 });
 		await expectAt(dialog, { ...own, x: own.x + 40, y: own.y + 30 });
+	});
+});
+
+test.describe('where a dialog was left', () => {
+	test.beforeEach(({ page }) => page.setViewportSize({ width: 1100, height: 800 }));
+
+	/** what is stored of it (INTERNALS.md, Storage) @param {Page} page */
+	const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('comets.ui') ?? 'null'));
+
+	for (const [name, open] of DIALOGS.slice(0, 3)) {
+		test(`is where ${name} opens again, after a reload too, until a double click on its title`, async ({ page }) => {
+			let dialog = await open(page);
+			await expect(dialog).toBeVisible();
+			const own = await boxOf(dialog);
+			await drag(dialog, 70, -40);
+			const moved = { ...own, x: own.x + 70, y: own.y - 40 };
+			await page.keyboard.press('Escape');
+			await expect(dialog).toBeHidden();
+			dialog = await open(page);
+			await expect(dialog).toBeVisible();
+			await expectAt(dialog, moved);
+			await page.reload();
+			dialog = await open(page);
+			await expect(dialog).toBeVisible();
+			await expectAt(dialog, moved);
+			const { dialogs } = await stored(page);
+			expect(Object.values(dialogs)).toEqual([{ left: expect.closeTo(moved.x / 1100, 3), top: expect.closeTo(moved.y / 800, 3) }]);
+
+			await titleOf(dialog).dblclick();
+			await expectAt(dialog, own);
+			expect(await stored(page)).toEqual({ dialogs: {} });
+			await page.reload();
+			dialog = await open(page);
+			await expect(dialog).toBeVisible();
+			await expectAt(dialog, own);
+		});
+	}
+
+	test('is one for every date editor, and its own for each other dialog', async ({ page }) => {
+		await openBrowser(page);
+		await browserOf(page).locator('.live-ephemeris .date-picker__button').click();
+		const own = await boxOf(editorOf(page));
+		await drag(editorOf(page), 100, 100);
+		await page.keyboard.press('Escape');
+		await expect(editorOf(page)).toHaveCount(0);
+		const browser = await boxOf(browserOf(page));
+		expect(browser.x + browser.width / 2).toBeCloseTo(1100 / 2, 0);
+		await page.keyboard.press('Escape');
+		await expect(browserOf(page)).toHaveCount(0);
+		await openEditor(page);
+		await expectAt(editorOf(page), { ...own, x: own.x + 100, y: own.y + 100 });
+	});
+
+	test('is where the pointer has taken it to in the window, not past the edge', async ({ page }) => {
+		await page.goto('./#/update');
+		await drag(updateOf(page), -FAR, -FAR);
+		expect(await stored(page)).toEqual({ dialogs: { update: { left: 0, top: 0 } } });
+		// also as the app starts on the dialog
+		await page.reload();
+		await expect(updateOf(page)).toBeVisible();
+		await expect.poll(async () => { const { x, y } = await boxOf(updateOf(page)); return [x, y]; }).toEqual([0, 0]);
+	});
+
+	test('is not remembered for a question, which opens in the middle', async ({ page }) => {
+		const [, open] = DIALOGS[3];
+		const own = await boxOf(await open(page));
+		await drag(page.getByRole('alertdialog'), 100, 100);
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('alertdialog')).toHaveCount(0);
+		expect(await stored(page)).toBeNull();
+		await page.locator('[data-view="database"]').getByRole('button', { name: 'Delete' }).click();
+		await expectAt(page.getByRole('alertdialog'), own);
+	});
+
+	test('waits, in a window with no room to move a dialog in, for one that has it', async ({ page }) => {
+		await page.goto('./#/update');
+		await drag(updateOf(page), -FAR, -FAR);
+		await page.setViewportSize({ width: 719, height: 800 });
+		await page.reload();
+		await expect(updateOf(page)).toBeVisible();
+		expect((await boxOf(updateOf(page))).x).toBeGreaterThan(0);
+		await page.setViewportSize({ width: 1100, height: 800 });
+		await expect.poll(async () => (await boxOf(updateOf(page))).x).toBe(0);
+	});
+
+	test('is none when what is stored can\'t be read, and is stored anew', async ({ page }) => {
+		await page.goto('./#/update');
+		const own = await boxOf(updateOf(page));
+		await page.evaluate(() => localStorage.setItem('comets.ui', '{"dialogs":{"update":{"left":"far"'));
+		await page.reload();
+		await expect(updateOf(page)).toBeVisible();
+		await expectAt(updateOf(page), own);
+		await drag(updateOf(page), -FAR, FAR);
+		expect((await stored(page)).dialogs.update.left).toBe(0);
 	});
 });

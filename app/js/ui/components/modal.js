@@ -60,18 +60,14 @@ function onResize() {
 	for (const dialog of modals) places.get(dialog)?.keep();
 }
 
-/**
- * @typedef {object} ModalOptions
- * @property {() => void} [home] puts the dialog at its own place, by its margin, where its stylesheet
- *   can't: as it opens, and as its size or the window's changes
- */
+/** @typedef {import('./modal-place.js').PlaceOptions} PlaceOptions */
 
 /**
  * shows a dialog as a modal over every other one, which a press outside closes, as Esc does, and which its
  * title moves: the element that names it (`aria-labelledby`). Each modal is shown by this, so that topModal
  * knows it
  * @param {HTMLDialogElement} dialog
- * @param {ModalOptions} [options] those it is first shown with stay
+ * @param {PlaceOptions} [options] those it is first shown with stay
  */
 export function showModal(dialog, options) {
 	modals = [...modals.filter(modal => modal.open), dialog];
@@ -98,7 +94,7 @@ export const topModal = () => modals.filter(modal => modal.open).at(-1) ?? null;
 /**
  * shows a dialog as a modal for one use
  * @param {HTMLDialogElement} dialog
- * @param {ModalOptions & { host?: HTMLElement, onClose?: () => void }} [options] host is where the dialog
+ * @param {PlaceOptions & { host?: HTMLElement, onClose?: () => void }} [options] host is where the dialog
  *   goes; onClose is called once it has closed, by the close this returns, by the dialog's own `close()`, as
  *   a press outside does, or natively (Esc, a `method="dialog"` form)
  * @returns {() => void} closes it; the focus is back when it returns, as a caller that moves the

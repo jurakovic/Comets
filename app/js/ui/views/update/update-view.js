@@ -169,7 +169,7 @@ export function createUpdateView({ update, notify, leaveOverlay, observations, s
 			render(update.state.get());
 			closeWhenFinished.checked = true;
 			shown = true;
-			if (!element.open) showModal(element);
+			if (!element.open) showModal(element, { remember: 'update' });
 		},
 		hide() {
 			shown = false;
