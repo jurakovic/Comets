@@ -55,6 +55,12 @@ async function pressOutside(dialog, point, hasTouch) {
 	else await dialog.page().mouse.click(point.x, point.y);
 }
 
+/** points by the window's left corners, the top and the bottom one, which no dialog covers @param {Page} page @returns {[Point, Point]} */
+function cornersOf(page) {
+	const height = page.viewportSize()?.height ?? 0;
+	return [{ x: 4, y: 4 }, { x: 4, y: height - 4 }];
+}
+
 /** the import result browser over the Update dialog, over the Database view @param {Page} page */
 async function openBrowser(page) {
 	await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: NEW }));
@@ -138,14 +144,15 @@ test('a press outside closes the dialog on top alone: the date editor, the impor
 	await openBrowser(page);
 	await browserOf(page).locator('.live-ephemeris .date-picker__button').click();
 	await expect(editorOf(page)).toBeVisible();
-	const corner = { x: 4, y: 4 };
-	await pressOutside(editorOf(page), corner, hasTouch);
+	// apart, since two quick presses in one place are a double click
+	const [top, bottom] = cornersOf(page);
+	await pressOutside(editorOf(page), top, hasTouch);
 	await expect(editorOf(page)).toHaveCount(0);
 	await expect(browserOf(page)).toBeVisible();
-	await pressOutside(browserOf(page), corner, hasTouch);
+	await pressOutside(browserOf(page), bottom, hasTouch);
 	await expect(browserOf(page)).toHaveCount(0);
 	await expect(updateOf(page).getByRole('button', { name: 'View' })).toBeFocused();
-	await pressOutside(updateOf(page), corner, hasTouch);
+	await pressOutside(updateOf(page), top, hasTouch);
 	await expect(updateOf(page)).toBeHidden();
 	await expect(page).toHaveURL(/#\/database$/);
 });
@@ -171,14 +178,36 @@ test('a press outside a question over the Update dialog answers it No and leaves
 
 test('with a menu open in the dialog a press outside closes the menu alone', async ({ page, hasTouch }) => {
 	await openEditor(page);
+	const [top, bottom] = cornersOf(page);
 	const menu = editorOf(page).getByRole('menu');
 	await editorOf(page).locator('.menu__button').click();
 	await expect(menu).toBeVisible();
-	await pressOutside(editorOf(page), { x: 4, y: 4 }, hasTouch);
+	await pressOutside(editorOf(page), top, hasTouch);
 	await expect(menu).toBeHidden();
 	await expect(editorOf(page)).toBeVisible();
-	await pressOutside(editorOf(page), { x: 4, y: 4 }, hasTouch);
+	await pressOutside(editorOf(page), bottom, hasTouch);
 	await expect(editorOf(page)).toHaveCount(0);
+});
+
+test('a double click that closes the dialog on top leaves the one under it open, with what it has loaded', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await openBrowser(page);
+	const update = updateOf(page);
+	const counts = String(await update.locator('.update-view__counts').textContent());
+	const close = browserOf(page).getByRole('button', { name: 'Close' });
+	const point = await middleOf(close);
+	expect(await covers(update, point)).toBe(false);
+	await close.dblclick();
+	await expect(browserOf(page)).toHaveCount(0);
+	await update.getByRole('button', { name: 'View' }).click();
+	await expect(browserOf(page)).toBeVisible();
+	// and one outside it
+	expect(await covers(browserOf(page), { x: 4, y: 4 })).toBe(false);
+	await page.mouse.dblclick(4, 4);
+	await expect(browserOf(page)).toHaveCount(0);
+	await expect(update.locator('.update-view__counts')).toHaveText(counts);
+	await expect(update).toBeVisible();
+	await expect(page).toHaveURL(/#\/update$/);
 });
 
 test('a double click on what opens a dialog leaves it open', async ({ page }) => {

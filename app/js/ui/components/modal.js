@@ -20,13 +20,6 @@ const places = new WeakMap();
 let pressedOutside = null;
 
 /**
- * the dialog shown last, until it is first clicked: where that is the second click of a double one, the
- * first click opened the dialog
- * @type {HTMLDialogElement | null}
- */
-let unclicked = null;
-
-/**
  * whether the pointer is outside a modal dialog: on its backdrop, which covers the window and every
  * dialog under it, and whose events are the dialog's own
  * @param {HTMLDialogElement} dialog
@@ -46,13 +39,12 @@ function onPress(event) {
 
 /**
  * closes the dialog as Esc does. The click is the last event of a press, so nothing under the dialog
- * gets any of it. A text selected in the dialog and let go outside is a click there too
+ * gets any of it. Two other clicks there don't close it: that of a text selected in the dialog and let go
+ * outside, and the second one of a double click, whose first may have opened it or closed the one over it
  * @this {HTMLDialogElement} @param {MouseEvent} event
  */
 function onClick(event) {
-	const ofOpening = unclicked === this && event.detail > 1;
-	unclicked = null;
-	if (!ofOpening && pressedOutside === this && isOutside(this, event)) this.close();
+	if (event.detail <= 1 && pressedOutside === this && isOutside(this, event)) this.close();
 }
 
 /** keeps every dialog shown in a window whose size has changed */
@@ -81,7 +73,6 @@ export function showModal(dialog, options) {
 	// the same one each time, so that the window has it once
 	addEventListener('resize', onResize);
 	dialog.showModal();
-	unclicked = dialog;
 	place.open();
 }
 
