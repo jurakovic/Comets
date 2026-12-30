@@ -22,7 +22,8 @@ body {
 	grid-template-rows: auto 1fr auto;
 	background: var(--color-bg);
 	color: var(--color-text);
-	font: 15px/1.4 var(--font-ui);
+	/* lines of 21px */
+	font: 13px/calc(21 / 13) var(--font-ui);
 }
 
 .shell-header {
@@ -80,8 +81,8 @@ body {
 .shell-nav__note {
 	display: block;
 	color: var(--color-muted);
-	font-size: 11px;
-	line-height: 1;
+	/* a low line, close under the link's name: the header is as high as this link */
+	line-height: 11px;
 }
 
 .shell-view {
@@ -96,7 +97,7 @@ body {
 	border-top: 1px solid var(--color-border);
 	background: var(--color-surface);
 	color: var(--color-muted);
-	font-size: 13px;
+	line-height: 1.4;
 }
 
 .shell-status__bar {
@@ -131,6 +132,11 @@ body {
 
 button {
 	font: inherit;
+}
+
+/* as high as the fields and buttons beside it: browsers set its line's height by the font alone */
+select {
+	min-height: calc(21px + 2 * var(--space-1) + 2px);
 }
 
 .shell-status__cancel,
@@ -231,4 +237,15 @@ button {
 :focus-visible {
 	outline: 2px solid var(--color-accent);
 	outline-offset: 2px;
+}
+
+/* a field or a <select> shows the focus by its own border, in place of the ring, which browsers show
+   on them after a click too; forced colours give a border no colour of its own, so there the ring
+   stays */
+@media (forced-colors: none) {
+	input:is(.text-field, .number-field):focus,
+	select:focus {
+		border-color: var(--color-accent);
+		outline: none;
+	}
 }

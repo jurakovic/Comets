@@ -16,12 +16,12 @@
 
 .update-view h1 {
 	margin: 0 0 var(--space-3);
-	font-size: 20px;
+	font-size: 17px;
 }
 
 .update-view h2 {
 	margin: 0 0 var(--space-2);
-	font-size: 15px;
+	font-size: 13px;
 }
 
 .update-view__source {
@@ -41,8 +41,7 @@
 }
 
 .update-view__url {
-	font-family: var(--font-mono);
-	font-size: 13px;
+	font: inherit;
 }
 
 .update-view a {
@@ -102,8 +101,6 @@
 }
 
 .update-view__file-name {
-	font-family: var(--font-mono);
-	font-size: 13px;
 	overflow-wrap: anywhere;
 }
 
@@ -120,7 +117,6 @@
 
 .update-view__status dd {
 	margin: 0;
-	font-variant-numeric: tabular-nums;
 }
 
 .update-view__actions {
@@ -172,9 +168,9 @@
 }
 
 .import-results__title {
-	flex: 1;
+	flex: 1 1 auto;
 	margin: 0;
-	font-size: 18px;
+	font-size: 16px;
 }
 
 .import-results__label {

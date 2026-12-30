@@ -9,7 +9,7 @@
 
 .elements-view h1 {
 	margin: 0;
-	font-size: 22px;
+	font-size: 19px;
 }
 
 .elements-view__tools {
@@ -37,7 +37,8 @@
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius);
 	background: var(--color-surface);
-	font: 13px/1.4 var(--font-mono);
+	font: inherit;
+	line-height: 1.4;
 	tab-size: 8;
 	white-space: pre;
 }

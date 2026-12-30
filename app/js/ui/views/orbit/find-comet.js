@@ -7,8 +7,8 @@ import { createCometList } from '../database/comet-list.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
 
-/** CSS pixels from the corner of the canvas to the dialog, and at least from the window's edges, as
- * its greatest height in css/orbit.css allows for */
+/** CSS pixels from the corner of the canvas to the dialog, and at least from the canvas' other side
+ * and the window's edges, as its greatest width and height in css/orbit.css allow for */
 const MARGIN = 7;
 
 let ids = 0;
