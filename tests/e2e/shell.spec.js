@@ -115,11 +115,11 @@ test('no view makes the page wider than the window', async ({ page }) => {
 	}
 });
 
-test('every text is in the one font, those of the fields included, and every corner is square', async ({ page }) => {
+test('every text is in the one font and size, those of the fields included and the headings\' size aside, and every corner is square', async ({ page }) => {
 	for (const [key] of VIEWS) {
 		await page.goto(`./#/${key}`);
 		await page.locator(`[data-view="${key}"]`).waitFor();
-		const { font, others, round } = await page.evaluate(() => {
+		const { font, others, sizes, round } = await page.evaluate(() => {
 			/** @param {Element} element */
 			const fontOf = element => { const { fontFamily } = getComputedStyle(element); return fontFamily; };
 			const font = fontOf(document.body);
@@ -128,11 +128,13 @@ test('every text is in the one font, those of the fields included, and every cor
 				|| [...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()));
 			return {
 				font, others: texts.filter(element => fontOf(element) !== font).map(element => element.outerHTML),
+				sizes: texts.filter(element => !element.matches('h1, h2, h3') && getComputedStyle(element).fontSize !== '13px').map(element => element.outerHTML),
 				round: all.filter(element => getComputedStyle(element).borderRadius !== '0px').map(element => element.outerHTML)
 			};
 		});
 		expect(font).toMatch(/ monospace$/);
 		expect(others, key).toEqual([]);
+		expect(sizes, key).toEqual([]);
 		expect(round, key).toEqual([]);
 	}
 });
