@@ -25,7 +25,8 @@ let ids = 0;
 /**
  * opens the editor over the page
  * @param {EditOptions} options
- * @returns {Promise<number | null>} the date OK keeps, or null for Cancel, Esc and the signal
+ * @returns {Promise<number | null>} the date OK keeps, or null for Cancel, Esc, a press outside and
+ *   the signal
  */
 export function editDate({ value, local, presets, signal }) {
 	return new Promise(resolve => {
@@ -123,7 +124,7 @@ export function editDate({ value, local, presets, signal }) {
 			});
 		}
 
-		/** @type {number | null} what OK keeps; Cancel and Esc keep nothing */
+		/** @type {number | null} what OK keeps; every other close keeps nothing */
 		let result = null;
 		form.addEventListener('submit', event => {
 			event.preventDefault();
@@ -133,7 +134,7 @@ export function editDate({ value, local, presets, signal }) {
 		cancel.addEventListener('click', () => close());
 
 		show();
-		// Esc closes the dialog natively, or by the Esc command over a question
+		// Esc closes the dialog natively, or by the Esc command over a question, and a press outside does too
 		const close = openModal(dialog, { onClose: () => resolve(result) });
 		signal.addEventListener('abort', close);
 		ok.focus();

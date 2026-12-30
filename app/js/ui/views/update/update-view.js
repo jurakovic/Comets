@@ -151,9 +151,10 @@ export function createUpdateView({ update, notify, leaveOverlay, observations, s
 	let shown = false;
 	/** @type {(() => void) | null} */
 	let unsubscribe = null;
-	// Esc closes the dialog natively, or by the Esc command over a question, also while a view navigated to
-	// from it loads, which Close waits for; the route follows. The event comes a task later, so a close by
-	// hide() can arrive after the next show() reopened the dialog (Back, then Forward at once)
+	// Esc closes the dialog natively, or by the Esc command over a question, and a press outside closes it
+	// too, also while a view navigated to from it loads, which Close waits for; the route follows. The event
+	// comes a task later, so a close by hide() can arrive after the next show() reopened the dialog (Back, then
+	// Forward at once)
 	element.addEventListener('close', () => {
 		if (shown && !element.open) leaveOverlay();
 	});
