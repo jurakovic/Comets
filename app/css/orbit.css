@@ -150,12 +150,12 @@
 	gap: var(--space-2);
 }
 
-/* Find, over the canvas' top left corner, the rest of which stays in sight; never higher than the
-   window, 7px from its edges, as find-comet.js places it */
+/* Find, over the canvas' top left corner, the rest of which stays in sight; never wider than the
+   canvas nor higher than the window, 7px from their edges, as find-comet.js places it */
 .find-comet {
 	position: fixed;
 	box-sizing: border-box;
-	width: min(368px, calc(100vw - 2 * var(--space-4)));
+	width: min(368px, calc(100vw - 2 * var(--space-4) - 14px));
 	max-height: calc(100dvh - 14px);
 	margin: 0;
 	padding: var(--space-3);

@@ -344,9 +344,10 @@ test('Find filters the viewer\'s comets as a name is typed, and selects the one 
 	const field = dialog.getByRole('combobox', { name: 'Name' });
 	const list = dialog.getByRole('listbox', { name: 'Comets' });
 	await expect(field).toBeFocused();
-	// over the canvas' corner, on the comet selected
+	// over the canvas' corner and within its width, on the comet selected
 	const [box, canvas] = await Promise.all([dialog.boundingBox(), viewOf(page).getByRole('img', { name: 'Orbit viewer' }).boundingBox()]);
 	expect([Math.round((box?.x ?? 0) - (canvas?.x ?? 0)), Math.round((box?.y ?? 0) - (canvas?.y ?? 0))]).toEqual([7, 7]);
+	expect(Math.round((canvas?.x ?? 0) + (canvas?.width ?? 0) - (box?.x ?? 0) - (box?.width ?? 0))).toBeGreaterThanOrEqual(7);
 	await expect(list.getByRole('option')).toHaveCount(34);
 	const on = list.getByRole('option', { selected: true });
 	await expect(on).toHaveText(BRIGHTEST);
