@@ -1,6 +1,6 @@
 // Where a modal dialog is: at its own place, the one its stylesheet or its owner gives it, or where the
-// user has moved it by its title, wholly inside the window; some open again where they were left.
-// INTERNALS.md, How the UI is written.
+// user has moved it by its title, wholly inside the window; all but the questions open again where they
+// were left. INTERNALS.md, How the UI is written.
 import { query } from '../dom.js';
 
 /** @typedef {{ left: number, top: number }} Corner a top left corner, CSS pixels from the window's */

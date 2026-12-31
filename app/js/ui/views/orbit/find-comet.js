@@ -14,8 +14,8 @@ const MARGIN = 7;
 let ids = 0;
 
 /**
- * opens Find over the top left corner of the canvas, the rest of which stays in sight; higher up where
- * the window ends before the dialog does
+ * opens Find where it was left, or at its own place: over the top left corner of the canvas, the rest of
+ * which stays in sight; higher up where the window ends before the dialog does
  * @param {object} options
  * @param {ReadonlyArray<Comet>} options.comets in the list's order
  * @param {Comet | null} options.selected the comet the list starts on
@@ -50,7 +50,7 @@ export function openFind({ comets, selected, canvas, onSelect }) {
 		dialog.style.marginTop = `${Math.max(MARGIN, Math.min(Math.max(top, 0) + MARGIN, lowest))}px`;
 	}
 
-	const close = openModal(dialog, { home });
+	const close = openModal(dialog, { home, remember: 'find-comet' });
 	// once it is laid out, so that the comet selected is scrolled to
 	list.show(comets, selected ? comets.indexOf(selected) : -1);
 	return close;

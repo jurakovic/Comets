@@ -1,7 +1,7 @@
 // What every modal dialog does by the pointer: a press outside closes the one on top as Esc does, and
-// nothing under it takes the press; its title moves it, inside the window, and some are left where they
-// are for the next time. On the Database view's question, the Update dialog, the import result browser and
-// the date editor.
+// nothing under it takes the press; its title moves it, inside the window, and all but a question are left
+// where they are for the next time. The press on the Database view's question, the Update dialog, the import
+// result browser and the date editor; the title on these, the Filter dialog and Find.
 import { readFileSync } from 'node:fs';
 import { expect, seed, test } from './fixtures.js';
 
@@ -19,8 +19,14 @@ const NEW = vector('import/merge-new.txt');
 const updateOf = page => page.getByRole('dialog', { name: 'Update' });
 /** @param {Page} page */
 const browserOf = page => page.getByRole('dialog', { name: /^Database/ });
+/** the Filter dialog, whose title is a count too @param {Page} page */
+const filterOf = page => page.getByRole('dialog', { name: /^Database/ });
+/** @param {Page} page */
+const findOf = page => page.getByRole('dialog', { name: 'Find comet' });
 /** @param {Page} page */
 const editorOf = page => page.getByRole('dialog', { name: 'Universal Time (UTC)' });
+/** @param {Page} page */
+const questionOf = page => page.getByRole('alertdialog');
 /** @param {Page} page @param {string} route */
 const linkTo = (page, route) => page.locator(`.shell-nav a[href="#/${route}"]`);
 
@@ -61,21 +67,82 @@ function cornersOf(page) {
 	return [{ x: 4, y: 4 }, { x: 4, y: height - 4 }];
 }
 
-/** the import result browser over the Update dialog, over the Database view @param {Page} page */
-async function openBrowser(page) {
-	await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: NEW }));
-	await seed(page, { database: SAMPLE });
-	await linkTo(page, 'update').click();
-	await updateOf(page).getByRole('button', { name: 'Download' }).click();
-	await updateOf(page).getByRole('button', { name: 'View' }).click();
-	await expect(browserOf(page)).toBeVisible();
+/**
+ * a dialog, with what gets the page to where it is opened from, and what opens it there
+ * @typedef {object} Opener
+ * @property {string} name
+ * @property {(page: Page) => Locator} dialogOf
+ * @property {(page: Page) => Promise<unknown>} ready
+ * @property {(page: Page) => Promise<unknown>} press
+ */
+
+/** @type {Opener} */
+const UPDATE = {
+	name: 'the Update dialog',
+	dialogOf: updateOf,
+	ready: page => page.goto('./#/database'),
+	press: page => linkTo(page, 'update').click()
+};
+
+/** over the Update dialog, over the Database view @type {Opener} */
+const BROWSER = {
+	name: 'the import result browser',
+	dialogOf: browserOf,
+	async ready(page) {
+		await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: NEW }));
+		await seed(page, { database: SAMPLE });
+		await linkTo(page, 'update').click();
+		await updateOf(page).getByRole('button', { name: 'Download' }).click();
+	},
+	press: page => updateOf(page).getByRole('button', { name: 'View' }).click()
+};
+
+/** Start's, over the Ephemeris view's form @type {Opener} */
+const EDITOR = {
+	name: 'the date editor',
+	dialogOf: editorOf,
+	ready: page => page.goto('./#/ephemeris'),
+	press: page => page.getByRole('group', { name: 'Start', exact: true }).getByRole('button').first().click()
+};
+
+/** the comet picker's, over the Ephemeris view's form @type {Opener} */
+const FILTER = {
+	name: 'the Filter dialog',
+	dialogOf: filterOf,
+	ready: page => page.goto('./#/ephemeris'),
+	press: page => page.locator('[data-view="ephemeris"]').getByRole('button', { name: 'Filter' }).click()
+};
+
+/** @type {Opener} */
+const FIND = {
+	name: 'Find',
+	dialogOf: findOf,
+	async ready(page) {
+		await seed(page, { database: SAMPLE });
+		await page.goto('./#/orbit');
+	},
+	press: page => page.locator('[data-view="orbit"]').getByRole('button', { name: 'Find comet' }).click()
+};
+
+/** the one on Delete, over the Database view @type {Opener} */
+const QUESTION = {
+	name: 'a question',
+	dialogOf: questionOf,
+	ready: page => seed(page, { database: SAMPLE }),
+	press: page => page.locator('[data-view="database"]').getByRole('button', { name: 'Delete' }).click()
+};
+
+/** opens a dialog from where the page is @param {Page} page @param {Opener} opener */
+async function reopen(page, { dialogOf, press }) {
+	await press(page);
+	await expect(dialogOf(page)).toBeVisible();
+	return dialogOf(page);
 }
 
-/** Start's editor over the Ephemeris view's form @param {Page} page */
-async function openEditor(page) {
-	await page.goto('./#/ephemeris');
-	await page.getByRole('group', { name: 'Start', exact: true }).getByRole('button').first().click();
-	await expect(editorOf(page)).toBeVisible();
+/** opens a dialog from anywhere @param {Page} page @param {Opener} opener */
+async function open(page, opener) {
+	await opener.ready(page);
+	return reopen(page, opener);
 }
 
 test('a press outside a question answers it No, and the comet under it is not chosen', async ({ page, hasTouch }) => {
@@ -141,7 +208,7 @@ test('a press outside the date editor keeps the date as it was, and the picture 
 });
 
 test('a press outside closes the dialog on top alone: the date editor, the import result browser, then Update', async ({ page, hasTouch }) => {
-	await openBrowser(page);
+	await open(page, BROWSER);
 	await browserOf(page).locator('.live-ephemeris .date-picker__button').click();
 	await expect(editorOf(page)).toBeVisible();
 	// apart, since two quick presses in one place are a double click
@@ -177,7 +244,7 @@ test('a press outside a question over the Update dialog answers it No and leaves
 });
 
 test('with a menu open in the dialog a press outside closes the menu alone', async ({ page, hasTouch }) => {
-	await openEditor(page);
+	await open(page, EDITOR);
 	const [top, bottom] = cornersOf(page);
 	const menu = editorOf(page).getByRole('menu');
 	await editorOf(page).locator('.menu__button').click();
@@ -191,7 +258,7 @@ test('with a menu open in the dialog a press outside closes the menu alone', asy
 
 test('a double click that closes the dialog on top leaves the one under it open, with what it has loaded', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 720 });
-	await openBrowser(page);
+	await open(page, BROWSER);
 	const update = updateOf(page);
 	const counts = String(await update.locator('.update-view__counts').textContent());
 	const close = browserOf(page).getByRole('button', { name: 'Close' });
@@ -249,20 +316,8 @@ test('a text selected and let go outside leaves the dialog open, and so does a p
 	await expect(page).toHaveURL(/#\/update$/);
 });
 
-/**
- * the dialogs, each with what opens it
- * @type {Array<[string, (page: Page) => Promise<Locator>]>}
- */
-const DIALOGS = [
-	['the Update dialog', async page => { await page.goto('./#/update'); return updateOf(page); }],
-	['the import result browser', async page => { await openBrowser(page); return browserOf(page); }],
-	['the date editor', async page => { await openEditor(page); return editorOf(page); }],
-	['a question', async page => {
-		await seed(page, { database: SAMPLE });
-		await page.locator('[data-view="database"]').getByRole('button', { name: 'Delete' }).click();
-		return page.getByRole('alertdialog');
-	}]
-];
+/** the dialogs that open where they were left */
+const REMEMBERED = [UPDATE, BROWSER, EDITOR, FILTER, FIND];
 
 /** a dialog's title, which moves it; a question's is its text @param {Locator} dialog */
 const titleOf = dialog => dialog.locator('.modal-title');
@@ -303,10 +358,9 @@ test.describe('in a window with room, the title moves a dialog', () => {
 	const ROOM = { width: 1100, height: 800 };
 	test.beforeEach(({ page }) => page.setViewportSize(ROOM));
 
-	for (const [name, open] of DIALOGS) {
-		test(`${name}, wholly in the window, with the focus left where it is; a double click there puts it back`, async ({ page }) => {
-			const dialog = await open(page);
-			await expect(dialog).toBeVisible();
+	for (const opener of [...REMEMBERED, QUESTION]) {
+		test(`${opener.name}, wholly in the window, with the focus left where it is; a double click there puts it back`, async ({ page }) => {
+			const dialog = await open(page, opener);
 			const own = await boxOf(dialog);
 			const focus = await page.evaluateHandle(() => document.activeElement);
 			await drag(dialog, 60, -30);
@@ -357,7 +411,7 @@ test.describe('in a window with room, the title moves a dialog', () => {
 	});
 
 	test('a menu open in the dialog closes as it is moved', async ({ page }) => {
-		await openEditor(page);
+		await open(page, EDITOR);
 		const own = await boxOf(editorOf(page));
 		await editorOf(page).locator('.menu__button').click();
 		await expect(editorOf(page).getByRole('menu')).toBeVisible();
@@ -457,21 +511,18 @@ test.describe('where a dialog was left', () => {
 	/** what is stored of it (INTERNALS.md, Storage) @param {Page} page */
 	const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('comets.ui') ?? 'null'));
 
-	for (const [name, open] of DIALOGS.slice(0, 3)) {
-		test(`is where ${name} opens again, after a reload too, until a double click on its title`, async ({ page }) => {
-			let dialog = await open(page);
-			await expect(dialog).toBeVisible();
+	for (const opener of REMEMBERED) {
+		test(`is where ${opener.name} opens again, after a reload too, until a double click on its title`, async ({ page }) => {
+			const dialog = await open(page, opener);
 			const own = await boxOf(dialog);
 			await drag(dialog, 70, -40);
 			const moved = { ...own, x: own.x + 70, y: own.y - 40 };
 			await page.keyboard.press('Escape');
 			await expect(dialog).toBeHidden();
-			dialog = await open(page);
-			await expect(dialog).toBeVisible();
+			await reopen(page, opener);
 			await expectAt(dialog, moved);
 			await page.reload();
-			dialog = await open(page);
-			await expect(dialog).toBeVisible();
+			await open(page, opener);
 			await expectAt(dialog, moved);
 			const { dialogs } = await stored(page);
 			expect(Object.values(dialogs)).toEqual([{ left: expect.closeTo(moved.x / 1100, 3), top: expect.closeTo(moved.y / 800, 3) }]);
@@ -479,15 +530,18 @@ test.describe('where a dialog was left', () => {
 			await titleOf(dialog).dblclick();
 			await expectAt(dialog, own);
 			expect(await stored(page)).toEqual({ dialogs: {} });
+			await page.keyboard.press('Escape');
+			await expect(dialog).toBeHidden();
+			await reopen(page, opener);
+			await expectAt(dialog, own);
 			await page.reload();
-			dialog = await open(page);
-			await expect(dialog).toBeVisible();
+			await open(page, opener);
 			await expectAt(dialog, own);
 		});
 	}
 
 	test('is one for every date editor, and its own for each other dialog', async ({ page }) => {
-		await openBrowser(page);
+		await open(page, BROWSER);
 		await browserOf(page).locator('.live-ephemeris .date-picker__button').click();
 		const own = await boxOf(editorOf(page));
 		await drag(editorOf(page), 100, 100);
@@ -497,8 +551,24 @@ test.describe('where a dialog was left', () => {
 		expect(browser.x + browser.width / 2).toBeCloseTo(1100 / 2, 0);
 		await page.keyboard.press('Escape');
 		await expect(browserOf(page)).toHaveCount(0);
-		await openEditor(page);
+		await open(page, EDITOR);
 		await expectAt(editorOf(page), { ...own, x: own.x + 100, y: own.y + 100 });
+	});
+
+	test('is one for the Filter dialog, whatever view opens it', async ({ page }) => {
+		const own = await boxOf(await open(page, FILTER));
+		for (const [view, dx, dy] of /** @type {const} */ ([['graph', 60, 50], ['orbit', -20, -90], ['ephemeris', 30, 10]])) {
+			await drag(filterOf(page), dx, dy);
+			own.x += dx;
+			own.y += dy;
+			await page.keyboard.press('Escape');
+			await expect(filterOf(page)).toHaveCount(0);
+			await linkTo(page, view).click();
+			await page.locator(`[data-view="${view}"]`).getByRole('button', { name: 'Filter' }).click();
+			await expect(filterOf(page)).toBeVisible();
+			await expectAt(filterOf(page), own);
+		}
+		expect(Object.keys((await stored(page)).dialogs)).toEqual(['filter']);
 	});
 
 	test('is where the pointer has taken it to in the window, not past the edge', async ({ page }) => {
@@ -512,14 +582,12 @@ test.describe('where a dialog was left', () => {
 	});
 
 	test('is not remembered for a question, which opens in the middle', async ({ page }) => {
-		const [, open] = DIALOGS[3];
-		const own = await boxOf(await open(page));
-		await drag(page.getByRole('alertdialog'), 100, 100);
+		const own = await boxOf(await open(page, QUESTION));
+		await drag(questionOf(page), 100, 100);
 		await page.keyboard.press('Escape');
-		await expect(page.getByRole('alertdialog')).toHaveCount(0);
+		await expect(questionOf(page)).toHaveCount(0);
 		expect(await stored(page)).toBeNull();
-		await page.locator('[data-view="database"]').getByRole('button', { name: 'Delete' }).click();
-		await expectAt(page.getByRole('alertdialog'), own);
+		await expectAt(await reopen(page, QUESTION), own);
 	});
 
 	test('waits, in a window with no room to move a dialog in, for one that has it', async ({ page }) => {
