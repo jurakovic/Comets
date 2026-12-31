@@ -1,7 +1,9 @@
-// A comet's details: the Ephemeris tab (first) with its live block, and the Orbital elements tab
-// with JPL Info. What the rows say is core/comets/details.js. INTERNALS.md, Views.
+// A comet's details under its name, with JPL Info beside it: the Ephemeris tab (first), its groups
+// Now, the live block, and Perihelion; and the Orbital elements tab. What the rows say is
+// core/comets/details.js. INTERNALS.md, Views.
 import { elementsRows, jplUrl, perihelionRows } from '../../../core/comets/details.js';
 import { el, modifierHeld } from '../../dom.js';
+import { createDetailGroup } from './detail-group.js';
 import { createLiveEphemeris } from './live-ephemeris.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
@@ -34,7 +36,7 @@ function showRows(list, rows) {
 /**
  * @param {object} options
  * @param {import('../../../core/comets/properties.js').ValueAccessor} options.value the session
- *   values (`Tn`, `Perih*`) for the Ephemeris tab
+ *   values (`Tn`, `Perih*`) of the Perihelion group
  * @param {import('../../../services/ports.js').Clock} options.clock for the live block
  * @param {() => import('../../../core/astro/ephemeris.js').Observer} options.observer the location
  * @returns {CometDetails}
@@ -43,25 +45,26 @@ export function createCometDetails({ value, clock, observer }) {
 	const prefix = `comet-details-${++ids}`;
 	const perihelion = el('dl', { class: 'comet-details__rows' });
 	const elements = el('dl', { class: 'comet-details__rows' });
-	const jpl = el('a', { class: 'button comet-details__jpl', href: '', target: '_blank', rel: 'noopener' }, 'JPL Info');
+	const name = el('h2', { class: 'comet-details__name' });
+	const jpl = el('a', { class: 'button', href: '', target: '_blank', rel: 'noopener' }, 'JPL Info');
 	const live = createLiveEphemeris({ clock, observer });
 
 	const tabs = [
-		{ name: 'Ephemeris', panel: el('div', {}, perihelion, live.element) },
-		{ name: 'Orbital elements', panel: el('div', {}, elements, el('p', { class: 'comet-details__actions' }, jpl)) }
-	].map(({ name, panel }, index) => {
+		{ label: 'Ephemeris', panel: el('div', { class: 'comet-details__panel comet-details__ephemeris' }, live.element, createDetailGroup('Perihelion', perihelion)) },
+		{ label: 'Orbital elements', panel: el('div', { class: 'comet-details__panel' }, createDetailGroup('Orbital elements', elements)) }
+	].map(({ label, panel }, index) => {
 		const tab = el('button', {
 			type: 'button', role: 'tab', id: `${prefix}-tab-${index}`, class: 'comet-details__tab',
 			'aria-controls': `${prefix}-panel-${index}`, 'aria-selected': 'false', tabindex: '-1'
-		}, name);
+		}, label);
 		panel.id = `${prefix}-panel-${index}`;
-		panel.className = 'comet-details__panel';
 		panel.setAttribute('role', 'tabpanel');
 		panel.setAttribute('aria-labelledby', tab.id);
 		return { tab, panel };
 	});
 	const tablist = el('div', { class: 'comet-details__tabs', role: 'tablist', 'aria-label': 'Details' }, ...tabs.map(t => t.tab));
-	const element = el('div', { class: 'comet-details' }, tablist, ...tabs.map(t => t.panel));
+	const element = el('div', { class: 'comet-details' },
+		el('div', { class: 'comet-details__header' }, name, jpl), tablist, ...tabs.map(t => t.panel));
 	let active = 0;
 
 	/** @param {number} index */
@@ -92,6 +95,7 @@ export function createCometDetails({ value, clock, observer }) {
 		element,
 		show(/** @type {Comet | null} */ comet) {
 			element.classList.toggle('comet-details--empty', !comet);
+			name.textContent = comet?.full ?? '';
 			if (!comet) {
 				perihelion.replaceChildren();
 				elements.replaceChildren();

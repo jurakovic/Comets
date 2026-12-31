@@ -297,7 +297,7 @@ test.describe('with the sample collection', () => {
 		await expect(optionsOf(page)).toHaveCount(34);
 		await expect(selected).toHaveText('96P-B/Machholz');
 		await panelOf(page).getByRole('button', { name: 'Close' }).click();
-		await expect(viewOf(page).getByRole('tabpanel').locator('dd[data-key="full"]')).toHaveText('96P-B/Machholz');
+		await expect(viewOf(page).getByRole('heading', { level: 2 })).toHaveText('96P-B/Machholz');
 	});
 });
 
