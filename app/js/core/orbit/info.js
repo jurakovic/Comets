@@ -30,6 +30,25 @@ const VALUE_LINES = Object.freeze([
 const DATE_ABOVE = 20;
 
 /**
+ * @param {string} text
+ * @param {{ x: number, y: number }} place of the corner it is aligned by, CSS pixels
+ * @param {'left' | 'right'} [align]
+ * @returns {SceneText}
+ */
+const infoText = (text, { x, y }, align = 'left') => Object.freeze({ text, x, y, align, font: 'info', color: COLOR });
+
+/**
+ * the date in the bottom right corner of the canvas
+ * @param {number} date UTC milliseconds
+ * @param {string} pattern a date format
+ * @param {{ width: number, height: number }} size of the canvas, CSS pixels
+ * @returns {SceneText}
+ */
+export function dateText(date, pattern, { width, height }) {
+	return infoText(`${formatDate(instantToParts(date), pattern)} UT`, { x: width - MARGIN, y: height - MARGIN - DATE_ABOVE }, 'right');
+}
+
+/**
  * the info texts: the selected comet's name in the top left corner, with its magnitude and
  * distances at the scene's date in the bottom left one, and the date in the bottom right one
  * @param {import('./bodies.js').BodiesAtDate} bodies
@@ -37,21 +56,17 @@ const DATE_ABOVE = 20;
  * @param {InfoOptions} options
  * @returns {ReadonlyArray<SceneText>}
  */
-export function infoTexts({ comets }, { width, height }, { selected, showDistances, showDate, date }) {
+export function infoTexts({ comets }, size, { selected, showDistances, showDate, date }) {
 	/** @type {SceneText[]} */
 	const texts = [];
-	/** @param {string} text @param {number} y @param {'left' | 'right'} [align] */
-	const add = (text, y, align = 'left') => {
-		texts.push(Object.freeze({ text, x: align === 'left' ? MARGIN : width - MARGIN, y, align, font: 'info', color: COLOR }));
-	};
 	const shown = comets.find(({ comet }) => comet === selected);
 	if (shown) {
-		add(shown.comet.full, MARGIN);
+		texts.push(infoText(shown.comet.full, { x: MARGIN, y: MARGIN }));
 		if (showDistances) {
 			const { Magnitude, EarthDist, SunDist } = shown.ephemeris;
-			for (const { above, line } of VALUE_LINES) add(line([Magnitude, EarthDist, SunDist]), height - MARGIN - above);
+			for (const { above, line } of VALUE_LINES) texts.push(infoText(line([Magnitude, EarthDist, SunDist]), { x: MARGIN, y: size.height - MARGIN - above }));
 		}
 	}
-	if (showDate) add(`${formatDate(instantToParts(date), DATE_PERIHELION)} UT`, height - MARGIN - DATE_ABOVE, 'right');
+	if (showDate) texts.push(dateText(date, DATE_PERIHELION, size));
 	return Object.freeze(texts);
 }

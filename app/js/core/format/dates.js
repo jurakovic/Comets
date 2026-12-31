@@ -6,7 +6,7 @@ export const DATE_FULL = 'dd.MM.yyyy. HH:mm:ss';
 export const DATE_PERIHELION = 'dd MMM yyyy HH:mm:ss';
 /** `dd.MM.yyyy HH:mm`: ephemeris rows */
 export const DATE_EPHEMERIS = 'dd.MM.yyyy HH:mm';
-/** `dd MMM yyyy HH:mm`: graph axis labels up to 3 days */
+/** `dd MMM yyyy HH:mm`: graph axis labels up to 3 days, the date in the picture of one comet's orbit */
 export const DATE_GRAPH_LONG = 'dd MMM yyyy HH:mm';
 /** `dd MMM yyyy`: graph axis labels over 3 days */
 export const DATE_GRAPH_SHORT = 'dd MMM yyyy';
