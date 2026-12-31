@@ -1,5 +1,6 @@
 /* The Database view: the list beside the details, stacked on narrow screens. Where the window has
-   room for it (TOGETHER in database-view.js), the details' groups show together, without the tabs. */
+   room for it (TOGETHER in database-view.js), the details' groups show together, without the tabs, under
+   the comet's orbit. */
 .database-view {
 	display: grid;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -78,6 +79,8 @@
 /* wider and taller than its content by the outline of a focused control, which it would cut off at
    its edges; the margins keep the content where it is */
 .comet-details {
+	display: flex;
+	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
 	margin: calc(-1 * var(--space-1));
@@ -88,6 +91,7 @@
 /* as high without a comet, when it has no name and no link */
 .comet-details__header {
 	display: flex;
+	flex: none;
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-4);
@@ -157,20 +161,46 @@
 	display: none;
 }
 
-/* Now over Perihelion, and Orbital elements beside them, which scroll together in a low window */
+/* the comet's orbit, as high as a tab's room */
+.comet-details__orbit {
+	display: grid;
+	flex: 1 0 240px;
+	padding-bottom: 0;
+}
+
+.comet-orbit {
+	position: relative;
+}
+
+.comet-orbit__viewer {
+	position: absolute;
+	top: var(--space-2);
+	right: var(--space-2);
+}
+
+/* under the link, which is over the canvas' corner */
+.comet-orbit .orbit-canvas__message {
+	padding-top: calc(21px + 2 * var(--space-1) + 2px + 2 * var(--space-2));
+}
+
+/* the orbit in what height the rest leaves; under it Now over Perihelion, and Orbital elements beside
+   them. In a low window they scroll together */
 .comet-details--together {
 	display: grid;
-	grid-template-columns: minmax(var(--ephemeris-width), 1fr) minmax(0, 1fr);
-	align-content: start;
+	grid-template: minmax(220px, 1fr) auto auto / minmax(var(--ephemeris-width), 1fr) minmax(0, 1fr);
 	column-gap: calc(2 * var(--space-4));
 }
 
-.comet-details--together .comet-details__header {
+.comet-details--together :is(.comet-details__orbit, .comet-details__header) {
 	grid-column: 1 / -1;
 }
 
 .comet-details--together .comet-details__panel {
 	padding: 0;
+}
+
+.comet-details--together .comet-details__orbit {
+	margin-bottom: var(--space-3);
 }
 
 /* as high as Now's, which has the date beside it, so that the rows start at the same height */
@@ -220,6 +250,11 @@
 
 	.comet-details__rows {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+
+	.comet-details__orbit {
+		flex: none;
+		height: min(100vw, 60vh);
 	}
 }
 

@@ -1,5 +1,6 @@
 // The Orbit viewer's view for its browser tests: open over the sample collection at the vectors' clock,
-// its parts, the picture it saves, and where a comet is on its canvas.
+// its parts, the picture it saves, where a comet is on its canvas, and the frames a canvas has drawn, with
+// their texts.
 import { readFileSync } from 'node:fs';
 import { SAMPLE } from '../helpers/ephemeris.js';
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
@@ -77,3 +78,32 @@ export async function placeOf(page, full, { camera = OPENING_CAMERA, center = SU
 	const { x, y } = project(cameraProjection(camera, centerPosition(center, BODIES), box), comet.position);
 	return { x: box.x + x, y: box.y + y };
 }
+
+/** @typedef {{ text: string, x: number, y: number, align: string, font: string, color: string }} PaintedText */
+
+/**
+ * from the next load on, the texts over a scene are kept instead of painted, for frameOver
+ * @param {import('@playwright/test').Page} page
+ */
+export const keepTexts = page => page.addInitScript(() => {
+	const { prototype } = CanvasRenderingContext2D;
+	const { clearRect } = prototype;
+	/** @type {WeakMap<HTMLCanvasElement, { count: number, texts: PaintedText[] }>} */
+	const frames = new WeakMap();
+	Object.assign(window, { lastFrame: (/** @type {HTMLCanvasElement} */ canvas) => frames.get(canvas) ?? { count: 0, texts: [] } });
+	// each frame clears the texts' canvas first
+	prototype.clearRect = function (...args) {
+		frames.set(this.canvas, { count: (frames.get(this.canvas)?.count ?? 0) + 1, texts: [] });
+		clearRect.apply(this, args);
+	};
+	prototype.fillText = function (text, x, y) {
+		frames.get(this.canvas)?.texts.push({ text, x, y, align: this.textAlign, font: this.font, color: String(this.fillStyle) });
+	};
+});
+
+/**
+ * how many frames the orbit canvas in an element has drawn since the load, and the last one's texts
+ * @param {import('@playwright/test').Locator} owner
+ * @returns {Promise<{ count: number, texts: PaintedText[] }>}
+ */
+export const frameOver = owner => owner.locator('.orbit-canvas canvas[aria-hidden]').evaluate(canvas => /** @type {any} */ (window).lastFrame(canvas));

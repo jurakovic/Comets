@@ -502,11 +502,13 @@ test('a view opened before the stored database has loaded shows its comets once 
 });
 
 test('the renderer is given the comets loaded before a frame has the orbit of one, also those the viewer opens with', async ({ page }) => {
-	// watched: how many comets' orbits it draws, and which it was not given
+	// watched: how many comets' orbits it draws, and which it was not given; not the Database view's, which
+	// may be made after it
 	await page.route('**/orbit/webgl-renderer.js', route => route.fulfill({ contentType: 'text/javascript', body: `
 		import { createWebGlRenderer as create } from './webgl-renderer.js?watched';
-		export function createWebGlRenderer(...args) {
-			const renderer = create(...args);
+		export function createWebGlRenderer(canvas, redraw) {
+			const renderer = create(canvas, redraw);
+			if (canvas.getAttribute('aria-label') !== 'Orbit viewer') return renderer;
 			let loaded = [];
 			Object.assign(window, { orbitsDrawn: 0, orbitsMissed: [] });
 			return {
