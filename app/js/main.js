@@ -59,7 +59,7 @@ const router = createRouter({
 	routes: ROUTES,
 	fallback: DEFAULT_ROUTE,
 	outlet: query('#view'),
-	context: { clock, geolocator: createGeolocator(), settings, database, selection, observations, jobs, update, commands, dialogs, notify, lastUpdate, openRoute: hash => router.open(hash), leaveOverlay: () => router.leaveOverlay() }
+	context: { clock, geolocator: createGeolocator(), settings, database, selection, observations, jobs, update, uiState, commands, dialogs, notify, lastUpdate, openRoute: hash => router.open(hash), leaveOverlay: () => router.leaveOverlay() }
 });
 commands.register({
 	id: 'save',
@@ -83,7 +83,7 @@ rememberPlaces(uiState);
 
 query('#nav').append(createNav(ROUTES, router.current, { update: lastUpdate }).element);
 query('#status').append(createStatus({ selection: selection.state, jobs }).element);
-// before the first route shows, since it may be a dialog's
+// before the first route shows, since it may be a dialog's, or the Database view's with its columns
 await uiState.load();
 // a view that fails to load is reported at once, and the start goes on
 router.start();

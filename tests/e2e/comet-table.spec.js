@@ -1,6 +1,6 @@
 // The Database view's comet table: the values in its columns and which columns its width has room for,
 // also with no location set, in a window as narrow as a phone's and as the width changes; its headings,
-// which sort; Enter; the values read again as they age, at another location and on a return to the view,
+// which sort; the Columns menu, whose choice this browser keeps; Enter; the values read again as they age, at another location and on a return to the view,
 // with the rows where they are; what a cut off text says; and the whole MPC file, as quick as a few comets.
 import { readFileSync } from 'node:fs';
 import { createFakeClock } from '../helpers/fakes.js';
@@ -63,6 +63,19 @@ async function open(page, width, observer = ZAGREB) {
 	await seed(page, { database: vector('import/sample.txt'), settings: { automaticUpdate: false, ...(observer && { location: { name: 'Here', ...observer } }) } });
 	await expect(namesOf(page)).toHaveCount(34);
 }
+
+/** the Columns menu's button and entries @param {Page} page */
+const columnsOf = page => {
+	const menu = page.getByRole('menu', { name: 'Columns' });
+	return {
+		button: viewOf(page).getByRole('button', { name: 'Columns' }),
+		menu,
+		boxes: menu.getByRole('menuitemcheckbox'),
+		box: (/** @type {string} */ name) => menu.getByRole('menuitemcheckbox', { name, exact: true })
+	};
+};
+/** the UI state stored @param {Page} page */
+const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('comets.ui') ?? 'null'));
 
 /** goes to another view, and back @param {Page} page @param {string} key @param {() => Promise<void>} [meanwhile] */
 async function visit(page, key, meanwhile = async () => {}) {
@@ -194,6 +207,130 @@ test('a width crossed changes the columns, keeps the sort and the comet, and clo
 	await expect(headingsOf(page, 'Perihelion')).toHaveAttribute('aria-sort', 'ascending');
 	await expect(selectedOf(page)).toHaveText('2P/Encke');
 	await expect(selectedOf(page)).toBeInViewport();
+});
+
+test('the Columns menu shows and hides columns as they are checked, and stays open; the choice is kept, until Default', async ({ page }) => {
+	await open(page, 1920);
+	const { button, menu, boxes, box } = columnsOf(page);
+	await button.click();
+	await expect(boxes).toHaveText([
+		'Current magnitude', 'Current altitude', 'Perihelion date', 'Current distance from Sun', 'Current distance from Earth', 'Discoverer',
+		'Perihelion magnitude', 'Perihelion distance', 'Perihelion distance from Earth', 'Period', 'Aphelion distance', 'Semi-major axis',
+		'Eccentricity', 'Inclination', 'Longitude of Ascending Node', 'Argument of Pericenter'
+	]);
+	await expect(menu.getByRole('menuitemcheckbox', { checked: true })).toHaveCount(5);
+	await expect(box('Current magnitude')).toBeFocused();
+	expect(await stored(page)).toBeNull();
+
+	// unchecked by a click, and another checked by the keyboard, where it goes by the table's order
+	await box('Current altitude').click();
+	await expect(box('Current altitude')).toHaveAttribute('aria-checked', 'false');
+	await expect(box('Current altitude')).toBeFocused();
+	expect(await headings(page)).toEqual(['Comet', 'Mag', 'Perihelion', 'Sun', 'Earth']);
+	for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
+	await expect(box('Argument of Pericenter')).toBeFocused();
+	await page.keyboard.press('Space');
+	await expect(box('Argument of Pericenter')).toHaveAttribute('aria-checked', 'true');
+	await expect(box('Argument of Pericenter')).toBeFocused();
+	await box('Perihelion distance').click();
+	const chosen = ['Comet', 'Mag', 'Perihelion', 'Sun', 'Earth', 'Peri. dist.', 'ω'];
+	expect(await headings(page)).toEqual(chosen);
+	expect(await columnTexts(page, 'ω')).toEqual(textsOf('ω', SAMPLE, valuesAt(VECTOR_NOW)));
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+	await expect(button).toBeFocused();
+	expect(await stored(page)).toEqual({ dialogs: {}, columns: ['CurrentMag', 'Tn', 'CurrentSunDist', 'CurrentEarthDist', 'q', 'w'] });
+
+	// Reset leaves the columns, and so does a reload
+	await buttonOf(page, 'Peri. dist.').click();
+	await expect(headingsOf(page, 'Peri. dist.')).toHaveAttribute('aria-sort', 'ascending');
+	await viewOf(page).getByRole('button', { name: 'Reset', exact: true }).click();
+	expect(await headings(page)).toEqual(chosen);
+	await page.reload();
+	await expect(namesOf(page)).toHaveCount(34);
+	expect(await headings(page)).toEqual(chosen);
+
+	await button.click();
+	await menu.getByRole('menuitem', { name: 'Default' }).click();
+	await expect(menu).toBeHidden();
+	await expect(button).toBeFocused();
+	expect(await headings(page)).toEqual(['Comet', 'Mag', 'Altitude', 'Perihelion', 'Sun', 'Earth']);
+	expect(await stored(page)).toEqual({ dialogs: {} });
+});
+
+test('every column but the names\' can go, and all of them show as far as they fit', async ({ page }) => {
+	await open(page, 1920);
+	const { button, menu, boxes } = columnsOf(page);
+	await button.click();
+	for (const box of await boxes.all()) if (await box.getAttribute('aria-checked') === 'true') await box.click();
+	expect(await headings(page)).toEqual(['Comet']);
+	for (const box of await boxes.all()) await box.click();
+	await expect(menu.getByRole('menuitemcheckbox', { checked: false })).toHaveCount(0);
+	const all = COLUMNS.map(column => column.heading);
+	const shown = await headings(page);
+	expect(shown.length).toBeGreaterThan(6);
+	expect(shown.length).toBeLessThan(all.length);
+	expect(shown).toEqual(all.slice(0, shown.length));
+	const table = viewOf(page).locator('.comet-table');
+	expect(await table.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+
+	// in a low window the menu scrolls, and stays where it is as an entry is unchecked
+	await page.keyboard.press('Escape');
+	await page.setViewportSize({ width: 1920, height: 400 });
+	await button.click();
+	await boxes.last().scrollIntoViewIfNeeded();
+	const scrolled = await menu.evaluate(list => list.scrollTop);
+	expect(scrolled).toBeGreaterThan(0);
+	await boxes.last().click();
+	await expect(boxes.last()).toHaveAttribute('aria-checked', 'false');
+	expect(await menu.evaluate(list => list.scrollTop)).toBe(scrolled);
+});
+
+test('with no location the menu has the altitude disabled, and a link to the setting; once it is set, its column shows', async ({ page }) => {
+	await open(page, 1920, null);
+	const { button, menu, box } = columnsOf(page);
+	await button.click();
+	await expect(box('Current altitude')).toBeDisabled();
+	// the keys pass it by, to the link
+	await page.keyboard.press('ArrowDown');
+	const link = menu.getByRole('menuitem', { name: 'Altitude needs your location' });
+	await expect(link).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/#\/settings$/);
+	const settings = page.locator('[data-view="settings"]');
+	await expect(settings).toBeVisible();
+	await expect(menu).toHaveCount(0);
+	await settings.getByLabel('Latitude', { exact: true }).fill('45.815');
+	await page.goBack();
+	await expect(viewOf(page)).toBeVisible();
+	expect(await headings(page)).toEqual(['Comet', 'Mag', 'Altitude', 'Perihelion', 'Sun', 'Earth']);
+	await button.click();
+	await expect(box('Current altitude')).toBeEnabled();
+	await expect(box('Current altitude')).toHaveAttribute('aria-checked', 'true');
+	await expect(link).toHaveCount(0);
+	// another view closes the menu
+	await page.goto('./#/elements');
+	await expect(page.locator('[data-view="elements"]')).toBeVisible();
+	await page.goto('./#/database');
+	await expect(tableOf(page)).toBeVisible();
+	await expect(menu).toHaveCount(0);
+});
+
+test('a narrow window has no Columns menu, and the wide one its columns back', async ({ page }) => {
+	await open(page, 1280);
+	const { button, menu, box } = columnsOf(page);
+	await button.click();
+	await box('Current magnitude').click();
+	expect(await headings(page)).toEqual(['Comet', 'Altitude', 'Perihelion', 'Sun']);
+	await page.setViewportSize({ width: 390, height: 800 });
+	await expect(button).toBeHidden();
+	await expect(menu).toHaveCount(0);
+	// from the menu, which went with its button
+	await expect(tableOf(page)).toBeFocused();
+	expect(await headings(page)).toEqual(['Comet', 'Mag']);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(button).toBeVisible();
+	await expect.poll(() => headings(page)).toEqual(['Comet', 'Altitude', 'Perihelion', 'Sun']);
 });
 
 test('the keys are the table\'s, which names the row they are on; Enter opens it in the Orbit viewer, or closes the filters', async ({ page }) => {

@@ -1,5 +1,6 @@
-// The comet table's columns: what each shows of a comet and under which heading, which of them fit in
-// the table's width, and how a click on a heading sorts. INTERNALS.md, How the UI is written.
+// The comet table's columns: what each shows of a comet and under which heading, which the user has
+// chosen, which of them fit in the table's width, and how a click on a heading sorts. INTERNALS.md, How
+// the UI is written.
 import { compileDateFormat, DATE_DAY } from '../format/dates.js';
 import { formatNumber } from '../format/number.js';
 import { jdToParts } from '../time/julian.js';
@@ -18,7 +19,7 @@ import { property } from './properties.js';
  * @property {boolean} highestFirst whether the first click on its heading sorts descending
  * @property {boolean} text whether it holds text rather than numbers or dates, which are set to the right
  * @property {number} width characters of its longest text or heading; what is longer is cut off
- * @property {boolean} initial whether it is one of the columns shown at first
+ * @property {boolean} initial whether it shows until the user has chosen the columns
  * @property {(value: number | string, comet: Comet) => string} format
  * @property {(value: number | string) => boolean} muted whether a value counts for less: an altitude
  *   under the horizon
@@ -86,13 +87,39 @@ export const COLUMNS = Object.freeze([
 	column('w', 'ω', 7, degrees)
 ]);
 
+/** the columns the user can choose: all but the name */
+export const COLUMN_CHOICES = Object.freeze(COLUMNS.filter(column => column !== NAME));
+
+/** the keys of the columns that show until the user has chosen */
+export const DEFAULT_COLUMNS = Object.freeze(COLUMN_CHOICES.filter(({ initial }) => initial).map(({ key }) => key));
+
 /**
- * the columns the table has where its window has room for them
+ * the keys that are of columns the user can choose, once each and in the table's order
+ * @param {ReadonlyArray<unknown>} keys
+ * @returns {ReadonlyArray<string>}
+ */
+export function columnKeys(keys) {
+	return Object.freeze(COLUMN_CHOICES.map(({ key }) => key).filter(key => keys.includes(key)));
+}
+
+/**
+ * the columns chosen once the user checks or unchecks one
+ * @param {ReadonlyArray<string>} chosen their keys
+ * @param {string} key
+ * @returns {ReadonlyArray<string>}
+ */
+export function toggleColumn(chosen, key) {
+	return columnKeys(chosen.includes(key) ? chosen.filter(other => other !== key) : [...chosen, key]);
+}
+
+/**
+ * the columns the table has where its window has room for them: the name and those chosen
+ * @param {ReadonlyArray<string>} chosen their keys
  * @param {(key: string) => boolean} offers whether the location gives a property (properties.js)
  * @returns {ReadonlyArray<Readonly<Column>>}
  */
-export function wideColumns(offers) {
-	return Object.freeze(COLUMNS.filter(({ key, initial }) => initial && offers(key)));
+export function wideColumns(chosen, offers) {
+	return Object.freeze(COLUMNS.filter(column => column === NAME || (chosen.includes(column.key) && offers(column.key))));
 }
 
 /**

@@ -85,6 +85,17 @@ a.button {
 	outline-offset: -2px;
 }
 
+.menu__item:disabled {
+	background: none;
+	color: var(--color-muted);
+	cursor: default;
+}
+
+/* under the disabled entry it explains */
+.menu__item--link {
+	color: var(--color-accent);
+}
+
 .menu__item[aria-checked="true"]::before {
 	/* no alternative text: the checked state is aria-checked */
 	content: "✓" / "";

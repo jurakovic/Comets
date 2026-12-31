@@ -11,6 +11,7 @@
  * @property {import('../../services/observations.js').ObservationsService} observations
  * @property {import('../../services/jobs.js').JobsService} jobs
  * @property {import('../../services/update.js').UpdateService} update
+ * @property {import('../../services/ui-state.js').UiStateService} uiState
  * @property {import('./shortcuts.js').CommandRegistry} commands
  * @property {import('./dialogs.js').Dialogs} dialogs
  * @property {import('./notifications.js').Notify} notify

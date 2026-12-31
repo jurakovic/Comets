@@ -1,12 +1,13 @@
-// The Database view (`FormDatabase`): the app-wide selection as a table, its sort, filters, Reset
-// and Delete, the selected comet's details and orbit, and an empty state that offers the download.
+// The Database view (`FormDatabase`): the app-wide selection as a table, its columns, sort, filters,
+// Reset and Delete, the selected comet's details and orbit, and an empty state that offers the download.
 // INTERNALS.md, Views.
-import { fitColumns, headingSort, narrowColumns, wideColumns } from '../../../core/comets/columns.js';
+import { DEFAULT_COLUMNS, fitColumns, headingSort, narrowColumns, wideColumns } from '../../../core/comets/columns.js';
 import { databaseTitle } from '../../../core/comets/counts.js';
 import { indexAfterChange } from '../../../core/comets/selection.js';
 import { createFiltersPanel } from '../../components/filters-panel.js';
 import { createSortMenu } from '../../components/sort-menu.js';
 import { el } from '../../dom.js';
+import { createColumnsMenu } from './columns-menu.js';
 import { createCometDetails } from './comet-details.js';
 import { createCometOrbit } from './comet-orbit.js';
 import { createCometTable } from './comet-table.js';
@@ -22,10 +23,13 @@ const DOWNLOAD_ROUTE = '#/update?download';
 /** the Orbit viewer's route, which the link over the orbit and a comet opened in the table show */
 const VIEWER_ROUTE = '#/orbit';
 
+/** the Settings view's route, where the location is set */
+const SETTINGS_ROUTE = '#/settings';
+
 /** a window with room for the details' groups together, in place of their tabs */
 const TOGETHER = '(width >= 1200px)';
 
-/** a window whose table has two columns, sorted by the menu */
+/** a window whose table has two columns, the comets' names and the value the sort menu sorts by */
 const NARROW = '(width < 720px)';
 
 /** the title until the stored database has been read */
@@ -44,7 +48,7 @@ function deleteQuestion(comet) {
  * @param {import('../../shell/context.js').AppContext} context
  * @returns {import('../../shell/router.js').View}
  */
-export function createDatabaseView({ selection, database, settings, observations, dialogs, clock, openRoute }) {
+export function createDatabaseView({ selection, database, settings, observations, uiState, dialogs, clock, openRoute }) {
 	const title = el('h1', { id: 'view-title-database' });
 	const details = createCometDetails({ value: observations.value, clock, observer: () => settings.settings.get().location, orbit: createCometOrbit(VIEWER_ROUTE) });
 	// followed while the view is hidden too, when the window may change as well
@@ -52,16 +56,26 @@ export function createDatabaseView({ selection, database, settings, observations
 	room.addEventListener('change', () => details.setTogether(room.matches));
 	details.setTogether(room.matches);
 	const narrow = matchMedia(NARROW);
+	const chosenColumns = () => uiState.columns() ?? DEFAULT_COLUMNS;
 	const table = createCometTable({
 		label: 'Comets',
 		value: observations.value,
-		columns: width => (narrow.matches ? fitColumns(narrowColumns(selection.state.get().sort), width, 2) : fitColumns(wideColumns(observations.offers), width)),
+		columns: width => (narrow.matches ? fitColumns(narrowColumns(selection.state.get().sort), width, 2) : fitColumns(wideColumns(chosenColumns(), observations.offers), width)),
 		onSelect: choose,
 		// closes the filters, as a double click does on the desktop, and otherwise opens the Orbit viewer
 		onActivate: () => (filtersOpen ? showFilters(false, true) : openRoute(VIEWER_ROUTE)),
 		onSort: column => selection.sort(headingSort(selection.state.get().sort, column))
 	});
 	const sortMenu = createSortMenu({ sort: () => selection.state.get().sort, onSort: sort => selection.sort(sort), offers: observations.offers });
+	const columnsMenu = createColumnsMenu({
+		chosen: chosenColumns,
+		offers: observations.offers,
+		settingsRoute: SETTINGS_ROUTE,
+		onChoose: keys => {
+			uiState.setColumns(keys);
+			table.arrange();
+		}
+	});
 	const filters = createFiltersPanel({
 		filters: selection.state.get().filters,
 		now: clock.now,
@@ -85,7 +99,7 @@ export function createDatabaseView({ selection, database, settings, observations
 	const element = el('section', { class: 'database-view', 'data-view': 'database', 'aria-labelledby': 'view-title-database', tabindex: '-1' },
 		el('header', { class: 'database-view__header' },
 			title,
-			el('div', { class: 'database-view__tools' }, sortMenu.element, filtersButton, resetButton, deleteButton)),
+			el('div', { class: 'database-view__tools' }, sortMenu.element, columnsMenu.element, filtersButton, resetButton, deleteButton)),
 		empty, body);
 
 	/** @type {Comet | null} the comet selected, kept while it is in the table */
@@ -167,10 +181,14 @@ export function createDatabaseView({ selection, database, settings, observations
 		await done;
 	}
 
-	/** the sort menu where the table has too few headings to sort by */
+	/** the columns to choose, or in a narrow window, which has too few headings to sort by, the sort menu */
 	function followWidth() {
-		sortMenu.close();
-		sortMenu.element.hidden = !narrow.matches;
+		for (const { menu, shows } of [{ menu: sortMenu, shows: narrow.matches }, { menu: columnsMenu, shows: !narrow.matches }]) {
+			const focused = menu.element.contains(document.activeElement);
+			menu.close();
+			menu.element.hidden = !shows;
+			if (focused && !shows) table.focus();
+		}
 		table.arrange();
 	}
 
@@ -202,6 +220,7 @@ export function createDatabaseView({ selection, database, settings, observations
 			// a date editor or Delete's question open over the view would stay over the next one, where OK
 			// or Yes still acts, and a menu come back with the view; the filters panel stays open
 			sortMenu.close();
+			columnsMenu.close();
 			filters.closeEditor();
 			dialogs.dismiss(element);
 			table.stop();

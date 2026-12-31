@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFakeClock } from '../../../helpers/fakes.js';
 import { readVectorText, VECTOR_NOW } from '../../../helpers/vectors.js';
-import { COLUMNS, fitColumns, headingSort, narrowColumns, wideColumns } from '../../../../app/js/core/comets/columns.js';
+import { COLUMN_CHOICES, columnKeys, COLUMNS, DEFAULT_COLUMNS, fitColumns, headingSort, narrowColumns, toggleColumn, wideColumns } from '../../../../app/js/core/comets/columns.js';
 import { createComet } from '../../../../app/js/core/comets/comet.js';
 import { sortProperty } from '../../../../app/js/core/comets/sort.js';
 import { importElements } from '../../../../app/js/core/formats/import.js';
@@ -99,9 +99,25 @@ test('the texts of the whole MPC file fit their columns, but for some names', ()
 	assert.ok(full.filter(comet => comet.full.length > 32).length <= 3);
 });
 
-test('a wide window has the columns shown at first, the altitude where the location gives it', () => {
-	assert.deepEqual(headings(wideColumns(everywhere)), ['Comet', 'Mag', 'Altitude', 'Perihelion', 'Sun', 'Earth']);
-	assert.deepEqual(headings(wideColumns(nowhere)), ['Comet', 'Mag', 'Perihelion', 'Sun', 'Earth']);
+test('a wide window has the name and the columns chosen, in the table\'s order, the altitude where the location gives it', () => {
+	assert.deepEqual(headings(wideColumns(DEFAULT_COLUMNS, everywhere)), ['Comet', 'Mag', 'Altitude', 'Perihelion', 'Sun', 'Earth']);
+	assert.deepEqual(headings(wideColumns(DEFAULT_COLUMNS, nowhere)), ['Comet', 'Mag', 'Perihelion', 'Sun', 'Earth']);
+	assert.deepEqual(headings(wideColumns(['q', 'CurrentMag'], everywhere)), ['Comet', 'Mag', 'Peri. dist.']);
+	assert.deepEqual(headings(wideColumns([], everywhere)), ['Comet']);
+});
+
+test('the user chooses among all the columns but the name, each checked and unchecked in the table\'s order', () => {
+	assert.deepEqual(COLUMN_CHOICES, COLUMNS.slice(1));
+	assert.deepEqual(DEFAULT_COLUMNS, ['CurrentMag', 'CurrentAlt', 'Tn', 'CurrentSunDist', 'CurrentEarthDist']);
+	assert.deepEqual(toggleColumn(DEFAULT_COLUMNS, 'Tn'), ['CurrentMag', 'CurrentAlt', 'CurrentSunDist', 'CurrentEarthDist']);
+	assert.deepEqual(toggleColumn(['CurrentMag', 'w'], 'q'), ['CurrentMag', 'q', 'w']);
+	assert.deepEqual(toggleColumn(['q'], 'q'), []);
+	assert.ok(Object.isFrozen(toggleColumn([], 'q')));
+});
+
+test('of any list of keys, those of columns to choose, once each and in order', () => {
+	assert.deepEqual(columnKeys(['w', 'nonsense', 'q', null, 'full', 'q', 3]), ['q', 'w']);
+	assert.deepEqual(columnKeys([]), []);
 });
 
 test('a narrow window has the name and the value sorted by, or the magnitude in a sort by designation', () => {
@@ -115,7 +131,7 @@ test('a narrow window has the name and the value sorted by, or the magnitude in 
 });
 
 test('as many columns fit as the room has space for, from the left, and the name in any', () => {
-	const columns = wideColumns(everywhere);
+	const columns = wideColumns(DEFAULT_COLUMNS, everywhere);
 	// 22.5 characters for the names, 6.5 for the magnitude, 9.5 for the altitude, 12.5 for the date, 8.5 for each distance
 	const rooms = [22.5, 29, 38.5, 51, 59.5, 68];
 	rooms.forEach((room, i) => {
@@ -129,7 +145,7 @@ test('as many columns fit as the room has space for, from the left, and the name
 });
 
 test('the names get the room that is left first, as far as the longest; more is left to share', () => {
-	const columns = wideColumns(everywhere);
+	const columns = wideColumns(DEFAULT_COLUMNS, everywhere);
 	const [name, ...rest] = fitColumns(columns, 72);
 	assert.equal(name.width, 26.5);
 	assert.deepEqual(rest.map(({ width }) => width), [6.5, 9.5, 12.5, 8.5, 8.5]);

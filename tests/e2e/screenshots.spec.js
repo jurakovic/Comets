@@ -1,10 +1,10 @@
 // Every view in both themes, at desktop and phone size, over the sample collection seen from Zagreb with
 // the clock held at the vectors' instant; and the empty database, the Orbital elements and Orbit tabs,
-// where the details have tabs, the filters panel, the Update preview, the import result browser, the
-// Ephemeris and Graph views' errors and a result, and the Orbit viewer with a marked comet, the grid and
-// the axes, and with Find. The Database view, with its tabs and its panel, is in two more sizes. Then the
-// Orbit viewer's canvas alone, which is the same in both themes, once in each size, with each scene of
-// orbit-scenes.js. Written to test-results/screenshots/.
+// where the details have tabs, the Columns menu, the filters panel, the Update preview, the import result
+// browser, the Ephemeris and Graph views' errors and a result, and the Orbit viewer with a marked comet,
+// the grid and the axes, and with Find. The Database view, with its tabs, its menu and its panel, is in two
+// more sizes. Then the Orbit viewer's canvas alone, which is the same in both themes, once in each size,
+// with each scene of orbit-scenes.js. Written to test-results/screenshots/.
 import { readFileSync } from 'node:fs';
 import { expect, seed, SIZES, test, VIEWS } from './fixtures.js';
 import { openScene, SCENES } from './orbit-scenes.js';
@@ -63,6 +63,13 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 			await seedSample(page);
 			const view = databaseOf(page);
 			await shot(page, 'database');
+			const columnsButton = view.getByRole('button', { name: 'Columns' });
+			if (await columnsButton.isVisible()) {
+				await columnsButton.click();
+				await expect(page.getByRole('menu', { name: 'Columns' }).getByRole('menuitem', { name: 'Default' })).toBeVisible();
+				await shot(page, 'database-columns');
+				await page.keyboard.press('Escape');
+			}
 			const elementsTab = view.getByRole('tab', { name: 'Orbital elements' });
 			if (await elementsTab.isVisible()) {
 				await elementsTab.click();
