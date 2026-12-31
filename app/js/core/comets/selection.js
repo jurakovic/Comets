@@ -81,10 +81,10 @@ export function rebindSelection(comets, previous, value, nowJd) {
 }
 
 /**
- * the list index selected after the Database view's list changes: the comet selected before, while
- * it is in the list, as this record or, after an import replaced the record, by its full name;
- * otherwise the index given, clamped to the list (Delete keeps the index, a new filter or sort
- * starts at 0); -1 for an empty list
+ * the index selected after the Database view's table changes: the comet selected before, while it is
+ * in the table, as this record or, after an import replaced the record, by its full name; otherwise the
+ * index given, clamped to the table's comets (Delete keeps the index, a new filter or sort starts at 0);
+ * -1 for an empty table
  * @param {ReadonlyArray<Comet>} comets
  * @param {Comet | null} selected
  * @param {number} index

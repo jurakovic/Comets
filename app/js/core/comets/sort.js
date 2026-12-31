@@ -35,6 +35,7 @@ export const SORT_PROPERTIES = Object.freeze([
 	entry('CurrentSunDist', 'Current distance from Sun'),
 	entry('CurrentEarthDist', 'Current distance from Earth'),
 	entry('CurrentMag', 'Current magnitude'),
+	entry('CurrentAlt', 'Current altitude'),
 	entry('P', 'Period'),
 	entry('Q', 'Aphelion distance'),
 	entry('a', 'Semi-major axis'),

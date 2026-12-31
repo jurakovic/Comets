@@ -1,5 +1,6 @@
 // The list of comets by their full names: a listbox whose selection the arrow keys, Home, End and
 // the page keys move, in the list or in a text field over it. INTERNALS.md, Views.
+import { listMove } from '../../../core/input/list.js';
 import { el } from '../../dom.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
@@ -59,11 +60,9 @@ export function createCometList({ label, onSelect, onActivate, field }) {
 
 	/** @param {number} index */
 	function select(index) {
-		if (comets.length === 0) return;
-		const next = Math.min(Math.max(index, 0), comets.length - 1);
-		if (next === selectedIndex) return;
-		mark(next);
-		onSelect(comets[next], next);
+		if (index === selectedIndex) return;
+		mark(index);
+		onSelect(comets[index], index);
 	}
 
 	/** the entries one page of the list holds */
@@ -83,19 +82,11 @@ export function createCometList({ label, onSelect, onActivate, field }) {
 	focused.addEventListener('keydown', event => {
 		if (event.altKey || event.ctrlKey || event.metaKey) return;
 		// with Shift they select text, and while a text is composed they are its own
-		if (field && (event.shiftKey || event.isComposing)) return;
-		/** @type {Record<string, () => number>} */
-		const moves = {
-			ArrowDown: () => selectedIndex + 1,
-			ArrowUp: () => Math.max(0, selectedIndex - 1),
-			PageDown: () => selectedIndex + pageSize(),
-			PageUp: () => selectedIndex - pageSize(),
-			...(field ? {} : { Home: () => 0, End: () => comets.length - 1 })
-		};
-		const move = moves[event.key];
-		if (!move) return;
+		if (field && (event.shiftKey || event.isComposing || event.key === 'Home' || event.key === 'End')) return;
+		const next = listMove(event.key, { index: selectedIndex, count: comets.length, page: pageSize() });
+		if (next === null) return;
 		event.preventDefault();
-		select(move());
+		if (comets.length > 0) select(next);
 	});
 
 	return Object.freeze({

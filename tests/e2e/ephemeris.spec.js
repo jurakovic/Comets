@@ -12,6 +12,7 @@ import { ephemerisText } from '../../app/js/core/ephemeris/text.js';
 import { addMonths } from '../../app/js/core/time/calendar.js';
 import { jdToInstant } from '../../app/js/core/time/julian.js';
 import { createObservationsService } from '../../app/js/services/observations.js';
+import { nameOf, namesOf } from './database-page.js';
 import { expect, holdDatabase, holdJobs, landDatabase, landJobs, seed, test } from './fixtures.js';
 
 const SAMPLE = readVectorText('import/sample.txt');
@@ -157,11 +158,11 @@ test('the form starts from the app-wide selection as it is when the view first o
 	await page.clock.setFixedTime(NOW);
 	await seed(page, { database: SAMPLE });
 	const database = page.locator('[data-view="database"]');
-	await expect(database.getByRole('listbox', { name: 'Comets' }).getByRole('option')).toHaveCount(34);
+	await expect(namesOf(page)).toHaveCount(34);
 	await database.getByRole('button', { name: 'Filters' }).click();
 	await database.getByRole('group', { name: 'Filter 3', exact: true }).getByRole('textbox', { name: 'Value' }).pressSequentially('1');
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText(/^Database \(\d+\/34 comets\)$/);
-	const selected = await database.getByRole('listbox', { name: 'Comets' }).getByRole('option').allTextContents();
+	const selected = await namesOf(page).allTextContents();
 	expect(selected.length).toBeLessThan(34);
 	await page.locator('.shell-nav a[href="#/ephemeris"]').click();
 	const options = comboOf(viewOf(page)).getByRole('option');
@@ -385,7 +386,7 @@ test('the comet picker reads the database again after a deletion or an import, k
 	// a deletion in the Database view, while the Ephemeris view is hidden
 	await page.locator('.shell-nav a[href="#/database"]').click();
 	const database = page.locator('[data-view="database"]');
-	await database.getByRole('listbox', { name: 'Comets' }).getByRole('option', { name: '1P/Halley', exact: true }).click();
+	await nameOf(page, '1P/Halley').click();
 	await database.getByRole('button', { name: 'Delete' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText('Database (33 comets)');
@@ -438,7 +439,7 @@ test('the kept new form and a result\'s settings are read again over the databas
 
 	await page.locator('.shell-nav a[href="#/database"]').click();
 	const database = page.locator('[data-view="database"]');
-	await database.getByRole('listbox', { name: 'Comets' }).getByRole('option', { name: '1P/Halley', exact: true }).click();
+	await nameOf(page, '1P/Halley').click();
 	await database.getByRole('button', { name: 'Delete' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText('Database (33 comets)');

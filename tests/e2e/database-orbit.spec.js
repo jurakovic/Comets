@@ -9,6 +9,7 @@ import { zoomCamera } from '../../app/js/core/orbit/camera.js';
 import { dragCamera } from '../../app/js/core/orbit/navigation.js';
 import { oneCometFrame, openingCamera } from '../../app/js/core/orbit/one-comet.js';
 import { instantToJd } from '../../app/js/core/time/julian.js';
+import { nameOf, namesOf, viewOf } from './database-page.js';
 import { expect, seed, takesKey, test } from './fixtures.js';
 import { frameOver, keepTexts, SAMPLE_TEXT, viewOf as viewerOf } from './orbit-page.js';
 
@@ -22,17 +23,13 @@ const HALLEY = '1P/Halley';
 const ENCKE = '2P/Encke';
 
 /** @param {Page} page */
-const viewOf = page => page.locator('[data-view="database"]');
-/** @param {Page} page */
-const optionsOf = page => viewOf(page).getByRole('listbox', { name: 'Comets' }).getByRole('option');
-/** @param {Page} page */
 const orbitOf = page => viewOf(page).getByRole('region', { name: 'Orbit', exact: true });
 /** @param {Page} page */
 const canvasOf = page => orbitOf(page).getByRole('img', { name: 'Orbit' });
 /** @param {Page} page @param {string} name */
 const tabOf = (page, name) => viewOf(page).getByRole('tab', { name, exact: true });
 /** @param {Page} page @param {string} full */
-const choose = (page, full) => optionsOf(page).and(page.getByRole('option', { name: full, exact: true })).click();
+const choose = (page, full) => nameOf(page, full).click();
 /** @param {Page} page */
 const frames = async page => (await frameOver(viewOf(page))).count;
 
@@ -258,7 +255,7 @@ test('hidden in another tab or behind the filters it draws nothing, and without 
 	await filters.click();
 	const name = viewOf(page).getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' });
 	await name.fill('no such comet');
-	await expect(optionsOf(page)).toHaveCount(0);
+	await expect(namesOf(page)).toHaveCount(0);
 	expect(await frames(page)).toBe(shown);
 	await filters.click();
 	await expect(canvasOf(page)).toHaveCount(0);

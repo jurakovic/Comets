@@ -40,6 +40,7 @@ export function createEphemerisView({ selection, database, settings, observation
 		value: observations.value,
 		now: clock.now,
 		timeZone: clock.timeZone,
+		offers: observations.offers,
 		defaults: initial,
 		onCalculate: draft => { calculate(draft); },
 		onCancel: () => tabs.cancel(),

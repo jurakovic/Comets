@@ -37,6 +37,7 @@ import { createSortMenu } from './sort-menu.js';
  * @param {import('../../core/comets/properties.js').ValueAccessor} options.value
  * @param {() => number} options.now for Closest to perihelion, and the filters' dates
  * @param {() => string} options.timeZone the filters' date pickers' local time
+ * @param {(key: string) => boolean} options.offers whether a property is offered to filter by, and to sort by
  * @param {ReadonlyArray<Pick<import('./date-picker.js').DatePicker, 'setPerihelionDate'>>} [options.datePickers]
  *   the owner's, whose Perihelion Date preset follows the chosen comet
  * @param {(choice: Readonly<PickerChoice>) => void} [options.onChange] after the user changes the
@@ -45,7 +46,7 @@ import { createSortMenu } from './sort-menu.js';
  * @param {string} [options.label] names the picker and its combo box
  * @returns {CometPicker}
  */
-export function createCometPicker({ list, choice = NO_CHOICE, database, value, now, timeZone, datePickers = [], onChange = () => {}, label = 'Comet' }) {
+export function createCometPicker({ list, choice = NO_CHOICE, database, value, now, timeZone, offers, datePickers = [], onChange = () => {}, label = 'Comet' }) {
 	const select = el('select', { class: 'comet-picker__comet', 'aria-label': label });
 	const quick = createMenu({
 		label: 'Quick select',
@@ -54,8 +55,8 @@ export function createCometPicker({ list, choice = NO_CHOICE, database, value, n
 		entries: () => QUICK_SELECTIONS.map(({ key, label: text }) => ({ label: text, run: () => quickSelected(key) }))
 	});
 	const filterButton = el('button', { type: 'button', class: 'button', 'aria-haspopup': 'dialog' }, 'Filter');
-	const filter = createFilterDialog({ list: () => current, database, value, now, timeZone, onList: next => relist(next, filteredFrom) });
-	const sortMenu = createSortMenu({ sort: () => current.sort, onSort: sort => relist(sortPickerList(current, sort, value), chosen) });
+	const filter = createFilterDialog({ list: () => current, database, value, now, timeZone, offers, onList: next => relist(next, filteredFrom) });
+	const sortMenu = createSortMenu({ sort: () => current.sort, onSort: sort => relist(sortPickerList(current, sort, value), chosen), offers });
 	const element = el('div', { class: 'comet-picker', role: 'group', 'aria-label': label },
 		select, el('div', { class: 'comet-picker__tools' }, quick.element, filterButton, sortMenu.element));
 

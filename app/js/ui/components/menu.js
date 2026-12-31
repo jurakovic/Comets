@@ -1,11 +1,15 @@
 // A menu under a button: a popover whose entries are built each time it opens, with the arrow
 // keys, Home and End among them, Esc to close, and focus back on the button. The sort menu, the
-// date presets and the comet picker's quick select are menus. INTERNALS.md, How the UI is written.
+// date presets, the comet picker's quick select and the comet table's columns are menus. INTERNALS.md,
+// How the UI is written.
 import { el, modifierHeld } from '../dom.js';
 
 /**
- * an entry: an action, a choice marked when it is the current one (`checked`), or a separator
- * @typedef {{ separator: true } | { label: string, checked?: boolean, run: () => void }} MenuEntry
+ * an entry: an action, a choice marked when it is the current one (`checked`), a checkbox (`checkbox`),
+ * which leaves the menu open and whose run checks or unchecks it, a link, or a separator
+ * @typedef {{ separator: true } | { label: string, href: string }
+ *   | { label: string, checkbox: boolean, disabled: boolean, run: () => void }
+ *   | { label: string, checked?: boolean, run: () => void }} MenuEntry
  */
 
 /**
@@ -39,29 +43,46 @@ export function createMenu({ label, name, entries, className = '' }) {
 	button.popoverTargetElement = list;
 	const element = el('div', { class: `menu ${className}`.trim() }, button, list);
 
-	/** @returns {HTMLButtonElement[]} */
-	const items = () => [...list.querySelectorAll('button')];
+	/** the entries the keys go to */
+	const items = () => [.../** @type {NodeListOf<HTMLElement>} */ (list.querySelectorAll('button:not(:disabled), a'))];
 
 	function close() {
 		if (list.matches(':popover-open')) list.hidePopover();
 	}
 
-	function build() {
-		list.replaceChildren(...entries().map(entry => {
-			if ('separator' in entry) return el('div', { class: 'menu__separator', role: 'separator' });
-			const checkable = entry.checked !== undefined;
-			const item = el('button', {
-				type: 'button', class: 'menu__item', tabindex: '-1',
-				role: checkable ? 'menuitemradio' : 'menuitem',
-				'aria-checked': checkable ? String(entry.checked) : undefined
-			}, entry.label);
-			item.addEventListener('click', () => {
-				close();
-				button.focus();
+	/**
+	 * @param {string} text
+	 * @param {Record<string, string | boolean | undefined>} attributes
+	 * @param {(item: HTMLElement) => void} run on a click
+	 */
+	function itemOf(text, attributes, run) {
+		const item = el('button', { type: 'button', class: 'menu__item', tabindex: '-1', ...attributes }, text);
+		item.addEventListener('click', () => run(item));
+		return item;
+	}
+
+	/** @param {MenuEntry} entry */
+	function build(entry) {
+		if ('separator' in entry) return el('div', { class: 'menu__separator', role: 'separator' });
+		if ('href' in entry) {
+			const link = el('a', { class: 'menu__item menu__item--link', role: 'menuitem', tabindex: '-1', href: entry.href }, entry.label);
+			link.addEventListener('click', close);
+			return link;
+		}
+		if ('checkbox' in entry) {
+			return itemOf(entry.label, { role: 'menuitemcheckbox', 'aria-checked': String(entry.checkbox), disabled: entry.disabled }, item => {
 				entry.run();
+				item.setAttribute('aria-checked', String(item.getAttribute('aria-checked') !== 'true'));
+				// Safari gives a button clicked no focus, which the keys go on from
+				item.focus();
 			});
-			return item;
-		}));
+		}
+		const checkable = entry.checked !== undefined;
+		return itemOf(entry.label, { role: checkable ? 'menuitemradio' : 'menuitem', 'aria-checked': checkable ? String(entry.checked) : undefined }, () => {
+			close();
+			button.focus();
+			entry.run();
+		});
 	}
 
 	// below the button, or above it when it fits only there; on the roomier side, scrolling, when
@@ -82,7 +103,7 @@ export function createMenu({ label, name, entries, className = '' }) {
 
 	list.addEventListener('beforetoggle', event => {
 		if (/** @type {ToggleEvent} */ (event).newState !== 'open') return;
-		build();
+		list.replaceChildren(...entries().map(build));
 		// unseen until placed: the toggle event comes a task later, after a frame may be drawn
 		list.style.visibility = 'hidden';
 	});
@@ -92,11 +113,11 @@ export function createMenu({ label, name, entries, className = '' }) {
 		if (!open) return;
 		place();
 		const all = items();
-		(all.find(item => item.getAttribute('aria-checked') === 'true') ?? all[0])?.focus();
+		(all.find(item => item.matches('[role="menuitemradio"][aria-checked="true"]')) ?? all[0])?.focus();
 	});
 	list.addEventListener('keydown', event => {
 		const all = items();
-		const at = all.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
+		const at = all.indexOf(/** @type {HTMLElement} */ (document.activeElement));
 		/** @type {Record<string, () => number>} */
 		const moves = {
 			ArrowDown: () => (at + 1) % all.length,

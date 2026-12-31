@@ -1,23 +1,18 @@
-// The Database view: the empty state, the list and its keys, a double click on it, the sort menu,
-// Reset, Delete, an import that keeps the selected comet, the details' name, tabs and live block; and
+// The Database view: the empty state, the table and its keys, a double click on it, a sort, Reset,
+// Delete, an import that keeps the selected comet, the details' name, tabs and live block; and
 // another view that shows while a menu, Delete's question or the live block's date editor is open.
 import { readFileSync } from 'node:fs';
-import { expect, MODIFIERS, seed, takesKey, test } from './fixtures.js';
+import { nameOf, namesOf, selectedOf, sortBy, tableOf, viewOf } from './database-page.js';
+import { expect, MODIFIERS, seed, SIZES, takesKey, test } from './fixtures.js';
 
 /** @param {string} path a file under tests/vectors/data */
 const vector = path => readFileSync(new URL(`../vectors/data/${path}`, import.meta.url), 'utf8');
 const SAMPLE = vector('import/sample.txt');
-/** @type {Array<{ full: string, id: string, q: number, sortkey: string }>} the sample collection */
+/** @type {Array<{ full: string, id: string, Tn: number, sortkey: string }>} the sample collection */
 const COMETS = JSON.parse(vector('comets.json')).comets;
 const BY_SORTKEY = COMETS.toSorted((a, b) => (a.sortkey < b.sortkey ? -1 : a.sortkey > b.sortkey ? 1 : 0)).map(c => c.full);
 const MPC_URL = 'https://minorplanetcenter.net/iau/Ephemerides/Comets/Soft00Cmt.txt';
 
-/** @param {import('@playwright/test').Page} page */
-const viewOf = page => page.locator('[data-view="database"]');
-/** @param {import('@playwright/test').Page} page */
-const listOf = page => viewOf(page).getByRole('listbox', { name: 'Comets' });
-/** @param {import('@playwright/test').Page} page */
-const selectedOf = page => listOf(page).getByRole('option', { selected: true });
 /** @param {import('@playwright/test').Page} page */
 const detailName = page => viewOf(page).getByRole('heading', { level: 2 });
 
@@ -33,7 +28,7 @@ test('an empty database has nothing to delete, and offers the download, which op
 	await page.goto('./');
 	await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (0 comets)');
 	await expect(viewOf(page).getByText('The database is empty.')).toBeVisible();
-	await expect(listOf(page)).toBeHidden();
+	await expect(tableOf(page)).toBeHidden();
 	await expect(viewOf(page).getByRole('button', { name: 'Delete' })).toBeDisabled();
 	await viewOf(page).getByRole('link', { name: 'Download comet elements' }).click();
 	await expect(page).toHaveURL(/#\/update\?download$/);
@@ -42,7 +37,7 @@ test('an empty database has nothing to delete, and offers the download, which op
 	await expect(dialog.getByLabel('Choose file')).toBeEnabled();
 	await dialog.getByRole('button', { name: 'Import' }).click();
 	await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
-	await expect(listOf(page).getByRole('option')).toHaveCount(34);
+	await expect(namesOf(page)).toHaveCount(34);
 });
 
 test.describe(() => {
@@ -65,18 +60,18 @@ test.describe(() => {
 test.describe('with the sample collection', () => {
 	test.beforeEach(async ({ page }) => {
 		await seed(page, { database: SAMPLE });
-		await expect(listOf(page).getByRole('option')).toHaveCount(34);
+		await expect(namesOf(page)).toHaveCount(34);
 	});
 
-	test('the list in database order, the first selected and its details shown', async ({ page }) => {
+	test('the table in database order, the first selected and its details shown', async ({ page }) => {
 		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
-		await expect(listOf(page).getByRole('option')).toHaveText(BY_SORTKEY);
+		await expect(namesOf(page)).toHaveText(BY_SORTKEY);
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
 		await expect(detailName(page)).toHaveText(BY_SORTKEY[0]);
 	});
 
 	test('the arrow keys, Home and End move the selection, and the details follow', async ({ page }) => {
-		await listOf(page).focus();
+		await tableOf(page).focus();
 		await page.keyboard.press('ArrowDown');
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[1]);
 		await expect(detailName(page)).toHaveText(BY_SORTKEY[1]);
@@ -90,15 +85,15 @@ test.describe('with the sample collection', () => {
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
 		await page.keyboard.press('PageDown');
 		await expect(selectedOf(page)).not.toHaveText(BY_SORTKEY[0]);
-		await listOf(page).getByRole('option', { name: BY_SORTKEY[5], exact: true }).click();
+		await nameOf(page, BY_SORTKEY[5]).click();
 		await expect(detailName(page)).toHaveText(BY_SORTKEY[5]);
 	});
 
 	test('Page Up moves the selection up as far as Page Down moves it down, and stops at the first', async ({ page }) => {
-		await listOf(page).focus();
+		await tableOf(page).focus();
 		await page.keyboard.press('PageDown');
 		await expect(selectedOf(page)).not.toHaveText(BY_SORTKEY[0]);
-		// the entries a page holds, which the list's height sets
+		// the rows a page holds, which the table's height sets
 		const pageSize = BY_SORTKEY.indexOf(await selectedOf(page).textContent() ?? '');
 		expect(pageSize).toBeGreaterThan(1);
 		expect(pageSize).toBeLessThan(33);
@@ -119,54 +114,52 @@ test.describe('with the sample collection', () => {
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
 	});
 
-	test('the sort menu sorts the list and keeps the selected comet; Reset restores the default', async ({ page }) => {
-		await listOf(page).getByRole('option', { name: BY_SORTKEY[3], exact: true }).click();
-		await viewOf(page).getByRole('button', { name: 'Sort by' }).click();
-		await page.getByRole('menu', { name: 'Sort by' }).getByRole('menuitemradio', { name: 'Perihelion distance', exact: true }).click();
-		const byQ = COMETS.toSorted((a, b) => a.q - b.q).map(c => c.full);
-		await expect(listOf(page).getByRole('option').first()).toHaveText(byQ[0]);
+	test('a sort keeps the selected comet, in sight; Reset restores the default', async ({ page }) => {
+		await nameOf(page, BY_SORTKEY[3]).click();
+		await sortBy(page, 'Perihelion date');
+		const byTn = COMETS.toSorted((a, b) => a.Tn - b.Tn).map(c => c.full);
+		await expect(namesOf(page)).toHaveText(byTn);
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[3]);
-		await viewOf(page).getByRole('button', { name: 'Sort by' }).click();
-		await page.getByRole('menu', { name: 'Sort by' }).getByRole('menuitemradio', { name: 'Descending' }).click();
-		await expect(listOf(page).getByRole('option').first()).toHaveText(byQ.at(-1) ?? '');
+		await expect(selectedOf(page)).toBeInViewport();
 		await viewOf(page).getByRole('button', { name: 'Reset', exact: true }).click();
-		await expect(listOf(page).getByRole('option')).toHaveText(BY_SORTKEY);
-		await viewOf(page).getByRole('button', { name: 'Sort by' }).click();
-		await expect(page.getByRole('menu', { name: 'Sort by' }).getByRole('menuitemradio', { checked: true })).toHaveText(['Designation', 'Ascending']);
+		await expect(namesOf(page)).toHaveText(BY_SORTKEY);
+		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[3]);
 	});
 
 	test('another view closes the open sort menu, which stays closed when the view shows again', async ({ page }) => {
+		// where the table has too few headings to sort by
+		await page.setViewportSize(SIZES.phone);
 		await viewOf(page).getByRole('button', { name: 'Sort by' }).click();
 		const menu = page.getByRole('menu', { name: 'Sort by' });
 		await expect(menu.getByRole('menuitemradio', { name: 'Descending' })).toBeVisible();
 		await page.goto('./#/elements');
 		await expect(page.locator('[data-view="elements"]')).toBeVisible();
 		await page.goto('./#/database');
-		await expect(listOf(page)).toBeVisible();
+		await expect(tableOf(page)).toBeVisible();
 		await expect(menu).toHaveCount(0);
 	});
 
 	test('Delete asks first, keeps the index, and the database stays smaller after a reload', async ({ page }) => {
-		await listOf(page).getByRole('option', { name: BY_SORTKEY[2], exact: true }).click();
+		await nameOf(page, BY_SORTKEY[2]).click();
 		await viewOf(page).getByRole('button', { name: 'Delete' }).click();
 		const question = page.getByRole('alertdialog', { name: `Do you really want to delete ${BY_SORTKEY[2]}` });
 		await expect(question).toBeVisible();
 		await question.getByRole('button', { name: 'No' }).click();
-		await expect(listOf(page).getByRole('option')).toHaveCount(34);
+		await expect(namesOf(page)).toHaveCount(34);
 		await viewOf(page).getByRole('button', { name: 'Delete' }).click();
 		await question.getByRole('button', { name: 'Yes' }).click();
-		await expect(listOf(page).getByRole('option')).toHaveCount(33);
+		await expect(namesOf(page)).toHaveCount(33);
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[3]);
 		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (33 comets)');
 		await expect(page.locator('.shell-status__count')).toHaveText('Comets: 33');
-		await expect(listOf(page)).toBeFocused();
+		await expect(tableOf(page)).toBeFocused();
 		await page.reload();
-		await expect(listOf(page).getByRole('option')).toHaveCount(33);
-		await expect(listOf(page).getByRole('option', { name: BY_SORTKEY[2], exact: true })).toHaveCount(0);
+		await expect(namesOf(page)).toHaveCount(33);
+		await expect(nameOf(page, BY_SORTKEY[2])).toHaveCount(0);
 	});
 
 	test('another view answers Delete\'s question No, and the comet stays, selected', async ({ page }) => {
-		await listOf(page).getByRole('option', { name: BY_SORTKEY[2], exact: true }).click();
+		await nameOf(page, BY_SORTKEY[2]).click();
 		await viewOf(page).getByRole('button', { name: 'Delete' }).click();
 		const question = page.getByRole('alertdialog', { name: `Do you really want to delete ${BY_SORTKEY[2]}` });
 		await expect(question).toBeVisible();
@@ -175,11 +168,11 @@ test.describe('with the sample collection', () => {
 		await expect(question).toHaveCount(0);
 		await page.goto('./#/database');
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[2]);
-		await expect(listOf(page).getByRole('option')).toHaveCount(34);
+		await expect(namesOf(page)).toHaveCount(34);
 	});
 
 	test('an import keeps the selected comet, whose record it replaces', async ({ page }) => {
-		await listOf(page).getByRole('option', { name: BY_SORTKEY[5], exact: true }).click();
+		await nameOf(page, BY_SORTKEY[5]).click();
 		await page.locator('.shell-nav a[href="#/update"]').click();
 		const dialog = page.getByRole('dialog', { name: 'Update' });
 		await dialog.getByLabel('Choose file').setInputFiles({ name: 'sample.txt', mimeType: 'text/plain', buffer: Buffer.from(SAMPLE) });
@@ -197,7 +190,7 @@ test.describe('with the sample collection', () => {
 		const value = viewOf(page).getByRole('form', { name: 'Filters' }).getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' });
 		await value.fill('no such comet');
 		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (0/34 comets)');
-		await expect(listOf(page).getByRole('option')).toHaveCount(0);
+		await expect(namesOf(page)).toHaveCount(0);
 		await expect(deleteButton).toBeDisabled();
 		// without a comet the details have no name either
 		await viewOf(page).getByRole('button', { name: 'Filters' }).click();
@@ -210,7 +203,7 @@ test.describe('with the sample collection', () => {
 	});
 
 	test('the last comet deleted moves the selection up', async ({ page }) => {
-		await listOf(page).focus();
+		await tableOf(page).focus();
 		await page.keyboard.press('End');
 		await viewOf(page).getByRole('button', { name: 'Delete' }).click();
 		await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
@@ -220,7 +213,7 @@ test.describe('with the sample collection', () => {
 	test('the Orbital elements tab, and JPL Info', async ({ page }) => {
 		await showTabs(page);
 		const halley = COMETS.find(c => c.full === '1P/Halley');
-		await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).click();
+		await nameOf(page, '1P/Halley').click();
 		await viewOf(page).getByRole('tab', { name: 'Orbital elements' }).click();
 		const panel = viewOf(page).getByRole('tabpanel');
 		await expect(panel.locator('dd[data-key="T"]')).toHaveText('2061-08-01.5218');
@@ -233,10 +226,10 @@ test.describe('with the sample collection', () => {
 		await expect(viewOf(page).getByRole('tab', { name: 'Orbital elements' })).toBeFocused();
 	});
 
-	test('a double click on the list opens the Orbit viewer, and Back goes to the comet clicked, its details as they were', async ({ page }) => {
+	test('a double click on the table opens the Orbit viewer, and Back goes to the comet clicked, its details as they were', async ({ page }) => {
 		await showTabs(page);
 		await viewOf(page).getByRole('tab', { name: 'Orbital elements' }).click();
-		await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).dblclick();
+		await nameOf(page, '1P/Halley').dblclick();
 		await expect(page).toHaveURL(/#\/orbit$/);
 		await expect(page.locator('[data-view="orbit"]')).toBeVisible();
 		await expect(viewOf(page)).toBeHidden();
@@ -263,9 +256,9 @@ test.describe('with the sample collection', () => {
 
 test('Delete without its question when the setting is off', async ({ page }) => {
 	await seed(page, { database: SAMPLE, settings: { showDeleteCometConfirmation: false } });
-	await expect(listOf(page).getByRole('option')).toHaveCount(34);
+	await expect(namesOf(page)).toHaveCount(34);
 	await viewOf(page).getByRole('button', { name: 'Delete' }).click();
-	await expect(listOf(page).getByRole('option')).toHaveCount(33);
+	await expect(namesOf(page)).toHaveCount(33);
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);
 });
 
@@ -311,34 +304,35 @@ test.describe('the live ephemeris', () => {
 		await expect(viewOf(page).locator('.live-ephemeris dd[data-key="SunDist"] .comet-details__number')).toHaveText(expected);
 	});
 
-	test('a return to the view computes the live values once, and keeps the list\'s entries and scroll', async ({ page }) => {
-		await listOf(page).getByRole('option').nth(2).click();
-		const scrolled = await listOf(page).evaluate(list => {
+	test('a return to the view computes the live values once, and keeps the table\'s rows and scroll', async ({ page }) => {
+		await namesOf(page).nth(2).click();
+		const scroller = viewOf(page).locator('.comet-table');
+		const scrolled = await scroller.evaluate(table => {
 			/** @type {any} */
 			const probe = window;
-			list.scrollTop = list.scrollHeight;
-			probe.firstEntry = list.firstElementChild;
+			table.scrollTop = table.scrollHeight;
+			probe.firstRow = table.querySelector('[role="rowheader"]')?.parentElement;
 			probe.renders = 0;
 			const rows = /** @type {Element} */ (document.querySelector('[data-view="database"] .live-ephemeris__rows'));
 			new MutationObserver(records => { probe.renders += records.length; }).observe(rows, { childList: true });
-			return list.scrollTop;
+			return table.scrollTop;
 		});
 		expect(scrolled).toBeGreaterThan(0);
 		await page.locator('.shell-nav a[href="#/help"]').click();
 		await expect(viewOf(page)).toBeHidden();
 		await page.locator('.shell-nav a[href="#/database"]').click();
 		await expect(viewOf(page)).toBeVisible();
-		const after = await listOf(page).evaluate(list => {
+		const after = await scroller.evaluate(table => {
 			/** @type {any} */
 			const probe = window;
-			return { same: list.firstElementChild === probe.firstEntry, scrollTop: list.scrollTop, renders: probe.renders };
+			return { same: table.querySelector('[role="rowheader"]')?.parentElement === probe.firstRow, scrollTop: table.scrollTop, renders: probe.renders };
 		});
 		expect(after).toEqual({ same: true, scrollTop: scrolled, renders: 1 });
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[2]);
 	});
 
 	test('a dialog route closed over the view computes the live values once', async ({ page }) => {
-		await listOf(page).getByRole('option').nth(2).click();
+		await namesOf(page).nth(2).click();
 		await page.evaluate(() => {
 			/** @type {any} */
 			const probe = window;
@@ -368,7 +362,7 @@ test.describe('the live ephemeris', () => {
 	});
 
 	test('a picked date restarts the clock from it; Perihelion Date is Tn', async ({ page }) => {
-		await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).click();
+		await nameOf(page, '1P/Halley').click();
 		await viewOf(page).locator('.live-ephemeris').getByRole('button', { name: 'Date presets' }).click();
 		await page.getByRole('menu', { name: 'Date presets' }).getByRole('menuitem', { name: 'Perihelion Date' }).click();
 		await expect(dateButton(page)).toHaveText('01.08.2061. 12:31:23');

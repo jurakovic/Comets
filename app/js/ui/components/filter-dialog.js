@@ -29,12 +29,13 @@ let ids = 0;
  * @param {import('../../core/comets/properties.js').ValueAccessor} options.value
  * @param {() => number} options.now for the filters' dates
  * @param {() => string} options.timeZone the filters' date pickers' local time
+ * @param {(key: string) => boolean} options.offers whether a property is offered to filter by
  * @param {(list: Readonly<PickerList>) => void} options.onList the list each edit that validates
  *   gives, which the owner takes over
  * @param {() => void} [options.onClose] once the dialog has closed
  * @returns {FilterDialog}
  */
-export function createFilterDialog({ list, database, value, now, timeZone, onList, onClose }) {
+export function createFilterDialog({ list, database, value, now, timeZone, offers, onList, onClose }) {
 	// one for every time it opens, so that it is counted while the dialog is open too
 	const title = el('h2', { id: `filter-dialog-${++ids}-title`, class: 'filter-dialog__title' });
 	/** @type {(() => void) | null} closes the dialog, while it is open */
@@ -46,6 +47,7 @@ export function createFilterDialog({ list, database, value, now, timeZone, onLis
 				filters: list().filters,
 				now,
 				timeZone,
+				offers,
 				apply(rows) {
 					const result = filterPickerList(database(), rows, list().sort, value);
 					if (!result.ok) return result;

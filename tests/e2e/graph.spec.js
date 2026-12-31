@@ -8,6 +8,7 @@ import { drain } from '../helpers/generators.js';
 import { GRAPH, graphCase } from '../helpers/graph.js';
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
 import { calculateGraph } from '../../app/js/core/graph/model.js';
+import { nameOf } from './database-page.js';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 
 const SAMPLE = readVectorText('import/sample.txt');
@@ -511,7 +512,7 @@ test('the comet picker reads the database again after a deletion or an import, k
 	// a deletion in the Database view, while the Graph view is hidden
 	await page.locator('.shell-nav a[href="#/database"]').click();
 	const database = page.locator('[data-view="database"]');
-	await database.getByRole('listbox', { name: 'Comets' }).getByRole('option', { name: '1P/Halley', exact: true }).click();
+	await nameOf(page, '1P/Halley').click();
 	await database.getByRole('button', { name: 'Delete' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText('Database (33 comets)');
@@ -542,7 +543,7 @@ test('the kept new form and a result\'s settings are read again over the databas
 
 	await page.locator('.shell-nav a[href="#/database"]').click();
 	const database = page.locator('[data-view="database"]');
-	await database.getByRole('listbox', { name: 'Comets' }).getByRole('option', { name: '1P/Halley', exact: true }).click();
+	await nameOf(page, '1P/Halley').click();
 	await database.getByRole('button', { name: 'Delete' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText('Database (33 comets)');

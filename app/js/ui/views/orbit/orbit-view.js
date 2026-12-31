@@ -56,7 +56,7 @@ export function createOrbitView({ selection, database, observations, clock, noti
 		({ projection } = frame);
 		return frame;
 	}, { label: 'Orbit viewer', keys: true });
-	const toolbox = createToolbox({ change, saveImage, database: comets, value: observations.value, now: clock.now, timeZone: clock.timeZone });
+	const toolbox = createToolbox({ change, saveImage, database: comets, value: observations.value, now: clock.now, timeZone: clock.timeZone, offers: observations.offers });
 	toolbox.element.id = 'orbit-toolbox';
 	const toolboxButton = el('button', { type: 'button', class: 'button', 'aria-expanded': 'true', 'aria-controls': toolbox.element.id }, 'Toolbox');
 	const findButton = el('button', { type: 'button', class: 'button', 'aria-haspopup': 'dialog' }, 'Find comet');

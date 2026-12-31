@@ -20,13 +20,15 @@ import { createNumberField } from './number-field.js';
  *   them: nothing is applied, no error is shown, and a date editor or menu open for a row closes
  * @property {() => void} closeEditor closes a row's date editor, as Cancel does, or its presets menu,
  *   if one is open
+ * @property {() => void} offer offers the properties to filter by again, once the location may have changed
  */
 
 /**
  * one row's controls
  * @typedef {object} RowView
  * @property {HTMLElement} element
- * @property {(row: Readonly<PanelRow>) => void} sync the checkbox, the compares, the editor shown and the unit
+ * @property {(row: Readonly<PanelRow>) => void} sync the checkbox, the properties, the compares, the editor
+ *   shown and the unit
  * @property {(index: number) => void} place names the row by its place
  * @property {(message: string | null) => void} error shows a message by the row, or none
  * @property {() => void} closeEditor its date editor or presets menu, if one is open
@@ -45,13 +47,15 @@ let ids = 0;
  * @param {ReadonlyArray<Filter>} options.filters the rows to start with
  * @param {() => number} options.now for new rows' dates, and the date pickers' presets
  * @param {() => string} options.timeZone the date pickers' local time
+ * @param {(key: string) => boolean} options.offers whether a property is offered to filter by; the one a
+ *   row has is there all the same
  * @param {(filters: ReadonlyArray<Filter>) => FiltersValidation} options.apply after every edit,
  *   Apply and Enter; an error is shown by its row
  * @param {() => void} options.onClose Close
  * @param {string} [options.label]
  * @returns {FiltersPanel}
  */
-export function createFiltersPanel({ filters, now, timeZone, apply, onClose, label = 'Filters' }) {
+export function createFiltersPanel({ filters, now, timeZone, offers, apply, onClose, label = 'Filters' }) {
 	const prefix = `filters-panel-${++ids}`;
 	const list = el('div', { class: 'filters-panel__rows' });
 	const add = el('button', { type: 'button', class: 'button filters-panel__add', 'aria-label': 'Add filter', title: 'Add filter' }, '+');
@@ -114,8 +118,7 @@ export function createFiltersPanel({ filters, now, timeZone, apply, onClose, lab
 	function rowView(row) {
 		const id = `${prefix}-${++ids}`;
 		const checkbox = el('input', { type: 'checkbox', class: 'filters-panel__checked', 'aria-label': 'Active' });
-		const propertySelect = el('select', { class: 'filters-panel__property', 'aria-label': 'Property' },
-			...PROPERTIES.map(p => el('option', { value: p.key }, p.label)));
+		const propertySelect = el('select', { class: 'filters-panel__property', 'aria-label': 'Property' });
 		const compareSelect = el('select', { class: 'filters-panel__compare', 'aria-label': 'Compare' });
 		const text = el('input', { type: 'text', class: 'text-field filters-panel__text', 'aria-label': 'Value', autocomplete: 'off' });
 		text.value = row.text;
@@ -139,6 +142,8 @@ export function createFiltersPanel({ filters, now, timeZone, apply, onClose, lab
 		text.addEventListener('input', () => edited(rowElement, { text: text.value }));
 		remove.addEventListener('click', () => removed(rowElement));
 
+		/** the properties its menu holds, by their keys */
+		let shownProperties = '';
 		/** @type {string | null} the type whose compares the menu holds */
 		let shownType = null;
 		/** @returns {HTMLElement} the editor of the row's type */
@@ -150,6 +155,12 @@ export function createFiltersPanel({ filters, now, timeZone, apply, onClose, lab
 			sync(/** @type {Readonly<PanelRow>} */ current) {
 				const { type, unit: unitText, input } = property(current.property);
 				checkbox.checked = current.checked;
+				const offered = PROPERTIES.filter(p => offers(p.key) || p.key === current.property);
+				const keys = offered.map(p => p.key).join();
+				if (keys !== shownProperties) {
+					propertySelect.replaceChildren(...offered.map(p => el('option', { value: p.key }, p.label)));
+					shownProperties = keys;
+				}
 				propertySelect.value = current.property;
 				if (type !== shownType) {
 					compareSelect.replaceChildren(...COMPARES_BY_TYPE[type].map(c => el('option', { value: c.key }, c.label)));
@@ -222,6 +233,9 @@ export function createFiltersPanel({ filters, now, timeZone, apply, onClose, lab
 			closeEditor();
 			build(panelRows(next, now()));
 		},
-		closeEditor
+		closeEditor,
+		offer() {
+			views.forEach((view, i) => view.sync(rows[i]));
+		}
 	});
 }

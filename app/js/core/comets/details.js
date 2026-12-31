@@ -18,8 +18,8 @@ import { jdToParts } from '../time/julian.js';
  * @property {string} unit "" for none
  */
 
-/** P, Q, a and n are shown only below this period, in years */
-const MAX_PERIOD = 1000;
+/** the details show P, Q, a and n only below this period, in years, and the comet table P and Q */
+export const MAX_PERIOD = 1000;
 
 /**
  * @param {string} key

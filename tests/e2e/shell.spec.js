@@ -226,7 +226,7 @@ test('fields and selects show the focus by their border, clicked or tabbed to; t
 	expect((await focusOf(hemisphere)).ring).not.toBeNull();
 	await page.emulateMedia({ forcedColors: 'none' });
 
-	await page.goto('./#/database');
+	await page.goto('./#/ephemeris');
 	await page.getByRole('button', { name: 'Sort by' }).press('Enter');
 	const entry = page.getByRole('menu').locator(':focus');
 	expect((await focusOf(entry)).ring).toBe(byRing.ring);
