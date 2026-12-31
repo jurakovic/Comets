@@ -710,7 +710,7 @@ test('Back closes the result browser with the dialog', async ({ page }) => {
 	await expect(page).toHaveURL(/#\/database$/);
 	await expect(browser).toHaveCount(0);
 	await expect(dialogOf(page)).toBeHidden();
-	await expect(page.locator('[data-view="database"]').getByRole('listbox')).toBeVisible();
+	await expect(page.locator('[data-view="database"]').getByRole('grid')).toBeVisible();
 });
 
 test('Back closes the result browser with a date editor open over it', async ({ page }) => {

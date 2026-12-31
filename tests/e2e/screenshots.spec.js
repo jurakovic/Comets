@@ -1,9 +1,9 @@
-// Every view in both themes, at desktop and phone size, over the sample collection with the clock
-// held at the vectors' instant; and the empty database, the Orbital elements and Orbit tabs, where the
-// details have tabs, the filters panel, the Update preview, the import result browser, the Ephemeris and
-// Graph views' errors and a result, and the Orbit viewer with a marked comet, the grid and the axes, and
-// with Find. The Database view, with its tabs and its panel, is in two more sizes. Then the Orbit viewer's
-// canvas alone, which is the same in both themes, once in each size, with each scene of
+// Every view in both themes, at desktop and phone size, over the sample collection seen from Zagreb with
+// the clock held at the vectors' instant; and the empty database, the Orbital elements and Orbit tabs,
+// where the details have tabs, the filters panel, the Update preview, the import result browser, the
+// Ephemeris and Graph views' errors and a result, and the Orbit viewer with a marked comet, the grid and
+// the axes, and with Find. The Database view, with its tabs and its panel, is in two more sizes. Then the
+// Orbit viewer's canvas alone, which is the same in both themes, once in each size, with each scene of
 // orbit-scenes.js. Written to test-results/screenshots/.
 import { readFileSync } from 'node:fs';
 import { expect, seed, SIZES, test, VIEWS } from './fixtures.js';
@@ -18,8 +18,10 @@ const MPC_URL = 'https://minorplanetcenter.net/iau/Ephemerides/Comets/Soft00Cmt.
 const NOW = new Date('2026-10-18T12:00:00Z');
 /** two days before NOW, within the update interval, so start-up asks nothing */
 const LAST_UPDATE = '2026-10-16T09:30:00.000Z';
+/** a location set, so that the comet table has its altitudes */
+const ZAGREB = { name: 'Zagreb', latitude: 45.815, longitude: 15.9819 };
 
-/** the Database view's other sizes, CSS pixels: a wide window, and its tabs beside the list */
+/** the Database view's other sizes, CSS pixels: a wide window, and its tabs beside the table */
 const DATABASE_SIZES = { wide: { width: 1920, height: 1080 }, tablet: { width: 800, height: 1100 } };
 
 /** @param {import('@playwright/test').Page} page */
@@ -45,7 +47,7 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 		 * @param {import('@playwright/test').Page} page
 		 */
 		async function seedSample(page) {
-			await seed(page, { database: SAMPLE, settings: { lastUpdateDate: LAST_UPDATE } });
+			await seed(page, { database: SAMPLE, settings: { lastUpdateDate: LAST_UPDATE, location: ZAGREB } });
 			await expect(databaseOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
 			await expect(databaseOf(page).locator('.live-ephemeris dd')).toHaveCount(8);
 		}

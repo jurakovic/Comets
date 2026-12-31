@@ -3,6 +3,7 @@
 // the marks), Find, the toolbox shown and hidden, the view following the database, and the comets its
 // renderer is given; and over the whole MPC file, the picture as it opens and as it plays.
 import { readVectorText } from '../helpers/vectors.js';
+import { nameOf, namesOf, sortBy } from './database-page.js';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 import { BRIGHTEST, checkbox, comboOf, NOW, open, panelOf, SAMPLE_TEXT, shownOf, titleOf, viewOf } from './orbit-page.js';
 
@@ -333,7 +334,7 @@ test('Sort by sorts the viewer\'s list, not the app-wide selection, and keeps th
 	await expect(menu).toBeVisible();
 	await page.goto('./#/database');
 	await expect(menu).toBeHidden();
-	await expect(page.locator('[data-view="database"]').getByRole('option')).toHaveText(byDesignation);
+	await expect(namesOf(page)).toHaveText(byDesignation);
 });
 
 test('Find filters the viewer\'s comets as a name is typed, and selects the one the list is on at once', async ({ page }) => {
@@ -398,17 +399,15 @@ test('Find filters the viewer\'s comets as a name is typed, and selects the one 
 test('Find lists the whole list in single mode, by designation, and closes as another view shows', async ({ page }) => {
 	await page.clock.setFixedTime(NOW);
 	await seed(page, { database: SAMPLE_TEXT });
-	const database = page.locator('[data-view="database"]');
-	await expect(database.getByRole('option')).toHaveCount(34);
-	const byDesignation = await database.getByRole('option').allTextContents();
-	await database.getByRole('button', { name: 'Sort by' }).click();
-	await page.getByRole('menu', { name: 'Sort by' }).getByRole('menuitemradio', { name: 'Perihelion distance', exact: true }).click();
-	const byDistance = await database.getByRole('option').allTextContents();
-	expect(byDistance).not.toEqual(byDesignation);
+	await expect(namesOf(page)).toHaveCount(34);
+	const byDesignation = await namesOf(page).allTextContents();
+	await sortBy(page, 'Perihelion date');
+	const byDate = await namesOf(page).allTextContents();
+	expect(byDate).not.toEqual(byDesignation);
 
 	// the viewer opens with the app-wide sort, which Find does not go by
 	await page.goto('./#/orbit');
-	await expect(comboOf(page).getByRole('option')).toHaveText(byDistance);
+	await expect(comboOf(page).getByRole('option')).toHaveText(byDate);
 	await panelOf(page, 'Mode').getByRole('radio', { name: 'Single' }).check();
 	await viewOf(page).getByRole('button', { name: 'Find comet' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Find comet' });
@@ -478,7 +477,7 @@ test('the viewer keeps its state for the session, and reads its list again over 
 	await page.goto('./#/database');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	const database = page.locator('[data-view="database"]');
-	await database.getByRole('option', { name: '12P/Pons-Brooks' }).click();
+	await nameOf(page, '12P/Pons-Brooks').click();
 	await database.getByRole('button', { name: 'Delete' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText('Database (33 comets)');

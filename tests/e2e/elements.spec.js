@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { readVector, readVectorText, toLf, VECTOR_NOW } from '../helpers/vectors.js';
 import { formatByKey } from '../../app/js/core/formats/registry.js';
+import { namesOf as databaseNames, sortBy, viewOf as databaseOf } from './database-page.js';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 
 /** @type {{ exports: Array<{ type: string, typeName: string, file: string }> }} */
@@ -15,8 +16,6 @@ const NOW = new Date(VECTOR_NOW);
 
 /** @param {import('@playwright/test').Page} page */
 const viewOf = page => page.locator('[data-view="elements"]');
-/** @param {import('@playwright/test').Page} page */
-const databaseOf = page => page.locator('[data-view="database"]');
 /** @param {import('@playwright/test').Locator} view */
 const formatOf = view => view.getByRole('combobox', { name: 'Format' });
 /** @param {import('@playwright/test').Locator} view */
@@ -101,15 +100,14 @@ test('the text follows the selection: its filters and sort, a deletion, and an i
 	await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: MERGE_NEW }));
 	const view = await open(page);
 	const database = databaseOf(page);
-	const options = database.getByRole('listbox', { name: 'Comets' }).getByRole('option');
+	const options = databaseNames(page);
 	const written = async () => namesOf(await textOf(view).textContent() ?? '');
 
 	// a filter and another sort: the comets left, in that order
 	await go(page, 'database');
 	await database.getByRole('button', { name: 'Filters' }).click();
 	await database.getByRole('group', { name: 'Filter 3', exact: true }).getByRole('textbox', { name: 'Value' }).pressSequentially('1');
-	await database.getByRole('button', { name: 'Sort by' }).click();
-	await page.getByRole('menu', { name: 'Sort by' }).getByRole('menuitemradio', { name: 'Perihelion distance', exact: true }).click();
+	await sortBy(page, 'Current magnitude');
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText(/^Database \(\d+\/34 comets\)$/);
 	const filtered = await options.allTextContents();
 	expect(filtered.length).toBeLessThan(34);

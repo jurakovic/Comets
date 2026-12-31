@@ -1,14 +1,15 @@
-// The Database view (`FormDatabase`): the app-wide selection as a list, its sort, filters, Reset
+// The Database view (`FormDatabase`): the app-wide selection as a table, its sort, filters, Reset
 // and Delete, the selected comet's details and orbit, and an empty state that offers the download.
 // INTERNALS.md, Views.
+import { fitColumns, headingSort, narrowColumns, wideColumns } from '../../../core/comets/columns.js';
 import { databaseTitle } from '../../../core/comets/counts.js';
 import { indexAfterChange } from '../../../core/comets/selection.js';
 import { createFiltersPanel } from '../../components/filters-panel.js';
 import { createSortMenu } from '../../components/sort-menu.js';
 import { el } from '../../dom.js';
 import { createCometDetails } from './comet-details.js';
-import { createCometList } from './comet-list.js';
 import { createCometOrbit } from './comet-orbit.js';
+import { createCometTable } from './comet-table.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
 /** @typedef {import('../../../services/selection.js').Selection} Selection */
@@ -18,11 +19,14 @@ import { createCometOrbit } from './comet-orbit.js';
 const DOWNLOAD_ACTION = 'Download comet elements';
 const DOWNLOAD_ROUTE = '#/update?download';
 
-/** the Orbit viewer's route, which the link over the orbit and a double click on the list open */
+/** the Orbit viewer's route, which the link over the orbit and a comet opened in the table show */
 const VIEWER_ROUTE = '#/orbit';
 
 /** a window with room for the details' groups together, in place of their tabs */
 const TOGETHER = '(width >= 1200px)';
+
+/** a window whose table has two columns, sorted by the menu */
+const NARROW = '(width < 720px)';
 
 /** the title until the stored database has been read */
 const LOADING_TITLE = 'Database';
@@ -47,8 +51,16 @@ export function createDatabaseView({ selection, database, settings, observations
 	const room = matchMedia(TOGETHER);
 	room.addEventListener('change', () => details.setTogether(room.matches));
 	details.setTogether(room.matches);
-	// a double click closes the filters, as on the desktop, and otherwise opens the Orbit viewer
-	const list = createCometList({ label: 'Comets', onSelect: choose, onActivate: () => (filtersOpen ? showFilters(false, true) : openRoute(VIEWER_ROUTE)) });
+	const narrow = matchMedia(NARROW);
+	const table = createCometTable({
+		label: 'Comets',
+		value: observations.value,
+		columns: width => (narrow.matches ? fitColumns(narrowColumns(selection.state.get().sort), width, 2) : fitColumns(wideColumns(observations.offers), width)),
+		onSelect: choose,
+		// closes the filters, as a double click does on the desktop, and otherwise opens the Orbit viewer
+		onActivate: () => (filtersOpen ? showFilters(false, true) : openRoute(VIEWER_ROUTE)),
+		onSort: column => selection.sort(headingSort(selection.state.get().sort, column))
+	});
 	const sortMenu = createSortMenu({ sort: () => selection.state.get().sort, onSort: sort => selection.sort(sort), offers: observations.offers });
 	const filters = createFiltersPanel({
 		filters: selection.state.get().filters,
@@ -67,7 +79,7 @@ export function createDatabaseView({ selection, database, settings, observations
 	const downloadLink = el('a', { class: 'button button--primary', href: DOWNLOAD_ROUTE }, DOWNLOAD_ACTION);
 	const empty = el('div', { class: 'database-view__empty', hidden: true },
 		el('p', {}, 'The database is empty.'), downloadLink);
-	const body = el('div', { class: 'database-view__body' }, list.element, details.element, filters.element);
+	const body = el('div', { class: 'database-view__body database-view__body--table' }, table.element, details.element, filters.element);
 	// focusable, so that a click on an empty part of the view keeps the focus in it, where Esc closes
 	// the filters panel, rather than on the body
 	const element = el('section', { class: 'database-view', 'data-view': 'database', 'aria-labelledby': 'view-title-database', tabindex: '-1' },
@@ -76,9 +88,9 @@ export function createDatabaseView({ selection, database, settings, observations
 			el('div', { class: 'database-view__tools' }, sortMenu.element, filtersButton, resetButton, deleteButton)),
 		empty, body);
 
-	/** @type {Comet | null} the comet selected, kept while it is in the list */
+	/** @type {Comet | null} the comet selected, kept while it is in the table */
 	let selected = null;
-	/** @type {number | null} the index Delete keeps, for the list that follows it */
+	/** @type {number | null} the index Delete keeps, for the selection that follows it */
 	let deletedAt = null;
 	/** whether the filters panel is shown in the details' place */
 	let filtersOpen = false;
@@ -103,7 +115,7 @@ export function createDatabaseView({ selection, database, settings, observations
 	/**
 	 * the filters panel in the details' place, or the details back
 	 * @param {boolean} open
-	 * @param {boolean} [focus] gives the focus to the Filters button, as a close from the panel or the list needs
+	 * @param {boolean} [focus] gives the focus to the Filters button, as a close from the panel or the table needs
 	 */
 	function showFilters(open, focus = false) {
 		filtersOpen = open;
@@ -122,13 +134,13 @@ export function createDatabaseView({ selection, database, settings, observations
 	}
 
 	/** @param {Readonly<Selection>} state */
-	function render({ comets, total, filters: current }) {
+	function render({ comets, total, filters: current, sort }) {
 		// filters set elsewhere (Reset, an import, the load) replace the panel's rows
 		if (current !== shownFilters) {
 			shownFilters = current;
 			if (!applying) filters.setFilters(current);
 		}
-		// before the load the list is empty for want of the stored comets, which may be there
+		// before the load the table is empty for want of the stored comets, which may be there
 		const { loaded } = database.state.get();
 		title.textContent = loaded ? databaseTitle(comets.length, total) : LOADING_TITLE;
 		element.setAttribute('aria-busy', String(!loaded));
@@ -139,22 +151,31 @@ export function createDatabaseView({ selection, database, settings, observations
 		filtersButton.disabled = !loaded || total === 0;
 		const index = indexAfterChange(comets, deletedAt === null ? selected : null, deletedAt ?? 0);
 		deletedAt = null;
-		list.show(comets, index);
-		choose(list.selected());
+		table.show(comets, index, sort);
+		choose(table.selected());
 	}
 
 	async function remove() {
-		const comet = list.selected();
+		const comet = table.selected();
 		if (!comet) return;
 		if (settings.settings.get().showDeleteCometConfirmation && !await dialogs.confirm({ message: deleteQuestion(comet), owner: element })) return;
-		// the database changes at once, and the list with it, before the write
-		deletedAt = list.index();
+		// the database changes at once, and the table with it, before the write
+		deletedAt = table.index();
 		const done = database.remove(comet);
 		deletedAt = null;
-		list.element.focus();
+		table.focus();
 		await done;
 	}
 
+	/** the sort menu where the table has too few headings to sort by */
+	function followWidth() {
+		sortMenu.close();
+		sortMenu.element.hidden = !narrow.matches;
+		table.arrange();
+	}
+
+	narrow.addEventListener('change', followWidth);
+	followWidth();
 	filtersButton.addEventListener('click', () => showFilters(!filtersOpen));
 	// Esc closes the filters panel from anywhere in the view, as on the desktop
 	element.addEventListener('keydown', event => {
@@ -174,6 +195,7 @@ export function createDatabaseView({ selection, database, settings, observations
 			// the location is set in another view
 			filters.offer();
 			render(selection.state.get());
+			table.start();
 			details.start();
 		},
 		hide() {
@@ -182,6 +204,7 @@ export function createDatabaseView({ selection, database, settings, observations
 			sortMenu.close();
 			filters.closeEditor();
 			dialogs.dismiss(element);
+			table.stop();
 			details.stop();
 			unsubscribe?.();
 			unsubscribe = null;

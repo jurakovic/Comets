@@ -2,6 +2,8 @@
 
 /** `dd.MM.yyyy. HH:mm:ss`: date pickers, the database view, graph tooltips */
 export const DATE_FULL = 'dd.MM.yyyy. HH:mm:ss';
+/** `dd.MM.yyyy.`: the comet table's perihelion dates */
+export const DATE_DAY = 'dd.MM.yyyy.';
 /** `dd MMM yyyy HH:mm:ss`: perihelion dates in texts, date preset labels, the orbit viewer's date */
 export const DATE_PERIHELION = 'dd MMM yyyy HH:mm:ss';
 /** `dd.MM.yyyy HH:mm`: ephemeris rows */

@@ -1,6 +1,6 @@
-/* The Database view: the list beside the details, stacked on narrow screens. Where the window has
+/* The Database view: the comet table beside the details, stacked on narrow screens. Where the window has
    room for it (TOGETHER in database-view.js), the details' groups show together, without the tabs, under
-   the comet's orbit. */
+   the comet's orbit. And the comet list, which the import result browser and Find have. */
 .database-view {
 	display: grid;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -28,8 +28,9 @@
 	gap: var(--space-2);
 }
 
-/* the list gives way to the details, so that no value breaks into two lines: Now and Perihelion take
-   the longest label of the two, "Perihelion distance from Earth", and a date, beside a scrollbar */
+/* the list and the table give way to the details, so that no value breaks into two lines: Now and
+   Perihelion take the longest label of the two, "Perihelion distance from Earth", and a date, beside a
+   scrollbar */
 .database-view__body {
 	--label-width: 30ch;
 	--ephemeris-width: calc(var(--label-width) + var(--space-4) + 20ch);
@@ -37,6 +38,20 @@
 	grid-template-columns: minmax(200px, 340px) minmax(calc(var(--ephemeris-width) + 17px), 1fr);
 	gap: var(--space-4);
 	min-height: 0;
+}
+
+.database-view__body--table {
+	grid-template-columns: minmax(0, 1fr) minmax(calc(var(--ephemeris-width) + 17px), 1fr);
+}
+
+/* together, the details take the orbital elements too: "Elements perihelion date" with its letter, and
+   a period in years */
+@media (width >= 1200px) {
+	.database-view__body--table {
+		--groups-gap: calc(2 * var(--space-4));
+		--elements-width: calc(25ch + var(--space-2) + var(--space-4) + 16ch);
+		grid-template-columns: minmax(0, 1fr) minmax(calc(var(--ephemeris-width) + var(--groups-gap) + var(--elements-width) + 17px), 1fr);
+	}
 }
 
 .database-view__empty {
@@ -74,6 +89,131 @@
 
 .comet-list:focus-visible {
 	outline-offset: -2px;
+}
+
+/* its rows scroll under the headings, beside a scrollbar's room that is always there, so that the columns
+   that fit don't depend on the rows */
+.comet-table {
+	--row-height: calc(21px + 2 * 2px + 1px);
+	position: relative;
+	min-height: 0;
+	overflow: hidden auto;
+	scroll-padding-top: var(--row-height);
+	scrollbar-gutter: stable;
+	border: 1px solid var(--color-border);
+}
+
+/* the ring around what shows of the table, which is taller */
+.comet-table:has(> .comet-table__grid:focus-visible) {
+	outline: 2px solid var(--color-accent);
+	outline-offset: 2px;
+}
+
+.comet-table__grid {
+	outline: none;
+}
+
+.comet-table__headings,
+.comet-table__row {
+	display: grid;
+	grid-template-columns: var(--columns);
+	height: var(--row-height);
+}
+
+/* a row out of sight is not laid out, so that a sort of the whole database is as quick as of a screenful;
+   the rows of a <table> could not have this */
+.comet-table__row {
+	content-visibility: auto;
+	border-bottom: 1px solid var(--color-surface);
+	cursor: pointer;
+}
+
+.comet-table__head {
+	position: sticky;
+	z-index: 1;
+	top: 0;
+	background: var(--color-surface);
+}
+
+.comet-table__headings {
+	border-bottom: 1px solid var(--color-border);
+}
+
+/* a column's 1.5ch of space, GAP in columns.js, most of it where the arrow is, after a number */
+.comet-table__sort,
+.comet-table__cell {
+	padding: 2px 1ch 2px 0.5ch;
+	overflow: hidden;
+	font-weight: inherit;
+	text-align: right;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.comet-table__heading--text .comet-table__sort,
+.comet-table__cell--text {
+	padding: 2px 0.5ch 2px 1ch;
+	text-align: left;
+}
+
+.comet-table__sort {
+	position: relative;
+	display: block;
+	width: 100%;
+	border: 0;
+	background: none;
+	color: var(--color-muted);
+	cursor: pointer;
+}
+
+.comet-table__sort:hover,
+.comet-table__heading[aria-sort] .comet-table__sort {
+	color: var(--color-text);
+}
+
+.comet-table__heading[aria-sort] {
+	font-weight: 600;
+}
+
+.comet-table__sort:focus-visible {
+	outline-offset: -2px;
+}
+
+.comet-table__arrow {
+	position: absolute;
+	right: 1px;
+	color: var(--color-accent);
+	font-size: 9px;
+	line-height: 21px;
+}
+
+.comet-table__heading--text .comet-table__arrow {
+	position: static;
+	margin-left: var(--space-1);
+}
+
+.comet-table__cell--muted {
+	color: var(--color-muted);
+}
+
+.comet-table__row:hover {
+	background: var(--color-surface);
+}
+
+.comet-table__row[aria-selected="true"] {
+	background: var(--color-accent);
+	color: var(--color-accent-text);
+}
+
+.comet-table__row[aria-selected="true"] .comet-table__cell--muted {
+	color: inherit;
+}
+
+/* what the table measures its characters by */
+.comet-table__probe {
+	position: absolute;
+	top: 0;
+	visibility: hidden;
 }
 
 /* wider and taller than its content by the outline of a focused control, which it would cut off at
@@ -188,7 +328,7 @@
 .comet-details--together {
 	display: grid;
 	grid-template: minmax(220px, 1fr) auto auto / minmax(var(--ephemeris-width), 1fr) minmax(0, 1fr);
-	column-gap: calc(2 * var(--space-4));
+	column-gap: var(--groups-gap);
 }
 
 .comet-details--together :is(.comet-details__orbit, .comet-details__header) {
@@ -240,11 +380,13 @@
 		height: auto;
 	}
 
-	.database-view__body {
+	.database-view__body,
+	.database-view__body--table {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.comet-list {
+	.comet-list,
+	.comet-table {
 		height: 40vh;
 	}
 

@@ -3,6 +3,7 @@
 // where they are for the next time. The press on the Database view's question, the Update dialog, the import
 // result browser and the date editor; the title on these, the Filter dialog and Find.
 import { readFileSync } from 'node:fs';
+import { selectedOf, tableOf, viewOf as databaseOf } from './database-page.js';
 import { expect, seed, test } from './fixtures.js';
 
 const MPC_URL = 'https://minorplanetcenter.net/iau/Ephemerides/Comets/Soft00Cmt.txt';
@@ -147,17 +148,16 @@ async function open(page, opener) {
 
 test('a press outside a question answers it No, and the comet under it is not chosen', async ({ page, hasTouch }) => {
 	await seed(page, { database: SAMPLE });
-	const view = page.locator('[data-view="database"]');
-	const list = view.getByRole('listbox');
-	const chosen = String(await list.getByRole('option', { selected: true }).textContent());
+	const view = databaseOf(page);
+	const chosen = String(await selectedOf(page).textContent());
 	const remove = view.getByRole('button', { name: 'Delete' });
 	await remove.click();
 	const question = page.getByRole('alertdialog', { name: /^Do you really want to delete/ });
-	const other = list.getByRole('option').nth(1);
+	const other = tableOf(page).getByRole('row').nth(2);
 	await expect(other).toHaveAttribute('aria-selected', 'false');
 	await pressOutside(question, await middleOf(other), hasTouch);
 	await expect(question).toHaveCount(0);
-	await expect(list.getByRole('option', { selected: true })).toHaveText(chosen);
+	await expect(selectedOf(page)).toHaveText(chosen);
 	await expect(view.getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
 	await expect(remove).toBeFocused();
 	// the next one is the page's again

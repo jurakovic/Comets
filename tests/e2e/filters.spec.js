@@ -3,6 +3,7 @@
 // an import or another view that shows while a row's date editor is open; and filters.json cases
 // through the panel, over the MPC snapshot at the vectors' clock.
 import { readFileSync } from 'node:fs';
+import { nameOf, namesOf, selectedOf, viewOf } from './database-page.js';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 
 /** @param {string} path a file under tests/vectors/data */
@@ -11,14 +12,12 @@ const SAMPLE = vector('import/sample.txt');
 /** @type {Array<{ full: string, q: number, e: number, Tn: number, sortkey: string }>} the sample collection */
 const COMETS = JSON.parse(vector('comets.json')).comets
 	.toSorted((/** @type {any} */ a, /** @type {any} */ b) => (a.sortkey < b.sortkey ? -1 : a.sortkey > b.sortkey ? 1 : 0));
-/** the sample's full names that pass, in the list's order */
+/** the sample's full names that pass, in the table's order */
 const names = (/** @type {(comet: typeof COMETS[number]) => boolean} */ pass) => COMETS.filter(pass).map(c => c.full);
 const FILTERS = JSON.parse(vector('filters.json'));
 /** the vectors' clock, at which the default Perihelion date is 1 September 2026 */
 const VECTOR_NOW = new Date('2026-10-18T12:00:00Z');
 
-/** @param {import('@playwright/test').Page} page */
-const viewOf = page => page.locator('[data-view="database"]');
 /** @param {import('@playwright/test').Page} page */
 const panelOf = page => viewOf(page).getByRole('form', { name: 'Filters' });
 /** @param {import('@playwright/test').Page} page */
@@ -32,8 +31,6 @@ const rowOf = (page, n) => panelOf(page).getByRole('group', { name: `Filter ${n}
 const detailsOf = page => viewOf(page).getByRole('heading', { level: 2 });
 /** @param {import('@playwright/test').Page} page */
 const titleOf = page => viewOf(page).getByRole('heading', { level: 1 });
-/** @param {import('@playwright/test').Page} page */
-const optionsOf = page => viewOf(page).getByRole('listbox', { name: 'Comets' }).getByRole('option');
 /** @param {import('@playwright/test').Locator} row */
 const valueOf = row => row.getByRole('textbox', { name: 'Value' });
 
@@ -65,7 +62,7 @@ test.describe('with the sample collection', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.clock.setFixedTime(VECTOR_NOW);
 		await seed(page, { database: SAMPLE });
-		await expect(optionsOf(page)).toHaveCount(34);
+		await expect(namesOf(page)).toHaveCount(34);
 		await filtersButton(page).click();
 	});
 
@@ -97,7 +94,7 @@ test.describe('with the sample collection', () => {
 		await expect(titleOf(page)).toHaveText('Database (34 comets)');
 	});
 
-	test('Close, Esc and a double click on the list close the panel, and the focus goes to Filters', async ({ page }) => {
+	test('Close, Esc and a double click on the table close the panel, and the focus goes to Filters', async ({ page }) => {
 		await panelOf(page).getByRole('button', { name: 'Close' }).click();
 		await expect(panelOf(page)).toBeHidden();
 		await expect(detailsOf(page)).toBeVisible();
@@ -112,7 +109,7 @@ test.describe('with the sample collection', () => {
 		await expect(filtersButton(page)).toBeFocused();
 
 		await filtersButton(page).click();
-		await optionsOf(page).nth(2).dblclick();
+		await namesOf(page).nth(2).dblclick();
 		await expect(panelOf(page)).toBeHidden();
 		await expect(filtersButton(page)).toBeFocused();
 		// and does not open the Orbit viewer, as it does with the panel closed
@@ -130,41 +127,41 @@ test.describe('with the sample collection', () => {
 		const row = rowOf(page, 1);
 		await valueOf(row).pressSequentially('halley');
 		await expect(row.getByRole('checkbox', { name: 'Active' })).toBeChecked();
-		await expect(optionsOf(page)).toHaveText(['1P/Halley']);
+		await expect(namesOf(page)).toHaveText(['1P/Halley']);
 		await expect(titleOf(page)).toHaveText('Database (1/34 comets)');
 		await expect(page.locator('.shell-status__count')).toHaveText('Comets: 1 (34)');
 		await valueOf(row).pressSequentially(', encke');
-		await expect(optionsOf(page)).toHaveText(names(c => /halley|encke/i.test(c.full)));
+		await expect(namesOf(page)).toHaveText(names(c => /halley|encke/i.test(c.full)));
 		await valueOf(row).fill('');
 		await expect(row.getByRole('checkbox', { name: 'Active' })).not.toBeChecked();
-		await expect(optionsOf(page)).toHaveCount(34);
+		await expect(namesOf(page)).toHaveCount(34);
 		// the checkbox alone applies too
 		await valueOf(row).fill('atlas');
 		await row.getByRole('checkbox', { name: 'Active' }).uncheck();
-		await expect(optionsOf(page)).toHaveCount(34);
+		await expect(namesOf(page)).toHaveCount(34);
 		await row.getByRole('checkbox', { name: 'Active' }).check();
-		await expect(optionsOf(page)).toHaveText(names(c => c.full.toLowerCase().includes('atlas')));
+		await expect(namesOf(page)).toHaveText(names(c => c.full.toLowerCase().includes('atlas')));
 	});
 
 	test('a number row takes what its property allows; the compare and the property apply as they change', async ({ page }) => {
 		const row = rowOf(page, 3);
 		await valueOf(row).pressSequentially('0.5x');
 		await expect(valueOf(row)).toHaveValue('0.5');
-		await expect(optionsOf(page)).toHaveText(names(c => c.q < 0.5));
+		await expect(namesOf(page)).toHaveText(names(c => c.q < 0.5));
 		await valueOf(row).pressSequentially('1234567');
 		await expect(valueOf(row)).toHaveValue('0.512345');
 		await typeInto(valueOf(row), '16');
 		await expect(valueOf(row)).toHaveValue('1');
 		await typeInto(valueOf(row), '0.5');
 		await row.getByRole('combobox', { name: 'Compare' }).selectOption('Greater than (>)');
-		await expect(optionsOf(page)).toHaveText(names(c => c.q > 0.5));
+		await expect(namesOf(page)).toHaveText(names(c => c.q > 0.5));
 
 		// a new property: its default compare, its unit, the value kept
 		await row.getByRole('combobox', { name: 'Property' }).selectOption('Eccentricity');
 		await expect(row.getByRole('combobox', { name: 'Compare' })).toHaveValue('lessThan');
 		await expect(row.locator('.filters-panel__unit')).toHaveText('');
 		await expect(valueOf(row)).toHaveValue('0.5');
-		await expect(optionsOf(page)).toHaveText(names(c => c.e < 0.5));
+		await expect(namesOf(page)).toHaveText(names(c => c.e < 0.5));
 		await row.getByRole('combobox', { name: 'Property' }).selectOption('Inclination');
 		await expect(row.locator('.filters-panel__unit')).toHaveText('°');
 		await row.getByRole('combobox', { name: 'Property' }).selectOption('Eccentricity');
@@ -175,28 +172,28 @@ test.describe('with the sample collection', () => {
 		await expect(valueOf(row)).toHaveValue('');
 		await expect(row.getByRole('alert')).toHaveText('Please enter value for "Discoverer"');
 		await expect(valueOf(row)).toHaveAttribute('aria-invalid', 'true');
-		await expect(optionsOf(page)).toHaveText(names(c => c.e < 0.5));
+		await expect(namesOf(page)).toHaveText(names(c => c.e < 0.5));
 		await valueOf(row).pressSequentially('halley');
 		await expect(row.getByRole('alert')).toBeHidden();
 		await expect(valueOf(row)).not.toHaveAttribute('aria-invalid');
-		await expect(optionsOf(page)).toHaveText(['1P/Halley']);
+		await expect(namesOf(page)).toHaveText(['1P/Halley']);
 	});
 
 	test('an error stays by its row and keeps the result; Apply and Enter focus its field', async ({ page }) => {
 		await valueOf(rowOf(page, 1)).pressSequentially('atlas');
 		const atlas = names(c => c.full.toLowerCase().includes('atlas'));
-		await expect(optionsOf(page)).toHaveText(atlas);
+		await expect(namesOf(page)).toHaveText(atlas);
 		await rowOf(page, 3).getByRole('checkbox', { name: 'Active' }).check();
 		await expect(rowOf(page, 3).getByRole('alert')).toHaveText('Please enter value for "Perihelion distance"');
 		await expect(rowOf(page, 1).getByRole('alert')).toBeHidden();
-		await expect(optionsOf(page)).toHaveText(atlas);
+		await expect(namesOf(page)).toHaveText(atlas);
 		await panelOf(page).getByRole('button', { name: 'Apply' }).click();
 		await expect(valueOf(rowOf(page, 3))).toBeFocused();
 		await valueOf(rowOf(page, 1)).press('Enter');
 		await expect(valueOf(rowOf(page, 3))).toBeFocused();
 		await valueOf(rowOf(page, 3)).pressSequentially('1');
 		await expect(rowOf(page, 3).getByRole('alert')).toBeHidden();
-		await expect(optionsOf(page)).toHaveText(names(c => c.full.toLowerCase().includes('atlas') && c.q < 1));
+		await expect(namesOf(page)).toHaveText(names(c => c.full.toLowerCase().includes('atlas') && c.q < 1));
 	});
 
 	test('+ adds Full name rows up to ten and then hides; remove takes a row out and applies', async ({ page }) => {
@@ -208,11 +205,11 @@ test.describe('with the sample collection', () => {
 		}
 		await expect(add).toBeHidden();
 		await valueOf(rowOf(page, 10)).pressSequentially('halley');
-		await expect(optionsOf(page)).toHaveText(['1P/Halley']);
+		await expect(namesOf(page)).toHaveText(['1P/Halley']);
 		await rowOf(page, 10).getByRole('button', { name: 'Remove filter' }).click();
 		await expect(panelOf(page).getByRole('group', { name: /^Filter \d+$/ })).toHaveCount(9);
 		await expect(add).toBeVisible();
-		await expect(optionsOf(page)).toHaveCount(34);
+		await expect(namesOf(page)).toHaveCount(34);
 		await expect(rowOf(page, 9).getByRole('button', { name: 'Remove filter' })).toBeFocused();
 		// the rows after a removed one move up and are named by their new place
 		await rowOf(page, 1).getByRole('button', { name: 'Remove filter' }).click();
@@ -226,12 +223,12 @@ test.describe('with the sample collection', () => {
 		await page.getByRole('menu').getByRole('menuitem', { name: 'Today' }).click();
 		await expect(row.getByRole('checkbox', { name: 'Active' })).toBeChecked();
 		await expect(row.locator('.date-picker__button')).toHaveText('18.10.2026. 00:00:00');
-		await expect(optionsOf(page)).toHaveText(names(c => c.Tn > 2461331.5));
+		await expect(namesOf(page)).toHaveText(names(c => c.Tn > 2461331.5));
 		await pickJd(page, row, '2461331.5');
 		await row.getByRole('combobox', { name: 'Compare' }).selectOption('Less than (<)');
-		await expect(optionsOf(page)).toHaveText(names(c => c.Tn < 2461331.5));
+		await expect(namesOf(page)).toHaveText(names(c => c.Tn < 2461331.5));
 		await viewOf(page).getByRole('button', { name: 'Reset', exact: true }).click();
-		await expect(optionsOf(page)).toHaveCount(34);
+		await expect(namesOf(page)).toHaveCount(34);
 		await expect(panelOf(page)).toBeVisible();
 		await expect(row.getByRole('checkbox', { name: 'Active' })).not.toBeChecked();
 		await expect(row.getByRole('combobox', { name: 'Compare' })).toHaveValue('greaterThan');
@@ -240,13 +237,13 @@ test.describe('with the sample collection', () => {
 
 	test('an import puts back the default rows', async ({ page }) => {
 		await valueOf(rowOf(page, 1)).pressSequentially('halley');
-		await expect(optionsOf(page)).toHaveCount(1);
+		await expect(namesOf(page)).toHaveCount(1);
 		await page.locator('.shell-nav a[href="#/update"]').click();
 		const dialog = page.getByRole('dialog', { name: 'Update' });
 		await dialog.getByLabel('Choose file').setInputFiles({ name: 'sample.txt', mimeType: 'text/plain', buffer: Buffer.from(SAMPLE) });
 		await dialog.getByRole('button', { name: 'Import' }).click();
 		await expect(dialog).toBeHidden();
-		await expect(optionsOf(page)).toHaveCount(34);
+		await expect(namesOf(page)).toHaveCount(34);
 		await expect(valueOf(rowOf(page, 1))).toHaveValue('');
 		await expect(rowOf(page, 1).getByRole('checkbox', { name: 'Active' })).not.toBeChecked();
 	});
@@ -268,7 +265,7 @@ test.describe('with the sample collection', () => {
 
 	test('another view closes a row\'s date editor, whose date is not applied, and the panel stays open', async ({ page }) => {
 		await valueOf(rowOf(page, 1)).pressSequentially('halley');
-		await expect(optionsOf(page)).toHaveText(['1P/Halley']);
+		await expect(namesOf(page)).toHaveText(['1P/Halley']);
 		const date = rowOf(page, 2).locator('.date-picker__button');
 		await date.click();
 		const editor = page.getByRole('dialog', { name: 'Universal Time (UTC)' });
@@ -280,23 +277,22 @@ test.describe('with the sample collection', () => {
 		await expect(panelOf(page)).toBeVisible();
 		await expect(date).toHaveText('01.09.2026. 00:00:00');
 		await expect(rowOf(page, 2).getByRole('checkbox', { name: 'Active' })).not.toBeChecked();
-		await expect(optionsOf(page)).toHaveText(['1P/Halley']);
+		await expect(namesOf(page)).toHaveText(['1P/Halley']);
 	});
 
-	test('a filter keeps the selected comet while it is in the list; otherwise the first is selected', async ({ page }) => {
-		const list = viewOf(page).getByRole('listbox', { name: 'Comets' });
-		const selected = list.getByRole('option', { selected: true });
-		await list.getByRole('option', { name: 'C/2023 A3 (Tsuchinshan-ATLAS)', exact: true }).click();
+	test('a filter keeps the selected comet while it is in the table; otherwise the first is selected', async ({ page }) => {
+		const selected = selectedOf(page);
+		await nameOf(page, 'C/2023 A3 (Tsuchinshan-ATLAS)').click();
 		await valueOf(rowOf(page, 1)).pressSequentially('atlas');
 		const atlas = names(c => c.full.toLowerCase().includes('atlas'));
-		await expect(optionsOf(page)).toHaveText(atlas);
+		await expect(namesOf(page)).toHaveText(atlas);
 		expect(atlas.indexOf('C/2023 A3 (Tsuchinshan-ATLAS)')).toBeGreaterThan(0);
 		await expect(selected).toHaveText('C/2023 A3 (Tsuchinshan-ATLAS)');
 		await valueOf(rowOf(page, 1)).fill('machholz');
-		await expect(optionsOf(page)).toHaveText(['96P-B/Machholz', '141P-A/Machholz']);
+		await expect(namesOf(page)).toHaveText(['96P-B/Machholz', '141P-A/Machholz']);
 		await expect(selected).toHaveText('96P-B/Machholz');
 		await valueOf(rowOf(page, 1)).fill('');
-		await expect(optionsOf(page)).toHaveCount(34);
+		await expect(namesOf(page)).toHaveCount(34);
 		await expect(selected).toHaveText('96P-B/Machholz');
 		await panelOf(page).getByRole('button', { name: 'Close' }).click();
 		await expect(detailsOf(page)).toHaveText('96P-B/Machholz');
@@ -310,7 +306,7 @@ test('the filters wait for the stored database, whose load replaces them', async
 	await expect(titleOf(page)).toHaveText('Database');
 	await expect(filtersButton(page)).toBeDisabled();
 	await landDatabase(page);
-	await expect(optionsOf(page)).toHaveCount(34);
+	await expect(namesOf(page)).toHaveCount(34);
 	await expect(filtersButton(page)).toBeEnabled();
 });
 
@@ -324,7 +320,7 @@ test.describe('filters.json through the panel', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.clock.setFixedTime(VECTOR_NOW);
 		await seed(page, { database: vector(FILTERS.input) });
-		await expect(optionsOf(page)).toHaveCount(963);
+		await expect(namesOf(page)).toHaveCount(963);
 		await filtersButton(page).click();
 	});
 
@@ -341,7 +337,7 @@ test.describe('filters.json through the panel', () => {
 				else await typeInto(valueOf(row), filter.text);
 				if (!filter.checked) await row.getByRole('checkbox', { name: 'Active' }).uncheck();
 			}
-			await expect(optionsOf(page)).toHaveText(result);
+			await expect(namesOf(page)).toHaveText(result);
 		});
 	}
 });

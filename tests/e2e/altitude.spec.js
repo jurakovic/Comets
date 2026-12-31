@@ -1,6 +1,7 @@
 // The current altitude, a property that needs the user's location: offered to filter by and to sort by
 // once the location is set, in the Database view and in the lists of the other views, and gone with it.
 import { readFileSync } from 'node:fs';
+import { namesOf, viewOf } from './database-page.js';
 import { expect, seed, test } from './fixtures.js';
 
 /** @param {string} path a file under tests/vectors/data */
@@ -14,12 +15,8 @@ const ZAGREB = JSON.parse(vector('ephemeris.json')).cases
 const LOCATION = { latitude: ZAGREB[0].observer.latitude, longitude: ZAGREB[0].observer.longitude };
 const RISEN = ZAGREB.filter(c => c.ephemeris.Alt > 0).map(c => c.comet).toSorted();
 
-/** @param {import('@playwright/test').Page} page */
-const databaseOf = page => page.locator('[data-view="database"]');
-/** @param {import('@playwright/test').Page} page */
-const optionsOf = page => databaseOf(page).getByRole('listbox', { name: 'Comets' }).getByRole('option');
 /** the first row of the Database view's filters @param {import('@playwright/test').Page} page */
-const rowOf = page => databaseOf(page).getByRole('group', { name: 'Filter 1', exact: true });
+const rowOf = page => viewOf(page).getByRole('group', { name: 'Filter 1', exact: true });
 /** @param {import('@playwright/test').Locator} row */
 const propertiesOf = row => row.getByRole('combobox', { name: 'Property' });
 
@@ -33,14 +30,14 @@ async function setLocation(page, { latitude, longitude }) {
 		await field.pressSequentially(String(degrees));
 	}
 	await page.goto('./#/database');
-	await expect(databaseOf(page)).toBeVisible();
+	await expect(viewOf(page)).toBeVisible();
 }
 
 test('the Database view offers it once the location is set, and filters by it; the location taken back takes the filter with it', async ({ page }) => {
 	await page.clock.setFixedTime(VECTOR_NOW);
 	await seed(page, { database: SAMPLE });
-	await expect(optionsOf(page)).toHaveCount(34);
-	await databaseOf(page).getByRole('button', { name: 'Filters' }).click();
+	await expect(namesOf(page)).toHaveCount(34);
+	await viewOf(page).getByRole('button', { name: 'Filters' }).click();
 	await expect(propertiesOf(rowOf(page)).getByRole('option')).toHaveCount(17);
 	await expect(propertiesOf(rowOf(page)).getByRole('option', { name: 'Current altitude' })).toHaveCount(0);
 
@@ -52,11 +49,11 @@ test('the Database view offers it once the location is set, and filters by it; t
 	await expect(rowOf(page).locator('.filters-panel__unit')).toHaveText('°');
 	await rowOf(page).getByRole('textbox', { name: 'Value' }).pressSequentially('0');
 	expect(RISEN.length).toBeGreaterThan(0);
-	await expect.poll(async () => (await optionsOf(page).allTextContents()).toSorted()).toEqual(RISEN);
+	await expect.poll(async () => (await namesOf(page).allTextContents()).toSorted()).toEqual(RISEN);
 
 	await setLocation(page, { latitude: 0, longitude: 0 });
-	await expect(optionsOf(page)).toHaveCount(34);
-	await expect(databaseOf(page).getByRole('group', { name: /^Filter \d+$/ })).toHaveCount(3);
+	await expect(namesOf(page)).toHaveCount(34);
+	await expect(viewOf(page).getByRole('group', { name: /^Filter \d+$/ })).toHaveCount(3);
 	await expect(propertiesOf(rowOf(page)).getByRole('option')).toHaveCount(17);
 });
 
