@@ -46,7 +46,7 @@ const settings = createSettingsService({ store: webStore });
 const uiState = createUiStateService({ store: webStore });
 const database = createDatabaseService({ repository: createDatabaseRepository({ store: databaseStore, clock }), clock, settings });
 const observations = createObservationsService({ clock, observer: () => settings.settings.get().location });
-const selection = createSelectionService({ database: database.state, value: observations.value, clock });
+const selection = createSelectionService({ database: database.state, value: observations.value, offers: observations.offers, settings: settings.settings, clock });
 const jobs = createJobsService({ runner });
 const startup = createStartupService({ settings, database, clock });
 const update = createUpdateService({ fetcher: createFetchTextFetcher(), reader: createBlobTextReader(), database, settings });

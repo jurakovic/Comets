@@ -17,7 +17,7 @@ test('the sort menu, and its default', () => {
 	assert.deepEqual(SORT_PROPERTIES.map(p => p.label), [
 		'Designation', 'Discoverer', 'Perihelion date', 'Perihelion distance', 'Perihelion distance from Earth',
 		'Perihelion magnitude', 'Current distance from Sun', 'Current distance from Earth', 'Current magnitude',
-		'Period', 'Aphelion distance', 'Semi-major axis', 'Eccentricity', 'Inclination', 'Long. of the Asc. Node',
+		'Current altitude', 'Period', 'Aphelion distance', 'Semi-major axis', 'Eccentricity', 'Inclination', 'Long. of the Asc. Node',
 		'Arg. of Pericenter'
 	]);
 	assert.deepEqual({ ...DEFAULT_SORT }, { property: 'sortkey', ascending: true });

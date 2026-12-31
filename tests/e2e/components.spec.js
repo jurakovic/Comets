@@ -104,6 +104,7 @@ test.describe('the sort menu', () => {
 			probe.sorts = [];
 			const menu = createSortMenu({
 				sort: () => probe.sort,
+				offers: (/** @type {string} */ key) => key !== 'CurrentAlt' || probe.located === true,
 				onSort: (/** @type {any} */ sort) => { probe.sort = sort; probe.sorts.push(`${sort.property} ${sort.ascending ? 'asc' : 'desc'}`); }
 			});
 			document.body.prepend(menu.element);
@@ -123,6 +124,22 @@ test.describe('the sort menu', () => {
 		await expect(menu.getByRole('menuitemradio')).toHaveCount(18);
 		await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText(['Designation', 'Ascending']);
 		await expect(menu.getByRole('menuitemradio', { name: 'Designation' })).toBeFocused();
+	});
+
+	test('offers a property once it is offered, and the one sorted by all the same', async ({ page }) => {
+		const button = page.getByRole('button', { name: 'Sort by' });
+		const menu = page.getByRole('menu', { name: 'Sort by' });
+		await button.click();
+		await expect(menu.getByRole('menuitemradio', { name: 'Current magnitude' })).toBeVisible();
+		await expect(menu.getByRole('menuitemradio', { name: 'Current altitude' })).toHaveCount(0);
+		await page.keyboard.press('Escape');
+		await page.evaluate(() => Object.assign(window, { located: true }));
+		await button.click();
+		await menu.getByRole('menuitemradio', { name: 'Current altitude' }).click();
+		expect(await sorts(page)).toEqual(['CurrentAlt asc']);
+		await page.evaluate(() => Object.assign(window, { located: false }));
+		await button.click();
+		await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText(['Current altitude', 'Ascending']);
 	});
 
 	test('another property keeps the direction; the one chosen does nothing; a direction sorts', async ({ page }) => {

@@ -68,6 +68,7 @@ import { createDatePicker } from './date-picker.js';
  * @property {import('../../core/comets/properties.js').ValueAccessor} value
  * @property {() => number} now
  * @property {() => string} timeZone
+ * @property {(key: string) => boolean} offers whether a property is offered to filter by, and to sort by
  * @property {Readonly<Timespan>} defaults the dates of Start's and End's Default preset
  * @property {(draft: Readonly<CalculationDraft<Settings>>) => void} onCalculate with settings that validate
  * @property {() => void} onCancel Cancel, while a calculation runs
@@ -113,12 +114,12 @@ export function createNumberSlot(options) {
  * @returns {CalculationForm<Readonly<CalculationDraft<Settings>>>}
  */
 export function createCalculationForm(
-	{ draft, database, value, now, timeZone, defaults, onCalculate, onCancel, onNew },
+	{ draft, database, value, now, timeZone, offers, defaults, onCalculate, onCancel, onNew },
 	{ label, newLabel, fields, validate }
 ) {
 	const start = createDatePicker({ value: draft.settings.start, now, timeZone, defaultDate: defaults.start, label: 'Start', onChange: changed });
 	const end = createDatePicker({ value: draft.settings.end, now, timeZone, defaultDate: defaults.end, label: 'End', onChange: changed });
-	const picker = createCometPicker({ list: draft.list, choice: draft.choice, database, value, now, timeZone, datePickers: [start, end], onChange: changed });
+	const picker = createCometPicker({ list: draft.list, choice: draft.choice, database, value, now, timeZone, offers, datePickers: [start, end], onChange: changed });
 	const startError = errorMessage();
 	const startButton = /** @type {HTMLButtonElement} */ (start.element.querySelector('button'));
 	const own = fields(changed);

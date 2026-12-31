@@ -42,6 +42,7 @@ async function mountPicker(page) {
 			value: observations.value,
 			now: clock.now,
 			timeZone: clock.timeZone,
+			offers: observations.offers,
 			datePickers: [start],
 			onChange: (/** @type {any} */ choice) => probe.changes.push(choice.all ? 'all' : choice.comet?.full ?? null)
 		});

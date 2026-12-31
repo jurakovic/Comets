@@ -10,6 +10,7 @@ import { DEFAULT_SORT, sortComets } from '../../../app/js/core/comets/sort.js';
 import { importElements } from '../../../app/js/core/formats/import.js';
 import { createObservationsService } from '../../../app/js/services/observations.js';
 import { createSelectionService } from '../../../app/js/services/selection.js';
+import { DEFAULT_SETTINGS, patchSettings } from '../../../app/js/services/settings.js';
 
 /** @typedef {import('../../../app/js/services/database.js').DatabaseState} DatabaseState */
 
@@ -23,8 +24,10 @@ const names = (/** @type {ReadonlyArray<{ full: string }>} */ comets) => comets.
 function setup(/** @type {ReadonlyArray<any>} */ comets = []) {
 	const clock = createFakeClock(VECTOR_NOW);
 	const database = createStore(/** @type {Readonly<DatabaseState>} */ ({ comets, change: 'load', loaded: true }));
-	const selection = createSelectionService({ database, value: observations.value, clock });
-	return { clock, database, selection };
+	const settings = createStore(DEFAULT_SETTINGS);
+	const { value, offers } = createObservationsService({ clock, observer: () => settings.get().location });
+	const selection = createSelectionService({ database, value, offers, settings, clock });
+	return { clock, database, settings, selection };
 }
 
 /** a vector's filter row, its compare given by its index in the desktop's menu */
@@ -71,6 +74,30 @@ test('rows that do not validate leave the selection as it was', () => {
 	const result = selection.filter([createFilter('full'), createFilter('q', { checked: true, text: '  ' })]);
 	assert.deepEqual(result, { ok: false, errors: [{ field: 'text', index: 1, message: 'Please enter value for "Perihelion distance"' }] });
 	assert.equal(selection.state.get(), before);
+});
+
+test('a location taken back drops the filters on the altitude and the sort by it, and nothing else', () => {
+	const { selection, settings } = setup(sample);
+	settings.set(patchSettings(DEFAULT_SETTINGS, { location: { latitude: 45.8, longitude: 16 } }));
+	const near = createFilter('q', { checked: true, text: '1' });
+	selection.filter([createFilter('CurrentAlt', { checked: true, text: '0' }), near]);
+	selection.sort({ property: 'CurrentAlt', ascending: false });
+	const high = selection.state.get();
+	assert.ok(high.comets.length > 0 && high.comets.length < sample.filter(c => c.q < 1).length);
+	// another location, or another setting, leaves the selection as it is
+	settings.set(patchSettings(settings.get(), { location: { latitude: -33.9 } }));
+	settings.set(patchSettings(settings.get(), { theme: 'dark' }));
+	assert.equal(selection.state.get(), high);
+	settings.set(DEFAULT_SETTINGS);
+	assert.deepEqual(selection.state.get().filters, [near]);
+	assert.deepEqual(selection.state.get().sort, DEFAULT_SORT);
+	assert.deepEqual(names(selection.state.get().comets), names(sample.filter(c => c.q < 1)));
+	// neither in use, the selection stays as it is, in its own sort
+	settings.set(patchSettings(DEFAULT_SETTINGS, { location: { latitude: 45.8 } }));
+	selection.sort({ property: 'q', ascending: true });
+	const kept = selection.state.get();
+	settings.set(DEFAULT_SETTINGS);
+	assert.equal(selection.state.get(), kept);
 });
 
 test('a sort re-sorts the selection as it is: equal comets keep the order of the sort before', () => {

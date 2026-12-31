@@ -25,6 +25,8 @@
  * @property {string} compare the key of the compare a new filter row starts with (compares.js)
  * @property {boolean} session whether the value depends on the clock and the observer, so the
  *   Observations service provides it rather than the comet
+ * @property {boolean} needsLocation whether it says something only for the user's own location, so that
+ *   it is offered once that is set (isOffered)
  */
 
 /**
@@ -45,7 +47,7 @@
 function number(key, label, unit, tolerance, [min, max, decimals], session = false) {
 	return Object.freeze({
 		key, label, type: /** @type {const} */ ('number'), unit, tolerance,
-		input: Object.freeze({ min, max, decimals }), compare: 'lessThan', session
+		input: Object.freeze({ min, max, decimals }), compare: 'lessThan', session, needsLocation: false
 	});
 }
 
@@ -55,19 +57,19 @@ function number(key, label, unit, tolerance, [min, max, decimals], session = fal
  * @returns {Property}
  */
 function text(key, label) {
-	return Object.freeze({ key, label, type: /** @type {const} */ ('string'), unit: '', tolerance: 0, input: null, compare: 'contains', session: false });
+	return Object.freeze({ key, label, type: /** @type {const} */ ('string'), unit: '', tolerance: 0, input: null, compare: 'contains', session: false, needsLocation: false });
 }
 
 const MAGNITUDE = /** @type {[number, number, number]} */ ([-20, 40, 2]);
 
-/** the 17 properties, in the filter menu's order */
+/** the 18 properties, in the filter menu's order */
 export const PROPERTIES = Object.freeze([
 	text('full', 'Full name'),
 	text('name', 'Discoverer'),
 	text('id', 'Designation'),
 	Object.freeze({
 		key: 'Tn', label: 'Perihelion date', type: /** @type {const} */ ('date'), unit: '', tolerance: 1,
-		input: null, compare: 'greaterThan', session: true
+		input: null, compare: 'greaterThan', session: true, needsLocation: false
 	}),
 	number('q', 'Perihelion distance', 'AU', 0.1, [0, 15, 6]),
 	number('PerihEarthDist', 'Perihelion distance from Earth', 'AU', 0.1, [0, 15, 6], true),
@@ -75,6 +77,8 @@ export const PROPERTIES = Object.freeze([
 	number('CurrentSunDist', 'Current distance from Sun', 'AU', 0.1, [0, 150, 6], true),
 	number('CurrentEarthDist', 'Current distance from Earth', 'AU', 0.1, [0, 150, 6], true),
 	number('CurrentMag', 'Current magnitude', '', 0.5, MAGNITUDE, true),
+	// the web app's own: the desktop has it only in the live block
+	Object.freeze({ ...number('CurrentAlt', 'Current altitude', '°', 1, [-90, 90, 2], true), compare: 'greaterThan', needsLocation: true }),
 	number('P', 'Period', 'years', 0.1, [0, 10000, 6]),
 	number('Q', 'Aphelion distance', 'AU', 0.1, [0, 1000, 6]),
 	number('a', 'Semi-major axis', 'AU', 0.1, [0, 1000, 6]),
@@ -97,6 +101,17 @@ export function property(key) {
 	const found = BY_KEY.get(key);
 	if (!found) throw new Error(`unknown comet property: ${key}`);
 	return found;
+}
+
+/**
+ * whether a property can be a column, a filter or a sort at the user's location: one that needs it is
+ * offered nowhere while it is 0°, 0°, as before the user has set one
+ * @param {string} key a property's; any other, as the sort key, always can
+ * @param {Readonly<import('../astro/ephemeris.js').Observer>} observer
+ * @returns {boolean}
+ */
+export function isOffered(key, { latitude, longitude }) {
+	return !BY_KEY.get(key)?.needsLocation || latitude !== 0 || longitude !== 0;
 }
 
 /**

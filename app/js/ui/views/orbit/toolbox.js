@@ -43,6 +43,7 @@ import { displayControls } from './display-controls.js';
  * @property {import('../../../core/comets/properties.js').ValueAccessor} value
  * @property {() => number} now
  * @property {() => string} timeZone
+ * @property {(key: string) => boolean} offers whether a property is offered to filter by, and to sort by
  */
 
 /**
@@ -117,7 +118,7 @@ function optionCheck(label, option, change) {
  * @param {ToolboxOptions} options
  * @returns {PanelControls}
  */
-function cometControls({ change, database, value, now, timeZone }) {
+function cometControls({ change, database, value, now, timeZone, offers }) {
 	const select = el('select', { class: 'orbit-toolbox__select', 'aria-label': 'Comet' });
 	const filterButton = el('button', { type: 'button', class: 'button', 'aria-haspopup': 'dialog' }, 'Filter');
 	const markButton = el('button', { type: 'button', class: 'button' }, 'Mark');
@@ -139,12 +140,13 @@ function cometControls({ change, database, value, now, timeZone }) {
 		value,
 		now,
 		timeZone,
+		offers,
 		onList: list => change(state => setList(state, list, filteredFrom, value, instantToJd(now()))),
 		onClose() {
 			if (resumes) change(state => play(state));
 		}
 	});
-	const sortMenu = createSortMenu({ sort: () => current.list.sort, onSort: sort => change(state => sortList(state, sort, value)) });
+	const sortMenu = createSortMenu({ sort: () => current.list.sort, onSort: sort => change(state => sortList(state, sort, value)), offers });
 
 	select.addEventListener('change', () => change(state => selectComet(state, state.list.comets[select.selectedIndex] ?? null)));
 	function openFilter() {

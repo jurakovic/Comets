@@ -49,11 +49,12 @@ export function createDatabaseView({ selection, database, settings, observations
 	details.setTogether(room.matches);
 	// a double click closes the filters, as on the desktop, and otherwise opens the Orbit viewer
 	const list = createCometList({ label: 'Comets', onSelect: choose, onActivate: () => (filtersOpen ? showFilters(false, true) : openRoute(VIEWER_ROUTE)) });
-	const sortMenu = createSortMenu({ sort: () => selection.state.get().sort, onSort: sort => selection.sort(sort) });
+	const sortMenu = createSortMenu({ sort: () => selection.state.get().sort, onSort: sort => selection.sort(sort), offers: observations.offers });
 	const filters = createFiltersPanel({
 		filters: selection.state.get().filters,
 		now: clock.now,
 		timeZone: clock.timeZone,
+		offers: observations.offers,
 		apply: applyFilters,
 		onClose: () => showFilters(false, true)
 	});
@@ -170,6 +171,8 @@ export function createDatabaseView({ selection, database, settings, observations
 		element,
 		show() {
 			unsubscribe ??= selection.state.subscribe(render);
+			// the location is set in another view
+			filters.offer();
 			render(selection.state.get());
 			details.start();
 		},

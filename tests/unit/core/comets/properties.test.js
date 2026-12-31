@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fieldValue, PROPERTIES, property, SESSION_KEYS } from '../../../../app/js/core/comets/properties.js';
+import { fieldValue, isOffered, PROPERTIES, property, SESSION_KEYS } from '../../../../app/js/core/comets/properties.js';
 import { COMPARES_BY_TYPE, numberCompare, textCompare } from '../../../../app/js/core/comets/compares.js';
 import { createComet } from '../../../../app/js/core/comets/comet.js';
 
-test('the 17 properties in the filter menu order, with their labels', () => {
+test('the 18 properties in the filter menu order, with their labels', () => {
 	assert.deepEqual(PROPERTIES.map(p => [p.key, p.label]), [
 		['full', 'Full name'], ['name', 'Discoverer'], ['id', 'Designation'], ['Tn', 'Perihelion date'],
 		['q', 'Perihelion distance'], ['PerihEarthDist', 'Perihelion distance from Earth'],
 		['PerihMag', 'Perihelion magnitude'], ['CurrentSunDist', 'Current distance from Sun'],
 		['CurrentEarthDist', 'Current distance from Earth'], ['CurrentMag', 'Current magnitude'],
-		['P', 'Period'], ['Q', 'Aphelion distance'], ['a', 'Semi-major axis'], ['e', 'Eccentricity'],
+		['CurrentAlt', 'Current altitude'], ['P', 'Period'], ['Q', 'Aphelion distance'], ['a', 'Semi-major axis'], ['e', 'Eccentricity'],
 		['i', 'Inclination'], ['N', 'Longitude of Ascending Node'], ['w', 'Argument of Pericenter']
 	]);
 	assert.ok(Object.isFrozen(PROPERTIES) && PROPERTIES.every(p => Object.isFrozen(p)));
@@ -29,6 +29,7 @@ test('types, units, tolerances, input ranges and default compares of each proper
 	assert.deepEqual(row('CurrentSunDist'), ['number', 'AU', 0.1, [0, 150, 6], 'lessThan']);
 	assert.deepEqual(row('CurrentEarthDist'), ['number', 'AU', 0.1, [0, 150, 6], 'lessThan']);
 	assert.deepEqual(row('CurrentMag'), ['number', '', 0.5, [-20, 40, 2], 'lessThan']);
+	assert.deepEqual(row('CurrentAlt'), ['number', '°', 1, [-90, 90, 2], 'greaterThan']);
 	assert.deepEqual(row('P'), ['number', 'years', 0.1, [0, 10000, 6], 'lessThan']);
 	assert.deepEqual(row('Q'), ['number', 'AU', 0.1, [0, 1000, 6], 'lessThan']);
 	assert.deepEqual(row('a'), ['number', 'AU', 0.1, [0, 1000, 6], 'lessThan']);
@@ -43,7 +44,17 @@ test('every default compare is in its type\'s menu', () => {
 });
 
 test('the session values are Tn, Perih* and Current*', () => {
-	assert.deepEqual(SESSION_KEYS, ['Tn', 'PerihEarthDist', 'PerihMag', 'CurrentSunDist', 'CurrentEarthDist', 'CurrentMag']);
+	assert.deepEqual(SESSION_KEYS, ['Tn', 'PerihEarthDist', 'PerihMag', 'CurrentSunDist', 'CurrentEarthDist', 'CurrentMag', 'CurrentAlt']);
+});
+
+test('the altitude is offered only at a location of the user\'s own, everything else anywhere', () => {
+	const offeredAt = (/** @type {number} */ latitude, /** @type {number} */ longitude) =>
+		['sortkey', ...PROPERTIES.map(p => p.key)].filter(key => isOffered(key, { latitude, longitude }));
+	const everything = ['sortkey', ...PROPERTIES.map(p => p.key)];
+	assert.deepEqual(offeredAt(0, 0), everything.filter(key => key !== 'CurrentAlt'));
+	assert.deepEqual(offeredAt(-0, 0), everything.filter(key => key !== 'CurrentAlt'));
+	// on the equator, or on the prime meridian, is a location too
+	for (const [latitude, longitude] of [[45.8, 16], [0, 16], [51.48, 0], [-33.9, 0]]) assert.deepEqual(offeredAt(latitude, longitude), everything);
 });
 
 test('an unknown property is a programmer error', () => {

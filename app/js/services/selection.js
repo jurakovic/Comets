@@ -1,5 +1,5 @@
 // The app-wide selection: the database through the user's filters, in the user's sort, followed
-// as the database changes.
+// as the database and the location change.
 import { createStore, readonly } from '../lib/store.js';
 import { applyFilters, defaultFilters, validateFilters } from '../core/comets/filter.js';
 import { DEFAULT_SORT, sortComets } from '../core/comets/sort.js';
@@ -30,10 +30,13 @@ import { DEFAULT_SORT, sortComets } from '../core/comets/sort.js';
  * @param {object} deps
  * @param {import('../lib/store.js').ReadableStore<Readonly<DatabaseState>>} deps.database
  * @param {import('../core/comets/properties.js').ValueAccessor} deps.value the Observations service's
+ * @param {(key: string) => boolean} deps.offers the Observations service's: what the location gives
+ * @param {import('../lib/store.js').ReadableStore<Readonly<import('./settings.js').Settings>>} deps.settings for
+ *   the location
  * @param {import('./ports.js').Clock} deps.clock the default rows' Perihelion date is the default start date
  * @returns {SelectionService}
  */
-export function createSelectionService({ database, value, clock }) {
+export function createSelectionService({ database, value, offers, settings, clock }) {
 	/**
 	 * the database through filters, sorted
 	 * @param {ReadonlyArray<Filter>} filters
@@ -67,6 +70,14 @@ export function createSelectionService({ database, value, clock }) {
 	});
 
 	database.subscribe(({ change }) => state.update(FOLLOW[change]));
+
+	// a location taken back leaves no filter on what it gave, and no sort by it, as after Clear all data
+	settings.subscribe(() => {
+		const { filters, sort } = state.get();
+		const kept = filters.filter(filter => offers(filter.property));
+		if (kept.length === filters.length && offers(sort.property)) return;
+		state.set(select(Object.freeze(kept), offers(sort.property) ? sort : DEFAULT_SORT));
+	});
 
 	return Object.freeze({
 		state: readonly(state),

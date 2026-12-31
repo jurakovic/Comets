@@ -1,4 +1,4 @@
-// sorting.json: the sample collection stably sorted by each of the 16 sort properties, both
+// sorting.json: the sample collection stably sorted by each of the desktop's 16 sort properties, both
 // directions, at the vector clock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,9 +16,9 @@ test('the input is the sample in database order', () => {
 	assert.deepEqual(sample.map(c => c.full), vector.input);
 });
 
-test('every sort property, both directions', () => {
+test('every sort property but the altitude, which the desktop has none of, both directions', () => {
 	assert.deepEqual(vector.cases.map((/** @type {any} */ c) => `${c.property} ${c.ascending}`),
-		SORT_PROPERTIES.flatMap(p => [`${p.key} true`, `${p.key} false`]));
+		SORT_PROPERTIES.filter(p => p.key !== 'CurrentAlt').flatMap(p => [`${p.key} true`, `${p.key} false`]));
 });
 
 for (const { property, ascending, result } of vector.cases) {

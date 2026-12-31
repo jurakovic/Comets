@@ -22,12 +22,12 @@ function fromVector(vector) {
 const halley = fromVector(vectors.find((/** @type {any} */ v) => v.full === '1P/Halley'));
 const encke = fromVector(vectors.find((/** @type {any} */ v) => v.full === '2P/Encke'));
 
-/** a service over a fake clock at the vector clock, counting how often it reads the observer */
+/** a service over a fake clock at the vector clock, whose observer the test moves */
 function setup(start = VECTOR_NOW) {
 	const clock = createFakeClock(start);
-	const reads = { count: 0 };
-	const service = createObservationsService({ clock, observer: () => { reads.count += 1; return EQUATOR; } });
-	return { clock, service, reads };
+	const location = { observer: EQUATOR };
+	const service = createObservationsService({ clock, observer: () => location.observer });
+	return { clock, service, location };
 }
 
 test('the session values of every sample comet at the vector clock', () => {
@@ -65,7 +65,7 @@ test('Tn is computed on first use, against the clock at that moment', () => {
 });
 
 test('Perih* are computed once, at the Tn of the session', () => {
-	const { clock, reads, service } = setup();
+	const { clock, service } = setup();
 	const Tn = service.nearestPerihelion(encke);
 	clock.advance(10 * YEAR_MS);
 	const expected = perihelionValues(encke, Tn, EQUATOR);
@@ -73,26 +73,55 @@ test('Perih* are computed once, at the Tn of the session', () => {
 	assert.equal(service.value(encke, 'PerihEarthDist'), expected.PerihEarthDist);
 	clock.advance(10 * YEAR_MS);
 	assert.equal(service.value(encke, 'PerihMag'), expected.PerihMag);
-	assert.equal(reads.count, 1);
+	assert.equal(service.value(encke, 'PerihEarthDist'), expected.PerihEarthDist);
 });
 
 test('Current* are kept for 5 minutes and then recomputed with the clock of then', () => {
-	const { clock, reads, service } = setup();
+	const { clock, service } = setup();
 	const first = currentValues(halley, instantToJd(VECTOR_NOW), EQUATOR);
 	assert.equal(service.value(halley, 'CurrentMag'), first.CurrentMag);
 	clock.advance(CURRENT_REFRESH_MS);
 	// exactly 5 minutes old is not more than 5 minutes
 	assert.equal(service.value(halley, 'CurrentMag'), first.CurrentMag);
 	assert.equal(service.value(halley, 'CurrentEarthDist'), first.CurrentEarthDist);
-	assert.equal(reads.count, 1);
 	clock.advance(1);
 	const second = currentValues(halley, instantToJd(clock.now()), EQUATOR);
 	assert.notEqual(second.CurrentEarthDist, first.CurrentEarthDist);
 	assert.equal(service.value(halley, 'CurrentEarthDist'), second.CurrentEarthDist);
 	assert.equal(service.value(halley, 'CurrentSunDist'), second.CurrentSunDist);
 	assert.equal(service.value(halley, 'CurrentMag'), second.CurrentMag);
-	// the observer is read again for the new ephemeris, as the desktop reads its settings
-	assert.equal(reads.count, 2);
+	assert.equal(service.value(halley, 'CurrentAlt'), second.CurrentAlt);
+});
+
+test('the altitude of every sample comet now, for the four observers of ephemeris.json', () => {
+	const cases = readVector('ephemeris.json').cases.filter((/** @type {any} */ c) => Date.parse(c.utc) === VECTOR_NOW);
+	const { location, service } = setup();
+	const comets = new Map(vectors.map((/** @type {any} */ v) => [v.full, fromVector(v)]));
+	assert.equal(new Set(cases.map((/** @type {any} */ c) => c.observer.name)).size, 4);
+	for (const { comet, observer, ephemeris } of cases) {
+		location.observer = observer;
+		assertClose(/** @type {number} */ (service.value(comets.get(comet), 'CurrentAlt')), ephemeris.Alt, 1e-6, `${comet}, ${observer.name}`);
+	}
+});
+
+test('another location computes the altitude anew at once, and settings of the same location do not', () => {
+	const { clock, location, service } = setup();
+	const zagreb = { latitude: 45.8, longitude: 16 };
+	const first = service.value(halley, 'CurrentAlt');
+	clock.advance(60_000);
+	location.observer = { ...EQUATOR };
+	assert.equal(service.value(halley, 'CurrentAlt'), first, 'kept');
+	for (const observer of [zagreb, { ...zagreb, longitude: 17 }, { ...zagreb, latitude: -45.8 }]) {
+		location.observer = observer;
+		assert.equal(service.value(halley, 'CurrentAlt'), currentValues(halley, instantToJd(clock.now()), observer).CurrentAlt);
+	}
+});
+
+test('it offers the altitude once the location is set', () => {
+	const { location, service } = setup();
+	assert.deepEqual([service.offers('CurrentAlt'), service.offers('CurrentMag'), service.offers('sortkey')], [false, true, true]);
+	location.observer = { latitude: 45.8, longitude: 16 };
+	assert.equal(service.offers('CurrentAlt'), true);
 });
 
 test('each comet\'s Current* are as old as their own first use', () => {

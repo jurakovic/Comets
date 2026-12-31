@@ -15,13 +15,13 @@ export function perihelionValues(comet, Tn, observer) {
 }
 
 /**
- * Sun distance, Earth distance and magnitude now
+ * Sun distance, Earth distance, magnitude and altitude now
  * @param {import('./comet.js').Comet} comet
  * @param {number} nowJd the JD of now, its milliseconds dropped
  * @param {import('../astro/ephemeris.js').Observer} observer
- * @returns {{ CurrentSunDist: number, CurrentEarthDist: number, CurrentMag: number }}
+ * @returns {{ CurrentSunDist: number, CurrentEarthDist: number, CurrentMag: number, CurrentAlt: number }}
  */
 export function currentValues(comet, nowJd, observer) {
 	const record = ephemeris(comet, nowJd, observer);
-	return Object.freeze({ CurrentSunDist: record.SunDist, CurrentEarthDist: record.EarthDist, CurrentMag: record.Magnitude });
+	return Object.freeze({ CurrentSunDist: record.SunDist, CurrentEarthDist: record.EarthDist, CurrentMag: record.Magnitude, CurrentAlt: record.Alt });
 }
