@@ -89,6 +89,8 @@ test('no value of the details breaks into two lines, and nothing goes past the w
 	await openHalley(page);
 	for (const width of [1920, 1280, 1200, 1199, 800, 720, 390]) {
 		await resize(page, width);
+		// the view hears of the new width a moment after the window has it
+		await expect(viewOf(page).getByRole('tablist')).toBeVisible({ visible: width < 1200 });
 		const tabs = await tabsOf(page).all();
 		for (const tab of tabs.length > 0 ? tabs : [null]) {
 			await tab?.click();
