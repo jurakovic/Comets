@@ -1,8 +1,9 @@
 // Every view in both themes, at desktop and phone size, over the sample collection with the clock
-// held at the vectors' instant; and the empty database, the Orbital elements tab, the filters panel,
-// the Update preview, the import result browser, the Ephemeris and Graph views' errors and a result,
-// and the Orbit viewer with a marked comet, the grid and the axes, and with Find. Then the Orbit
-// viewer's canvas alone, which is the same in both themes, once in each size, with each scene of
+// held at the vectors' instant; and the empty database, the Orbital elements tab, where the details
+// have tabs, the filters panel, the Update preview, the import result browser, the Ephemeris and Graph
+// views' errors and a result, and the Orbit viewer with a marked comet, the grid and the axes, and with
+// Find. The Database view, with its tab and its panel, is in two more sizes. Then the Orbit viewer's
+// canvas alone, which is the same in both themes, once in each size, with each scene of
 // orbit-scenes.js. Written to test-results/screenshots/.
 import { readFileSync } from 'node:fs';
 import { expect, seed, SIZES, test, VIEWS } from './fixtures.js';
@@ -18,11 +19,14 @@ const NOW = new Date('2026-10-18T12:00:00Z');
 /** two days before NOW, within the update interval, so start-up asks nothing */
 const LAST_UPDATE = '2026-10-16T09:30:00.000Z';
 
+/** the Database view's other sizes, CSS pixels: a wide window, and its tabs beside the list */
+const DATABASE_SIZES = { wide: { width: 1920, height: 1080 }, tablet: { width: 800, height: 1100 } };
+
 /** @param {import('@playwright/test').Page} page */
 const databaseOf = page => page.locator('[data-view="database"]');
 
 for (const theme of /** @type {const} */ (['light', 'dark'])) {
-	for (const [size, viewport] of Object.entries(SIZES)) {
+	for (const [size, viewport] of Object.entries({ ...SIZES, ...DATABASE_SIZES })) {
 		/**
 		 * the page in this theme and size, with the clock held at NOW
 		 * @param {import('@playwright/test').Page} page
@@ -52,26 +56,17 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 		 */
 		const shot = (page, name) => page.screenshot({ path: `test-results/screenshots/${name}-${theme}-${size}.png` });
 
-		test(`views, ${theme}, ${size}`, async ({ page }) => {
-			await prepare(page);
-			await page.goto('./');
-			await expect(databaseOf(page).getByText('The database is empty.')).toBeVisible();
-			await shot(page, 'database-empty');
-			await seedSample(page);
-			for (const [key] of VIEWS) {
-				await page.goto(`./#/${key}`);
-				await page.locator(`[data-view="${key}"]`).waitFor();
-				await shot(page, key);
-			}
-		});
-
-		test(`the Database view's elements and filters, ${theme}, ${size}`, async ({ page }) => {
+		test(`the Database view's details and filters, ${theme}, ${size}`, async ({ page }) => {
 			await prepare(page);
 			await seedSample(page);
 			const view = databaseOf(page);
-			await view.getByRole('tab', { name: 'Orbital elements' }).click();
-			await expect(view.getByRole('tabpanel').locator('dd[data-key="T"]')).toHaveText('2061-08-01.5218');
-			await shot(page, 'database-elements');
+			await shot(page, 'database');
+			const elementsTab = view.getByRole('tab', { name: 'Orbital elements' });
+			if (await elementsTab.isVisible()) {
+				await elementsTab.click();
+				await expect(view.getByRole('tabpanel').locator('dd[data-key="T"]')).toHaveText('2061-08-01.5218');
+				await shot(page, 'database-elements');
+			}
 			// a row that filters, and a row checked without a value, which shows its error
 			await view.getByRole('button', { name: 'Filters' }).click();
 			const panel = view.getByRole('form', { name: 'Filters' });
@@ -80,6 +75,21 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 			await expect(panel.getByRole('alert')).toHaveText('Please enter value for "Current magnitude"');
 			await expect(view.getByRole('heading', { level: 1 })).toHaveText(/^Database \(\d+\/34 comets\)$/);
 			await shot(page, 'database-filters');
+		});
+
+		if (!(size in SIZES)) continue;
+
+		test(`the other views, and the empty database, ${theme}, ${size}`, async ({ page }) => {
+			await prepare(page);
+			await page.goto('./');
+			await expect(databaseOf(page).getByText('The database is empty.')).toBeVisible();
+			await shot(page, 'database-empty');
+			await seedSample(page);
+			for (const [key] of VIEWS.filter(([key]) => key !== 'database')) {
+				await page.goto(`./#/${key}`);
+				await page.locator(`[data-view="${key}"]`).waitFor();
+				await shot(page, key);
+			}
 		});
 
 		test(`the Ephemeris view's errors and a result, ${theme}, ${size}`, async ({ page }) => {

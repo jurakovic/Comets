@@ -28,6 +28,8 @@ const filtersButton = page => viewOf(page).getByRole('button', { name: 'Filters'
  * @param {number} n from 1
  */
 const rowOf = (page, n) => panelOf(page).getByRole('group', { name: `Filter ${n}`, exact: true });
+/** the selected comet's name over its details @param {import('@playwright/test').Page} page */
+const detailsOf = page => viewOf(page).getByRole('heading', { level: 2 });
 /** @param {import('@playwright/test').Page} page */
 const titleOf = page => viewOf(page).getByRole('heading', { level: 1 });
 /** @param {import('@playwright/test').Page} page */
@@ -71,7 +73,7 @@ test.describe('with the sample collection', () => {
 		await expect(filtersButton(page)).toHaveAttribute('aria-expanded', 'true');
 		await expect(filtersButton(page)).toHaveText('Filters ▲');
 		await expect(panelOf(page)).toBeVisible();
-		await expect(viewOf(page).getByRole('tablist')).toBeHidden();
+		await expect(detailsOf(page)).toBeHidden();
 		await expect(panelOf(page).getByRole('group', { name: /^Filter \d+$/ })).toHaveCount(4);
 		const expected = [
 			['full', 'contains', ''],
@@ -98,7 +100,7 @@ test.describe('with the sample collection', () => {
 	test('Close, Esc and a double click on the list close the panel, and the focus goes to Filters', async ({ page }) => {
 		await panelOf(page).getByRole('button', { name: 'Close' }).click();
 		await expect(panelOf(page)).toBeHidden();
-		await expect(viewOf(page).getByRole('tablist')).toBeVisible();
+		await expect(detailsOf(page)).toBeVisible();
 		await expect(filtersButton(page)).toBeFocused();
 		await expect(filtersButton(page)).toHaveAttribute('aria-expanded', 'false');
 		await expect(filtersButton(page)).toHaveText('Filters ▼');
@@ -113,8 +115,8 @@ test.describe('with the sample collection', () => {
 		await optionsOf(page).nth(2).dblclick();
 		await expect(panelOf(page)).toBeHidden();
 		await expect(filtersButton(page)).toBeFocused();
-		// the double click closed the panel instead of switching the tab
-		await expect(viewOf(page).getByRole('tab', { name: 'Ephemeris' })).toHaveAttribute('aria-selected', 'true');
+		// the double click closed the panel instead of switching the tab, where the details have tabs
+		await expect(viewOf(page).getByRole('region', { name: 'Now', exact: true })).toBeVisible();
 
 		// Esc after a click on an empty part of the view
 		await filtersButton(page).click();
@@ -297,7 +299,7 @@ test.describe('with the sample collection', () => {
 		await expect(optionsOf(page)).toHaveCount(34);
 		await expect(selected).toHaveText('96P-B/Machholz');
 		await panelOf(page).getByRole('button', { name: 'Close' }).click();
-		await expect(viewOf(page).getByRole('tabpanel').locator('dd[data-key="full"]')).toHaveText('96P-B/Machholz');
+		await expect(detailsOf(page)).toHaveText('96P-B/Machholz');
 	});
 });
 

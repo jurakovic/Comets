@@ -1,5 +1,5 @@
-// The Ephemeris tab's live block: a date picker whose instant ticks once a second, and the comet's
-// values at it with their trends. The clock's rules are core/time/live-clock.js, the rows'
+// The live block, the details' group Now: a date picker whose instant ticks once a second, and the
+// comet's values at it with their trends. The clock's rules are core/time/live-clock.js, the rows'
 // core/comets/details.js. INTERNALS.md, Views.
 import { ephemeris } from '../../../core/astro/ephemeris.js';
 import { liveRows } from '../../../core/comets/details.js';
@@ -7,6 +7,7 @@ import { instantToJd, jdToInstant } from '../../../core/time/julian.js';
 import { createLiveClock, pickLiveClock, resumeLiveClock, tickDelay, tickLiveClock } from '../../../core/time/live-clock.js';
 import { createDatePicker } from '../../components/date-picker.js';
 import { el } from '../../dom.js';
+import { createDetailGroup } from './detail-group.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
 /** @typedef {import('../../../core/astro/ephemeris.js').Ephemeris} Ephemeris */
@@ -50,7 +51,8 @@ export function createLiveEphemeris({ clock, observer }) {
 			computeFirst();
 		}
 	});
-	const element = el('div', { class: 'live-ephemeris' }, el('div', { class: 'live-ephemeris__date' }, picker.element), rows);
+	const element = createDetailGroup('Now', rows, picker.element);
+	element.classList.add('live-ephemeris');
 
 	/** @param {number} instant */
 	const at = instant => ephemeris(/** @type {Comet} */ (comet), instantToJd(instant), observer());

@@ -1,5 +1,5 @@
-// What the Database view's details show of a comet: the Orbital elements tab, the Ephemeris tab's
-// perihelion values and live block with its trends, and the JPL link.
+// What the Database view's details show of a comet under its name: its values now, with their
+// trends, at perihelion, and its orbital elements; and the JPL link.
 // INTERNALS.md, How the UI is written.
 import { elongationSide } from '../astro/ephemeris.js';
 import { angle, hms } from '../format/angles.js';
@@ -39,7 +39,7 @@ const four = x => formatNumber(x, '0.0000');
 const padded = (n, width) => String(n).padStart(width, '0');
 
 /**
- * the Orbital elements tab (`ElementsControl.DataBind`)
+ * the Orbital elements group (`ElementsControl.DataBind`)
  * @param {Comet} comet
  * @returns {ReadonlyArray<DetailRow>}
  */
@@ -48,7 +48,6 @@ export function elementsRows(comet) {
 	/** @param {string} text */
 	const ifPeriodic = text => (periodic ? text : '');
 	return Object.freeze([
-		row('full', 'Name', '', comet.full),
 		row('T', 'Elements perihelion date', 'T', `${comet.Ty}-${padded(comet.Tm, 2)}-${padded(comet.Td, 2)}.${padded(comet.Th, 4)}`),
 		row('P', 'Period', 'P', ifPeriodic(six(comet.P)), 'years'),
 		row('n', 'Mean motion', 'n', ifPeriodic(six(comet.n)), '°/day'),
@@ -65,7 +64,7 @@ export function elementsRows(comet) {
 }
 
 /**
- * the session values the Ephemeris tab shows at perihelion
+ * the session values the Perihelion group shows
  * @typedef {object} PerihelionValues
  * @property {number} Tn the nearest perihelion's JD
  * @property {number} PerihEarthDist
@@ -73,18 +72,21 @@ export function elementsRows(comet) {
  */
 
 /**
- * the Ephemeris tab above the live block (`EphemerisControl.DataBind`)
+ * the Perihelion group (`EphemerisControl.DataBind`); beside the orbital elements without the period
+ * and the aphelion distance, which are theirs too
  * @param {Comet} comet
  * @param {Readonly<PerihelionValues>} values
+ * @param {boolean} besideElements
  * @returns {ReadonlyArray<DetailRow>}
  */
-export function perihelionRows(comet, { Tn, PerihEarthDist, PerihMag }) {
+export function perihelionRows(comet, { Tn, PerihEarthDist, PerihMag }, besideElements) {
 	const periodic = comet.P < MAX_PERIOD;
 	return Object.freeze([
-		row('full', 'Name', '', comet.full),
 		row('Tn', 'Perihelion date', '', formatDate(jdToParts(Tn), DATE_FULL)),
-		row('P', 'Period', '', periodic ? six(comet.P) : '', 'years'),
-		row('Q', 'Aphelion distance', '', periodic ? six(comet.Q) : '', 'AU'),
+		...(besideElements ? [] : [
+			row('P', 'Period', '', periodic ? six(comet.P) : '', 'years'),
+			row('Q', 'Aphelion distance', '', periodic ? six(comet.Q) : '', 'AU')
+		]),
 		row('q', 'Perihelion distance', '', six(comet.q), 'AU'),
 		row('PerihEarthDist', 'Perihelion distance from Earth', '', six(PerihEarthDist), 'AU'),
 		row('PerihMag', 'Perihelion magnitude', '', formatNumber(PerihMag, '0.00'))

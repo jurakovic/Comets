@@ -1,6 +1,6 @@
 // The Database view: the empty state, the list and its keys, the sort menu, Reset, Delete, an
-// import that keeps the selected comet, the details tabs and the Ephemeris tab's live block; and
-// another view that shows while a menu, Delete's question or the live block's date editor is open.
+// import that keeps the selected comet, the details' name, tabs and live block; and another view
+// that shows while a menu, Delete's question or the live block's date editor is open.
 import { readFileSync } from 'node:fs';
 import { expect, MODIFIERS, seed, takesKey, test } from './fixtures.js';
 
@@ -19,7 +19,14 @@ const listOf = page => viewOf(page).getByRole('listbox', { name: 'Comets' });
 /** @param {import('@playwright/test').Page} page */
 const selectedOf = page => listOf(page).getByRole('option', { selected: true });
 /** @param {import('@playwright/test').Page} page */
-const detailName = page => viewOf(page).getByRole('tabpanel').locator('dd[data-key="full"]');
+const detailName = page => viewOf(page).getByRole('heading', { level: 2 });
+
+/** makes a window too wide for the details' tabs narrower @param {import('@playwright/test').Page} page */
+async function showTabs(page) {
+	const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+	if (width >= 1200) await page.setViewportSize({ width: 800, height });
+	await expect(viewOf(page).getByRole('tablist')).toBeVisible();
+}
 
 test('an empty database has nothing to delete, and offers the download, which opens Update and starts it', async ({ page }) => {
 	await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: SAMPLE }));
@@ -65,7 +72,6 @@ test.describe('with the sample collection', () => {
 		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
 		await expect(listOf(page).getByRole('option')).toHaveText(BY_SORTKEY);
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
-		await expect(viewOf(page).getByRole('tab', { name: 'Ephemeris' })).toHaveAttribute('aria-selected', 'true');
 		await expect(detailName(page)).toHaveText(BY_SORTKEY[0]);
 	});
 
@@ -193,6 +199,11 @@ test.describe('with the sample collection', () => {
 		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (0/34 comets)');
 		await expect(listOf(page).getByRole('option')).toHaveCount(0);
 		await expect(deleteButton).toBeDisabled();
+		// without a comet the details have no name either
+		await viewOf(page).getByRole('button', { name: 'Filters' }).click();
+		await expect(value).toBeHidden();
+		await expect(detailName(page)).toHaveCount(0);
+		await viewOf(page).getByRole('button', { name: 'Filters' }).click();
 		await value.fill('');
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
 		await expect(deleteButton).toBeEnabled();
@@ -207,13 +218,14 @@ test.describe('with the sample collection', () => {
 	});
 
 	test('the Orbital elements tab, JPL Info, and a double click switching tabs', async ({ page }) => {
+		await showTabs(page);
 		const halley = COMETS.find(c => c.full === '1P/Halley');
 		await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).click();
 		await viewOf(page).getByRole('tab', { name: 'Orbital elements' }).click();
 		const panel = viewOf(page).getByRole('tabpanel');
 		await expect(panel.locator('dd[data-key="T"]')).toHaveText('2061-08-01.5218');
 		await expect(panel.locator('dd[data-key="q"]')).toHaveText('0.570945AU');
-		await expect(panel.getByRole('link', { name: 'JPL Info' })).toHaveAttribute('href', `https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=${halley?.id}`);
+		await expect(viewOf(page).getByRole('link', { name: 'JPL Info' })).toHaveAttribute('href', `https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=${halley?.id}`);
 		await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).dblclick();
 		await expect(viewOf(page).getByRole('tab', { name: 'Ephemeris' })).toHaveAttribute('aria-selected', 'true');
 		await expect(viewOf(page).getByRole('tabpanel').locator('dd[data-key="Tn"]')).toHaveText('01.08.2061. 12:31:23');
@@ -222,6 +234,7 @@ test.describe('with the sample collection', () => {
 	});
 
 	test('the details tabs leave a key with a modifier to the browser, as Alt+← is Back', async ({ page }) => {
+		await showTabs(page);
 		const tab = viewOf(page).getByRole('tab', { name: 'Ephemeris' });
 		await expect(tab).toHaveAttribute('aria-selected', 'true');
 		for (const modifier of MODIFIERS) {

@@ -19,9 +19,8 @@ function cometOf(/** @type {string} */ full) {
 /** @param {ReadonlyArray<import('../../../../app/js/core/comets/details.js').DetailRow>} rows */
 const table = rows => rows.map(r => [r.label, r.symbol, r.value, r.unit]);
 
-test('the Orbital elements tab of a periodic comet', () => {
+test('the Orbital elements of a periodic comet', () => {
 	assert.deepEqual(table(elementsRows(cometOf('1P/Halley'))), [
-		['Name', '', '1P/Halley', ''],
 		['Elements perihelion date', 'T', '2061-08-01.5218', ''],
 		['Period', 'P', '75.470540', 'years'],
 		['Mean motion', 'n', '0.013060', '°/day'],
@@ -51,13 +50,13 @@ test('P, n, Q and a are left empty from a period of 1000 years', () => {
 test('the date pads the month, day and fraction, and keeps a negative year', () => {
 	const old = createComet({ full: 'C/-146 P1', id: 'C/-146 P1', Ty: -146, Tm: 3, Td: 7, Th: 12, q: 0.5, e: 1 });
 	assert.ok(old);
-	assert.equal(elementsRows(old)[1].value, '-146-03-07.0012');
+	assert.equal(elementsRows(old)[0].value, '-146-03-07.0012');
 });
 
-test('the Ephemeris tab\'s perihelion values', () => {
+test('the Perihelion group, beside the orbital elements without what they show too', () => {
 	const v = vectorComet('1P/Halley');
-	assert.deepEqual(table(perihelionRows(cometOf('1P/Halley'), v)), [
-		['Name', '', '1P/Halley', ''],
+	const rows = perihelionRows(cometOf('1P/Halley'), v, false);
+	assert.deepEqual(table(rows), [
 		['Perihelion date', '', '01.08.2061. 12:31:23', ''],
 		['Period', '', '75.470540', 'years'],
 		['Aphelion distance', '', '35.146603', 'AU'],
@@ -65,6 +64,7 @@ test('the Ephemeris tab\'s perihelion values', () => {
 		['Perihelion distance from Earth', '', '0.495975', 'AU'],
 		['Perihelion magnitude', '', '2.03', '']
 	]);
+	assert.deepEqual(perihelionRows(cometOf('1P/Halley'), v, true), rows.filter(({ key }) => key !== 'P' && key !== 'Q'));
 });
 
 test('JPL Info looks the id up, without the fragment, URL-encoded', () => {
