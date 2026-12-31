@@ -17,6 +17,9 @@ import { createCometList } from './comet-list.js';
 const DOWNLOAD_ACTION = 'Download comet elements';
 const DOWNLOAD_ROUTE = '#/update?download';
 
+/** a window with room for the details' groups together, in place of their tabs */
+const TOGETHER = '(width >= 1200px)';
+
 /** the title until the stored database has been read */
 const LOADING_TITLE = 'Database';
 
@@ -36,7 +39,11 @@ function deleteQuestion(comet) {
 export function createDatabaseView({ selection, database, settings, observations, dialogs, clock }) {
 	const title = el('h1', { id: 'view-title-database' });
 	const details = createCometDetails({ value: observations.value, clock, observer: () => settings.settings.get().location });
-	// a double click closes the filters, as on the desktop, and otherwise switches the tab
+	// followed while the view is hidden too, when the window may change as well
+	const room = matchMedia(TOGETHER);
+	room.addEventListener('change', () => details.setTogether(room.matches));
+	details.setTogether(room.matches);
+	// a double click closes the filters, as on the desktop, and otherwise switches the details' tab
 	const list = createCometList({ label: 'Comets', onSelect: choose, onActivate: () => (filtersOpen ? showFilters(false, true) : details.switchTab()) });
 	const sortMenu = createSortMenu({ sort: () => selection.state.get().sort, onSort: sort => selection.sort(sort) });
 	const filters = createFiltersPanel({

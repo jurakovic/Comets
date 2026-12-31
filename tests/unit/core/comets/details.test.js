@@ -53,9 +53,10 @@ test('the date pads the month, day and fraction, and keeps a negative year', () 
 	assert.equal(elementsRows(old)[0].value, '-146-03-07.0012');
 });
 
-test('the Perihelion group', () => {
+test('the Perihelion group, beside the orbital elements without what they show too', () => {
 	const v = vectorComet('1P/Halley');
-	assert.deepEqual(table(perihelionRows(cometOf('1P/Halley'), v)), [
+	const rows = perihelionRows(cometOf('1P/Halley'), v, false);
+	assert.deepEqual(table(rows), [
 		['Perihelion date', '', '01.08.2061. 12:31:23', ''],
 		['Period', '', '75.470540', 'years'],
 		['Aphelion distance', '', '35.146603', 'AU'],
@@ -63,6 +64,7 @@ test('the Perihelion group', () => {
 		['Perihelion distance from Earth', '', '0.495975', 'AU'],
 		['Perihelion magnitude', '', '2.03', '']
 	]);
+	assert.deepEqual(perihelionRows(cometOf('1P/Halley'), v, true), rows.filter(({ key }) => key !== 'P' && key !== 'Q'));
 });
 
 test('JPL Info looks the id up, without the fragment, URL-encoded', () => {

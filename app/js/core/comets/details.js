@@ -72,17 +72,21 @@ export function elementsRows(comet) {
  */
 
 /**
- * the Perihelion group (`EphemerisControl.DataBind`)
+ * the Perihelion group (`EphemerisControl.DataBind`); beside the orbital elements without the period
+ * and the aphelion distance, which are theirs too
  * @param {Comet} comet
  * @param {Readonly<PerihelionValues>} values
+ * @param {boolean} besideElements
  * @returns {ReadonlyArray<DetailRow>}
  */
-export function perihelionRows(comet, { Tn, PerihEarthDist, PerihMag }) {
+export function perihelionRows(comet, { Tn, PerihEarthDist, PerihMag }, besideElements) {
 	const periodic = comet.P < MAX_PERIOD;
 	return Object.freeze([
 		row('Tn', 'Perihelion date', '', formatDate(jdToParts(Tn), DATE_FULL)),
-		row('P', 'Period', '', periodic ? six(comet.P) : '', 'years'),
-		row('Q', 'Aphelion distance', '', periodic ? six(comet.Q) : '', 'AU'),
+		...(besideElements ? [] : [
+			row('P', 'Period', '', periodic ? six(comet.P) : '', 'years'),
+			row('Q', 'Aphelion distance', '', periodic ? six(comet.Q) : '', 'AU')
+		]),
 		row('q', 'Perihelion distance', '', six(comet.q), 'AU'),
 		row('PerihEarthDist', 'Perihelion distance from Earth', '', six(PerihEarthDist), 'AU'),
 		row('PerihMag', 'Perihelion magnitude', '', formatNumber(PerihMag, '0.00'))

@@ -1,4 +1,5 @@
-/* The Database view: the list beside the details, stacked on narrow screens. */
+/* The Database view: the list beside the details, stacked on narrow screens. Where the window has
+   room for it (TOGETHER in database-view.js), the details' groups show together, without the tabs. */
 .database-view {
 	display: grid;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -26,9 +27,13 @@
 	gap: var(--space-2);
 }
 
+/* the list gives way to the details, so that no value breaks into two lines: Now and Perihelion take
+   the longest label of the two, "Perihelion distance from Earth", and a date, beside a scrollbar */
 .database-view__body {
+	--label-width: 30ch;
+	--ephemeris-width: calc(var(--label-width) + var(--space-4) + 20ch);
 	display: grid;
-	grid-template-columns: minmax(220px, 340px) minmax(0, 1fr);
+	grid-template-columns: minmax(200px, 340px) minmax(calc(var(--ephemeris-width) + 17px), 1fr);
 	gap: var(--space-4);
 	min-height: 0;
 }
@@ -148,8 +153,29 @@
 }
 
 /* a tab's first group goes without its name: the tab has that of Orbital elements, and Now shows a date */
-.comet-details__panel > .detail-group:first-child .detail-group__name {
+.comet-details:not(.comet-details--together) .detail-group:first-child .detail-group__name {
 	display: none;
+}
+
+/* Now over Perihelion, and Orbital elements beside them, which scroll together in a low window */
+.comet-details--together {
+	display: grid;
+	grid-template-columns: minmax(var(--ephemeris-width), 1fr) minmax(0, 1fr);
+	align-content: start;
+	column-gap: calc(2 * var(--space-4));
+}
+
+.comet-details--together .comet-details__header {
+	grid-column: 1 / -1;
+}
+
+.comet-details--together .comet-details__panel {
+	padding: 0;
+}
+
+/* as high as Now's, which has the date beside it, so that the rows start at the same height */
+.comet-details--together .detail-group:first-child .detail-group__bar {
+	min-height: calc(21px + 2 * var(--space-1) + 2px + var(--space-2));
 }
 
 .comet-details__rows {
@@ -197,11 +223,10 @@
 	}
 }
 
-/* the values of Now and Perihelion in one column, after the longest label of the two, "Perihelion
-   distance from Earth" */
+/* the values of Now and Perihelion in one column */
 @media (width >= 720px) {
 	.comet-details__ephemeris .comet-details__rows {
-		grid-template-columns: 30ch minmax(0, 1fr);
+		grid-template-columns: var(--label-width) minmax(0, 1fr);
 	}
 }
 

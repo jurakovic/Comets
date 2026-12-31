@@ -1,8 +1,9 @@
 // Shared setup for the browser tests: requests that leave the local server are refused unless a
 // test answers them, and any script error fails the test unless it expects it; the views in the
-// navigation (VIEWS); the window's sizes the pictures are taken at (SIZES); stored data (seed);
-// IndexedDB's open held (holdDatabase, landDatabase), the jobs sent to the Worker (holdJobs,
-// landJobs), and a file of the app (holdFile); whether the app takes a key from the browser (takesKey).
+// navigation (VIEWS); the desktop's and the phone's window size, at which every view's pictures are
+// taken (SIZES); stored data (seed); IndexedDB's open held (holdDatabase, landDatabase), the jobs sent
+// to the Worker (holdJobs, landJobs), and a file of the app (holdFile); whether the app takes a key from
+// the browser (takesKey).
 import { test as base, expect } from '@playwright/test';
 
 export const test = base.extend({
@@ -36,7 +37,7 @@ export const VIEWS = [
 	['help', 'Help']
 ];
 
-/** the window's sizes the pictures are taken at, CSS pixels */
+/** the desktop's and the phone's window size, at which every view's pictures are taken, CSS pixels */
 export const SIZES = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
 
 /**

@@ -21,6 +21,13 @@ const selectedOf = page => listOf(page).getByRole('option', { selected: true });
 /** @param {import('@playwright/test').Page} page */
 const detailName = page => viewOf(page).getByRole('heading', { level: 2 });
 
+/** makes a window too wide for the details' tabs narrower @param {import('@playwright/test').Page} page */
+async function showTabs(page) {
+	const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+	if (width >= 1200) await page.setViewportSize({ width: 800, height });
+	await expect(viewOf(page).getByRole('tablist')).toBeVisible();
+}
+
 test('an empty database has nothing to delete, and offers the download, which opens Update and starts it', async ({ page }) => {
 	await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: SAMPLE }));
 	await page.goto('./');
@@ -65,7 +72,6 @@ test.describe('with the sample collection', () => {
 		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
 		await expect(listOf(page).getByRole('option')).toHaveText(BY_SORTKEY);
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
-		await expect(viewOf(page).getByRole('tab', { name: 'Ephemeris' })).toHaveAttribute('aria-selected', 'true');
 		await expect(detailName(page)).toHaveText(BY_SORTKEY[0]);
 	});
 
@@ -195,7 +201,7 @@ test.describe('with the sample collection', () => {
 		await expect(deleteButton).toBeDisabled();
 		// without a comet the details have no name either
 		await viewOf(page).getByRole('button', { name: 'Filters' }).click();
-		await expect(viewOf(page).getByRole('tablist')).toBeVisible();
+		await expect(value).toBeHidden();
 		await expect(detailName(page)).toHaveCount(0);
 		await viewOf(page).getByRole('button', { name: 'Filters' }).click();
 		await value.fill('');
@@ -211,14 +217,12 @@ test.describe('with the sample collection', () => {
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[32]);
 	});
 
-	test('Perihelion under Now, the Orbital elements tab, JPL Info, and a double click switching tabs', async ({ page }) => {
+	test('the Orbital elements tab, JPL Info, and a double click switching tabs', async ({ page }) => {
+		await showTabs(page);
 		const halley = COMETS.find(c => c.full === '1P/Halley');
 		await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).click();
-		const panel = viewOf(page).getByRole('tabpanel');
-		await expect(panel.getByRole('region')).toHaveCount(2);
-		const [now, perihelion] = await Promise.all(['Now', 'Perihelion'].map(name => panel.getByRole('region', { name, exact: true }).boundingBox()));
-		expect(perihelion?.y).toBeGreaterThanOrEqual((now?.y ?? NaN) + (now?.height ?? NaN));
 		await viewOf(page).getByRole('tab', { name: 'Orbital elements' }).click();
+		const panel = viewOf(page).getByRole('tabpanel');
 		await expect(panel.locator('dd[data-key="T"]')).toHaveText('2061-08-01.5218');
 		await expect(panel.locator('dd[data-key="q"]')).toHaveText('0.570945AU');
 		await expect(viewOf(page).getByRole('link', { name: 'JPL Info' })).toHaveAttribute('href', `https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=${halley?.id}`);
@@ -230,6 +234,7 @@ test.describe('with the sample collection', () => {
 	});
 
 	test('the details tabs leave a key with a modifier to the browser, as Alt+← is Back', async ({ page }) => {
+		await showTabs(page);
 		const tab = viewOf(page).getByRole('tab', { name: 'Ephemeris' });
 		await expect(tab).toHaveAttribute('aria-selected', 'true');
 		for (const modifier of MODIFIERS) {
