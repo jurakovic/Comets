@@ -84,7 +84,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	let returnable = false;
 	// whether leaving the dialog route is under way: by Back, which is asynchronous, and a second Back
 	// would go one entry too far, or by a navigation to a view, which closes it once that view shows,
-	// unless Esc has closed the <dialog> itself before.
+	// unless Esc or a press outside has closed the <dialog> itself before.
 	// It stays set while a view is shown, until the next navigation to a dialog route, so it means
 	// something only while one is open
 	let leaving = false;

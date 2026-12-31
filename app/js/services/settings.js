@@ -1,5 +1,6 @@
 // The app's settings: their defaults, the rules each value follows, the versioned JSON they are
 // stored as, and the service that owns them.
+import { isRecord, parseRecord } from '../lib/json.js';
 import { createQueue } from '../lib/queue.js';
 import { createStore, readonly } from '../lib/store.js';
 import { invalid, valid } from '../core/validation.js';
@@ -140,12 +141,6 @@ function readInstant(value) {
 }
 
 /**
- * @param {unknown} value
- * @returns {value is Record<string, unknown>}
- */
-const isRecord = value => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/**
  * the settings stored as text: each value that its rule accepts, the default for the rest; the
  * defaults when there is no text or it is not settings JSON. Older versions are migrated first; a
  * newer version's values are read where they follow this version's rules.
@@ -154,15 +149,8 @@ const isRecord = value => typeof value === 'object' && value !== null && !Array.
  * @returns {Readonly<Settings>}
  */
 export function readSettings(text, migrations = MIGRATIONS) {
-	if (text === undefined) return DEFAULT_SETTINGS;
-	/** @type {unknown} */
-	let stored;
-	try {
-		stored = JSON.parse(text);
-	} catch {
-		return DEFAULT_SETTINGS;
-	}
-	if (!isRecord(stored) || !Number.isInteger(stored.version) || Number(stored.version) < 1) return DEFAULT_SETTINGS;
+	let stored = parseRecord(text);
+	if (!stored || !Number.isInteger(stored.version) || Number(stored.version) < 1) return DEFAULT_SETTINGS;
 	for (let version = Number(stored.version); version <= migrations.length; version++) {
 		stored = migrations[version - 1](stored);
 		if (!isRecord(stored)) return DEFAULT_SETTINGS;

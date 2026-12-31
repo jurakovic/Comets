@@ -14,15 +14,16 @@ const MARGIN = 7;
 let ids = 0;
 
 /**
- * opens Find over the top left corner of the canvas, the rest of which stays in sight; higher up where
- * the window ends before the dialog does
+ * opens Find where it was left, or at its own place: over the top left corner of the canvas, the rest of
+ * which stays in sight; higher up where the window ends before the dialog does
  * @param {object} options
  * @param {ReadonlyArray<Comet>} options.comets in the list's order
  * @param {Comet | null} options.selected the comet the list starts on
  * @param {HTMLElement} options.canvas
  * @param {(comet: Comet | null) => void} options.onSelect the comet the user has moved to, or the first
  *   that what is typed finds, as on the desktop; null when it finds none
- * @returns {() => void} closes it, as Enter, a double click, Close and Esc do; nothing once it is closed
+ * @returns {() => void} closes it, as Enter, a double click, Close, Esc and a press outside do; nothing once
+ *   it is closed
  */
 export function openFind({ comets, selected, canvas, onSelect }) {
 	const titleId = `find-comet-${++ids}`;
@@ -41,17 +42,15 @@ export function openFind({ comets, selected, canvas, onSelect }) {
 		onSelect(list.selected());
 	});
 
-	function place() {
+	// in the window as it is then: its size may change while the dialog is open, as when a phone is turned
+	function home() {
 		const { left, top } = canvas.getBoundingClientRect();
 		const lowest = innerHeight - MARGIN - dialog.getBoundingClientRect().height;
-		dialog.style.left = `${Math.max(left, 0) + MARGIN}px`;
-		dialog.style.top = `${Math.max(MARGIN, Math.min(Math.max(top, 0) + MARGIN, lowest))}px`;
+		dialog.style.marginLeft = `${Math.max(left, 0) + MARGIN}px`;
+		dialog.style.marginTop = `${Math.max(MARGIN, Math.min(Math.max(top, 0) + MARGIN, lowest))}px`;
 	}
 
-	const close = openModal(dialog, { onClose: () => removeEventListener('resize', place) });
-	// the window's size may change while it is open, as when a phone is turned
-	addEventListener('resize', place);
-	place();
+	const close = openModal(dialog, { home, remember: 'find-comet' });
 	// once it is laid out, so that the comet selected is scrolled to
 	list.show(comets, selected ? comets.indexOf(selected) : -1);
 	return close;

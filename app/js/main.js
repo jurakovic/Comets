@@ -13,7 +13,9 @@ import { createObservationsService } from './services/observations.js';
 import { createSelectionService } from './services/selection.js';
 import { createSettingsService } from './services/settings.js';
 import { createStartupService } from './services/startup.js';
+import { createUiStateService } from './services/ui-state.js';
 import { createUpdateService } from './services/update.js';
+import { rememberPlaces } from './ui/components/modal-place.js';
 import { query } from './ui/dom.js';
 import { createDialogs } from './ui/shell/dialogs.js';
 import { installErrorHandler } from './ui/shell/errors.js';
@@ -31,7 +33,7 @@ installErrorHandler(notify);
 
 // adapters
 const clock = createSystemClock();
-const settingsStore = createWebStorageStore(() => localStorage);
+const webStore = createWebStorageStore(() => localStorage);
 const databaseStore = createIndexedDbStore({ factory: () => indexedDB, database: 'comets', store: 'kv' });
 // the Worker starts with the first job; the jobs' code loads on this thread only if it fails
 const runner = createFallbackJobRunner({
@@ -40,7 +42,8 @@ const runner = createFallbackJobRunner({
 });
 
 // services
-const settings = createSettingsService({ store: settingsStore });
+const settings = createSettingsService({ store: webStore });
+const uiState = createUiStateService({ store: webStore });
 const database = createDatabaseService({ repository: createDatabaseRepository({ store: databaseStore, clock }), clock, settings });
 const observations = createObservationsService({ clock, observer: () => settings.settings.get().location });
 const selection = createSelectionService({ database: database.state, value: observations.value, clock });
@@ -76,9 +79,12 @@ commands.register({
 });
 listenForShortcuts(commands);
 followTheme(settings.settings);
+rememberPlaces(uiState);
 
 query('#nav').append(createNav(ROUTES, router.current, { update: lastUpdate }).element);
 query('#status').append(createStatus({ selection: selection.state, jobs }).element);
+// before the first route shows, since it may be a dialog's
+await uiState.load();
 // a view that fails to load is reported at once, and the start goes on
 router.start();
 
