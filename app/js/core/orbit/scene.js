@@ -30,12 +30,19 @@ import { cometOrbits, planetOrbits } from './orbits.js';
  */
 
 /**
- * @param {import('./viewer.js').ViewerState} state
+ * what of the viewer's state a scene is drawn for: its comets are the bodies'
+ * @typedef {Omit<import('./viewer.js').ViewerState, 'list' | 'comets'>} SceneState
+ */
+
+/**
+ * @param {SceneState} state
  * @param {import('./bodies.js').BodiesAtDate} bodies at the state's sceneDate, the comets loaded
  * @param {{ width: number, height: number }} size of the canvas, CSS pixels
+ * @param {ReadonlyArray<import('./labels.js').SceneText>} [info] the texts at the canvas' edges, where
+ *   they are not the viewer's
  * @returns {Readonly<OrbitFrame>}
  */
-export function frameOf(state, bodies, size) {
+export function frameOf(state, bodies, size, info = infoTexts(bodies, size, state)) {
 	const projection = cameraProjection(state.camera, centerPosition(state.center, bodies), size);
 	const options = { ...state, zoom: state.camera.zoom };
 	return Object.freeze({
@@ -50,7 +57,7 @@ export function frameOf(state, bodies, size) {
 		texts: Object.freeze([
 			...axisLabels(projection, state),
 			...bodyLabels(bodies, projection, options),
-			...infoTexts(bodies, size, state)
+			...info
 		])
 	});
 }

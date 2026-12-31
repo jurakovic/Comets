@@ -1,19 +1,20 @@
 // The orbit viewer's canvas in a real browser, mounted alone over the Help view: its size in the
-// screen's own pixels, the frames it asks its owner for, the texts over the scene, its image, and
-// its message without WebGL2.
+// screen's own pixels, the frames it asks its owner for, the texts over the scene, its image, whether it
+// takes the focus, and its message without WebGL2.
 import { expect, test } from './fixtures.js';
 
 /** @typedef {import('../../app/js/core/orbit/labels.js').SceneText} SceneText */
 
 /**
  * mounts a canvas over the top of the page, which draws Jupiter's orbit, as window.orbit, with the
- * size of each frame asked for and the texts of the next one as window.texts
+ * size of each frame asked for and the texts of the next one as window.texts, null for no frame
  * @param {import('@playwright/test').Page} page
+ * @param {{ keys?: boolean }} [options]
  */
-async function mountCanvas(page) {
+async function mountCanvas(page, { keys = true } = {}) {
 	await page.goto('./#/help');
 	await page.locator('[data-view="help"]').waitFor();
-	await page.evaluate(async () => {
+	await page.evaluate(async keys => {
 		const load = (/** @type {string} */ path) => import(new URL(`js/${path}`, location.href).href);
 		const [{ createOrbitCanvas }, { cameraProjection, OPENING_CAMERA }, { planetOrbits }] = await Promise.all([
 			load('ui/views/orbit/orbit-canvas.js'), load('core/orbit/camera.js'), load('core/orbit/orbits.js')
@@ -25,7 +26,8 @@ async function mountCanvas(page) {
 		const sizes = [];
 		const orbit = createOrbitCanvas((/** @type {{ width: number, height: number }} */ size) => {
 			sizes.push(size);
-			return {
+			const { texts } = /** @type {any} */ (window);
+			return texts && {
 				jd: 2461332,
 				projection: cameraProjection(OPENING_CAMERA, { x: 0, y: 0, z: 0 }, size),
 				grid: null,
@@ -34,13 +36,13 @@ async function mountCanvas(page) {
 				axes: [],
 				dots: [],
 				markers: [],
-				texts: /** @type {any} */ (window).texts
+				texts
 			};
-		});
+		}, { label: 'Orbit viewer', keys });
 		box.append(orbit.element);
 		document.body.append(box);
 		Object.assign(window, { orbit, sizes, texts: [] });
-	});
+	}, keys);
 	return page.locator('#probe').getByRole('img', { name: 'Orbit viewer' });
 }
 
@@ -184,6 +186,30 @@ test('hidden, it asks for no frame, and draws when it shows', async ({ page }) =
 	expect(await sizes(page)).toHaveLength(1);
 	await hide(false);
 	await expect.poll(async () => (await sizes(page)).length).toBe(2);
+});
+
+test('without a frame the picture stays as it was, and there is none to save', async ({ page }) => {
+	const canvas = await mountCanvas(page);
+	await expect.poll(async () => (await sizes(page)).length).toBe(1);
+	const before = await canvas.screenshot();
+	const image = await page.evaluate(() => {
+		Object.assign(window, { texts: null });
+		/** @type {any} */ (window).orbit.draw();
+		return /** @type {any} */ (window).orbit.image('image/png');
+	});
+	expect(image).toBeNull();
+	expect(await sizes(page)).toHaveLength(2);
+	expect((await canvas.screenshot()).equals(before)).toBe(true);
+});
+
+test('it takes the focus, as an application, only where its owner has keys', async ({ page }) => {
+	for (const keys of [true, false]) {
+		await mountCanvas(page, { keys });
+		await expect(page.locator('#probe').getByRole('application', { name: 'Orbit viewer' })).toHaveCount(keys ? 1 : 0);
+		await page.locator('#probe canvas').last().click();
+		expect(await page.evaluate(() => document.activeElement?.closest('#probe') !== null)).toBe(keys);
+		await page.reload();
+	}
 });
 
 test('a lost context is restored and the frame drawn again', async ({ page }) => {

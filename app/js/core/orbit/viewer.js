@@ -71,6 +71,31 @@ const OPENING_DISPLAY = Object.freeze({
 const NO_MARKS = new Set();
 
 /**
+ * the state the viewer opens with, but for the comets and the date, which openViewer gives it
+ * @type {Readonly<Omit<ViewerFields & ViewerOptions, 'list' | 'multiple' | 'comets' | 'selected' | 'date'>>}
+ */
+export const OPENING_STATE = Object.freeze({
+	marked: NO_MARKS,
+	camera: OPENING_CAMERA,
+	...OPENING_DISPLAY,
+	selectedOrbit: true,
+	selectedLabel: true,
+	selectedMarker: true,
+	filter: NO_DATE_FILTER,
+	weak: true,
+	showDistances: true,
+	showDate: true,
+	axes: false,
+	axesLabels: false,
+	grid: false,
+	extent: EXTENT_RANGE.max,
+	step: simulationStep('1 Day'),
+	playing: false,
+	forward: true,
+	clock: null
+});
+
+/**
  * a state once the list, the mode or the selected comet has changed: the comets loaded, which are
  * the list's or the selected one alone, and the centre over them
  * @param {ViewerState} state
@@ -98,29 +123,12 @@ function reload(state) {
  */
 export function openViewer(list, value, now, nowJd) {
 	return Object.freeze({
+		...OPENING_STATE,
 		list,
 		multiple: true,
 		comets: list.comets,
 		selected: rebindSelection(list.comets, null, value, nowJd),
-		marked: NO_MARKS,
-		date: clampToRange(startOfDay(now)),
-		camera: OPENING_CAMERA,
-		...OPENING_DISPLAY,
-		selectedOrbit: true,
-		selectedLabel: true,
-		selectedMarker: true,
-		filter: NO_DATE_FILTER,
-		weak: true,
-		showDistances: true,
-		showDate: true,
-		axes: false,
-		axesLabels: false,
-		grid: false,
-		extent: EXTENT_RANGE.max,
-		step: simulationStep('1 Day'),
-		playing: false,
-		forward: true,
-		clock: null
+		date: clampToRange(startOfDay(now))
 	});
 }
 

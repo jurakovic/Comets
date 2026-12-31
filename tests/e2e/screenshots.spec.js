@@ -1,8 +1,8 @@
 // Every view in both themes, at desktop and phone size, over the sample collection with the clock
-// held at the vectors' instant; and the empty database, the Orbital elements tab, where the details
-// have tabs, the filters panel, the Update preview, the import result browser, the Ephemeris and Graph
-// views' errors and a result, and the Orbit viewer with a marked comet, the grid and the axes, and with
-// Find. The Database view, with its tab and its panel, is in two more sizes. Then the Orbit viewer's
+// held at the vectors' instant; and the empty database, the Orbital elements and Orbit tabs, where the
+// details have tabs, the filters panel, the Update preview, the import result browser, the Ephemeris and
+// Graph views' errors and a result, and the Orbit viewer with a marked comet, the grid and the axes, and
+// with Find. The Database view, with its tabs and its panel, is in two more sizes. Then the Orbit viewer's
 // canvas alone, which is the same in both themes, once in each size, with each scene of
 // orbit-scenes.js. Written to test-results/screenshots/.
 import { readFileSync } from 'node:fs';
@@ -56,7 +56,7 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 		 */
 		const shot = (page, name) => page.screenshot({ path: `test-results/screenshots/${name}-${theme}-${size}.png` });
 
-		test(`the Database view's details and filters, ${theme}, ${size}`, async ({ page }) => {
+		test(`the Database view's details, orbit and filters, ${theme}, ${size}`, async ({ page }) => {
 			await prepare(page);
 			await seedSample(page);
 			const view = databaseOf(page);
@@ -66,6 +66,9 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 				await elementsTab.click();
 				await expect(view.getByRole('tabpanel').locator('dd[data-key="T"]')).toHaveText('2061-08-01.5218');
 				await shot(page, 'database-elements');
+				await view.getByRole('tab', { name: 'Orbit', exact: true }).click();
+				await view.getByRole('img', { name: 'Orbit' }).scrollIntoViewIfNeeded();
+				await shot(page, 'database-orbit');
 			}
 			// a row that filters, and a row checked without a value, which shows its error
 			await view.getByRole('button', { name: 'Filters' }).click();

@@ -27,9 +27,11 @@ import { createDetailGroup } from './detail-group.js';
  * @param {object} options
  * @param {import('../../../services/ports.js').Clock} options.clock
  * @param {() => import('../../../core/astro/ephemeris.js').Observer} options.observer
+ * @param {(instant: number) => void} options.onInstant the instant shown, with each tick and each date
+ *   picked; also without a comet
  * @returns {LiveEphemeris}
  */
-export function createLiveEphemeris({ clock, observer }) {
+export function createLiveEphemeris({ clock, observer, onInstant }) {
 	let live = createLiveClock(clock.now());
 	/** @type {Comet | null} */
 	let comet = null;
@@ -54,6 +56,11 @@ export function createLiveEphemeris({ clock, observer }) {
 	const element = createDetailGroup('Now', rows, picker.element);
 	element.classList.add('live-ephemeris');
 
+	function showInstant() {
+		picker.setValue(live.shownAt);
+		onInstant(live.shownAt);
+	}
+
 	/** @param {number} instant */
 	const at = instant => ephemeris(/** @type {Comet} */ (comet), instantToJd(instant), observer());
 
@@ -75,7 +82,7 @@ export function createLiveEphemeris({ clock, observer }) {
 
 	// the first values compare with the instant 1 s earlier
 	function computeFirst() {
-		picker.setValue(live.shownAt);
+		showInstant();
 		previous = comet ? at(live.shownAt - 1000) : null;
 		render();
 	}
@@ -94,7 +101,7 @@ export function createLiveEphemeris({ clock, observer }) {
 			timer = null;
 			if (!running()) return;
 			live = tickLiveClock(live);
-			picker.setValue(live.shownAt);
+			showInstant();
 			render();
 			keepTicking();
 		}, tickDelay(clock.now()));

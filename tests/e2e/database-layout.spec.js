@@ -1,6 +1,7 @@
-// The Database view at the widths its details change at: their groups together from 1200 px, in tabs
-// under it, beside the list or, under 720 px, below it; a width crossed with the view as it was, or
-// with a menu open; a low window; and the import result browser, whose details keep the tabs.
+// The Database view at the widths its details change at: their groups together under the comet's orbit
+// from 1200 px, in tabs under it, beside the list or, under 720 px, below it; a width crossed with the
+// view as it was, with a menu open, or with the focus over the orbit; a low window; and the import result
+// browser, whose details keep the tabs, without the orbit.
 import { readFileSync } from 'node:fs';
 import { expect, seed, test } from './fixtures.js';
 
@@ -12,7 +13,7 @@ const NOW = new Date('2026-11-05T06:19:30.500Z');
 const viewOf = page => page.locator('[data-view="database"]');
 /** @param {import('@playwright/test').Page} page */
 const listOf = page => viewOf(page).getByRole('listbox', { name: 'Comets' });
-/** a group of the details, also one its tab hides: `Now`, `Perihelion`, `Orbital elements` */
+/** a group of the details, also one its tab hides: `Now`, `Perihelion`, `Orbital elements`; or the `Orbit` */
 const groupOf = (/** @type {import('@playwright/test').Page} */ page, /** @type {string} */ name) => viewOf(page).getByRole('region', { name, exact: true });
 /** @param {import('@playwright/test').Page} page */
 const tabsOf = page => viewOf(page).getByRole('tab');
@@ -44,7 +45,7 @@ async function openHalley(/** @type {import('@playwright/test').Page} */ page) {
 }
 
 for (const width of [1920, 1280, 1200]) {
-	test(`at ${width} px the details' groups show together: Now over Perihelion, Orbital elements beside them`, async ({ page }) => {
+	test(`at ${width} px the details' groups show together under the orbit: Now over Perihelion, Orbital elements beside them`, async ({ page }) => {
 		await resize(page, width);
 		await openHalley(page);
 		await expect(viewOf(page).getByRole('tablist')).toBeHidden();
@@ -52,6 +53,13 @@ for (const width of [1920, 1280, 1200]) {
 		await expect(viewOf(page).getByRole('heading', { level: 3 })).toHaveText(['Now', 'Perihelion', 'Orbital elements']);
 		const [list, now, perihelion, elements] = await Promise.all([listOf(page), groupOf(page, 'Now'), groupOf(page, 'Perihelion'), groupOf(page, 'Orbital elements')].map(boxOf));
 		expect(now.left).toBeGreaterThan(list.right);
+		// the orbit is as wide as the groups, and with them as high as the list
+		const [orbit, name, details] = await Promise.all([groupOf(page, 'Orbit'), viewOf(page).getByRole('heading', { level: 2 }), viewOf(page).locator('.comet-details')].map(boxOf));
+		expect(orbit).toMatchObject({ left: now.left, top: list.top, right: elements.right });
+		expect(orbit.bottom - orbit.top).toBeGreaterThan(200);
+		expect(name.top).toBeGreaterThan(orbit.bottom);
+		expect(now.top).toBeGreaterThan(name.bottom);
+		expect(details.bottom - 4).toBeCloseTo(list.bottom, 3);
 		expect(perihelion.left).toBe(now.left);
 		expect(perihelion.top).toBeGreaterThan(now.bottom);
 		expect(elements.left).toBeGreaterThan(now.right);
@@ -66,21 +74,29 @@ for (const width of [1920, 1280, 1200]) {
 }
 
 for (const { width, place } of [{ width: 1199, place: 'beside' }, { width: 800, place: 'beside' }, { width: 720, place: 'beside' }, { width: 719, place: 'under' }, { width: 390, place: 'under' }]) {
-	test(`at ${width} px the details show in two tabs ${place} the list`, async ({ page }) => {
+	test(`at ${width} px the details and the orbit show in three tabs ${place} the list`, async ({ page }) => {
 		await resize(page, width);
 		await openHalley(page);
-		await expect(tabsOf(page)).toHaveText(['Ephemeris', 'Orbital elements']);
+		await expect(tabsOf(page)).toHaveText(['Ephemeris', 'Orbital elements', 'Orbit']);
 		const [list, now, perihelion] = await Promise.all([listOf(page), groupOf(page, 'Now'), groupOf(page, 'Perihelion')].map(boxOf));
 		if (place === 'beside') expect(now.left).toBeGreaterThan(list.right);
 		else expect(now.top).toBeGreaterThan(list.bottom);
 		expect(perihelion.top).toBeGreaterThan(now.bottom);
-		await expect(groupOf(page, 'Orbital elements')).toBeHidden();
-		// each tab has the period
+		for (const name of ['Orbital elements', 'Orbit']) await expect(groupOf(page, name)).toBeHidden();
+		// each of the two has the period
 		await expect(periods(page)).toHaveText(['75.470540years']);
 		await tabsOf(page).nth(1).click();
 		await expect(groupOf(page, 'Orbital elements')).toBeVisible();
 		await expect(groupOf(page, 'Now')).toBeHidden();
 		await expect(periods(page)).toHaveText(['75.470540years']);
+		await tabsOf(page).nth(2).click();
+		await expect(groupOf(page, 'Orbital elements')).toBeHidden();
+		const [tabs, orbit] = await Promise.all([viewOf(page).getByRole('tablist'), groupOf(page, 'Orbit')].map(boxOf));
+		expect(orbit).toMatchObject({ left: tabs.left, right: tabs.right });
+		expect(orbit.top).toBeGreaterThan(tabs.bottom);
+		// down to the list's end beside it, and nearly as high as wide under it, but for a low window
+		if (place === 'beside') expect(orbit.bottom).toBeCloseTo(list.bottom, 3);
+		else expect(orbit.bottom - orbit.top).toBeCloseTo(Math.min(width, 0.6 * 800) - 12, 3);
 	});
 }
 
@@ -94,12 +110,14 @@ test('no value of the details breaks into two lines, and nothing goes past the w
 		const tabs = await tabsOf(page).all();
 		for (const tab of tabs.length > 0 ? tabs : [null]) {
 			await tab?.click();
+			expect(await page.locator('#view').evaluate(view => view.scrollWidth - view.clientWidth), `${width} px`).toBe(0);
+			// the orbit has no values
+			if (await tab?.textContent() === 'Orbit') continue;
 			// the lines the number, the unit and the trend of each value take
 			const lines = await viewOf(page).locator('dd:visible').evaluateAll(values => values.map(value =>
 				new Set([...value.children].flatMap(part => [...part.getClientRects()].map(({ top }) => Math.round(top)))).size));
 			expect(lines.length, `${width} px`).toBeGreaterThan(11);
 			expect(new Set(lines), `${width} px`).toEqual(new Set([1]));
-			expect(await page.locator('#view').evaluate(view => view.scrollWidth - view.clientWidth), `${width} px`).toBe(0);
 		}
 	}
 });
@@ -149,23 +167,38 @@ test('a window made narrow closes a menu of the group its tab hides, and the foc
 	await expect(menu).toHaveCount(0);
 });
 
-test('a double click on the list switches nothing while the groups show together', async ({ page }) => {
-	await resize(page, 1280);
-	await openHalley(page);
-	await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).dblclick();
-	await expect(groupOf(page, 'Now')).toBeVisible();
-	await expect(groupOf(page, 'Orbital elements')).toBeVisible();
+test('a width crossed keeps the focus on the link over the orbit, or gives it to the tab selected where that hides the orbit', async ({ page }) => {
 	await resize(page, 800);
-	await expect(tabsOf(page).nth(0)).toHaveAttribute('aria-selected', 'true');
+	await openHalley(page);
+	await tabsOf(page).nth(2).click();
+	const link = groupOf(page, 'Orbit').getByRole('link', { name: 'Orbit viewer' });
+	await link.focus();
+	for (const width of [1280, 800]) {
+		await resize(page, width);
+		await expect(viewOf(page).getByRole('tablist')).toBeVisible({ visible: width < 1200 });
+		await expect(link).toBeFocused();
+	}
+	// it comes where it shows: after the tabs, or before JPL Info
+	await page.keyboard.press('Shift+Tab');
+	await expect(tabsOf(page).nth(2)).toBeFocused();
+	await tabsOf(page).nth(0).click();
+	await resize(page, 1280);
+	await expect(viewOf(page).getByRole('tablist')).toBeHidden();
+	await link.focus();
+	await page.keyboard.press('Tab');
+	await expect(viewOf(page).getByRole('link', { name: 'JPL Info' })).toBeFocused();
+	await link.focus();
+	await resize(page, 800);
+	await expect(tabsOf(page).nth(0)).toBeFocused();
 });
 
-test('in a low window the details scroll as one, beside the list, which stays', async ({ page }) => {
+test('in a low window the orbit and the details scroll as one, beside the list, which stays', async ({ page }) => {
 	await resize(page, 1280, 540);
 	await openHalley(page);
 	const last = viewOf(page).locator('dd[data-key="PerihMag"]');
 	await expect(last).not.toBeInViewport({ ratio: 1 });
 	/** where the list, and the parts of the details, are */
-	const tops = async () => (await Promise.all([listOf(page), viewOf(page).getByRole('heading', { level: 2 }), groupOf(page, 'Now'), groupOf(page, 'Orbital elements')].map(boxOf))).map(box => box.top);
+	const tops = async () => (await Promise.all([listOf(page), groupOf(page, 'Orbit'), viewOf(page).getByRole('heading', { level: 2 }), groupOf(page, 'Now'), groupOf(page, 'Orbital elements')].map(boxOf))).map(box => box.top);
 	const [list, ...details] = await tops();
 	await groupOf(page, 'Orbital elements').hover();
 	await page.mouse.wheel(0, 2000);
@@ -174,7 +207,7 @@ test('in a low window the details scroll as one, beside the list, which stays', 
 	expect(listAfter).toBe(list);
 	const [scrolled, ...others] = detailsAfter.map((top, i) => details[i] - top);
 	expect(scrolled).toBeGreaterThan(0);
-	expect(others).toEqual([scrolled, scrolled]);
+	expect(others).toEqual([scrolled, scrolled, scrolled]);
 });
 
 test('the import result browser keeps the tabs in a wide window', async ({ page }) => {
@@ -186,6 +219,7 @@ test('the import result browser keeps the tabs in a wide window', async ({ page 
 	await update.getByRole('button', { name: 'View' }).click();
 	const browser = page.getByRole('dialog', { name: /^Database/ });
 	await browser.getByLabel('Import result').selectOption({ label: 'All comets' });
+	await expect(browser.getByRole('tab')).toHaveText(['Ephemeris', 'Orbital elements']);
 	await expect(browser.getByRole('tab', { name: 'Ephemeris' })).toHaveAttribute('aria-selected', 'true');
 	await expect(browser.getByRole('region', { name: 'Orbital elements' })).toBeHidden();
 	await browser.getByRole('option', { name: '1P/Halley', exact: true }).dblclick();

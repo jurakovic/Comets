@@ -1,6 +1,6 @@
-// The Database view: the empty state, the list and its keys, the sort menu, Reset, Delete, an
-// import that keeps the selected comet, the details' name, tabs and live block; and another view
-// that shows while a menu, Delete's question or the live block's date editor is open.
+// The Database view: the empty state, the list and its keys, a double click on it, the sort menu,
+// Reset, Delete, an import that keeps the selected comet, the details' name, tabs and live block; and
+// another view that shows while a menu, Delete's question or the live block's date editor is open.
 import { readFileSync } from 'node:fs';
 import { expect, MODIFIERS, seed, takesKey, test } from './fixtures.js';
 
@@ -217,7 +217,7 @@ test.describe('with the sample collection', () => {
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[32]);
 	});
 
-	test('the Orbital elements tab, JPL Info, and a double click switching tabs', async ({ page }) => {
+	test('the Orbital elements tab, and JPL Info', async ({ page }) => {
 		await showTabs(page);
 		const halley = COMETS.find(c => c.full === '1P/Halley');
 		await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).click();
@@ -226,11 +226,24 @@ test.describe('with the sample collection', () => {
 		await expect(panel.locator('dd[data-key="T"]')).toHaveText('2061-08-01.5218');
 		await expect(panel.locator('dd[data-key="q"]')).toHaveText('0.570945AU');
 		await expect(viewOf(page).getByRole('link', { name: 'JPL Info' })).toHaveAttribute('href', `https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=${halley?.id}`);
-		await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).dblclick();
+		await viewOf(page).getByRole('tab', { name: 'Orbital elements' }).press('ArrowLeft');
 		await expect(viewOf(page).getByRole('tab', { name: 'Ephemeris' })).toHaveAttribute('aria-selected', 'true');
 		await expect(viewOf(page).getByRole('tabpanel').locator('dd[data-key="Tn"]')).toHaveText('01.08.2061. 12:31:23');
 		await viewOf(page).getByRole('tab', { name: 'Ephemeris' }).press('ArrowRight');
 		await expect(viewOf(page).getByRole('tab', { name: 'Orbital elements' })).toBeFocused();
+	});
+
+	test('a double click on the list opens the Orbit viewer, and Back goes to the comet clicked, its details as they were', async ({ page }) => {
+		await showTabs(page);
+		await viewOf(page).getByRole('tab', { name: 'Orbital elements' }).click();
+		await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).dblclick();
+		await expect(page).toHaveURL(/#\/orbit$/);
+		await expect(page.locator('[data-view="orbit"]')).toBeVisible();
+		await expect(viewOf(page)).toBeHidden();
+		await page.goBack();
+		await expect(viewOf(page)).toBeVisible();
+		await expect(selectedOf(page)).toHaveText('1P/Halley');
+		await expect(viewOf(page).getByRole('tab', { name: 'Orbital elements' })).toHaveAttribute('aria-selected', 'true');
 	});
 
 	test('the details tabs leave a key with a modifier to the browser, as Alt+← is Back', async ({ page }) => {

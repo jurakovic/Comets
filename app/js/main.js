@@ -59,7 +59,7 @@ const router = createRouter({
 	routes: ROUTES,
 	fallback: DEFAULT_ROUTE,
 	outlet: query('#view'),
-	context: { clock, geolocator: createGeolocator(), settings, database, selection, observations, jobs, update, commands, dialogs, notify, lastUpdate, leaveOverlay: () => router.leaveOverlay() }
+	context: { clock, geolocator: createGeolocator(), settings, database, selection, observations, jobs, update, commands, dialogs, notify, lastUpdate, openRoute: hash => router.open(hash), leaveOverlay: () => router.leaveOverlay() }
 });
 commands.register({
 	id: 'save',

@@ -1,5 +1,5 @@
 // The Database view (`FormDatabase`): the app-wide selection as a list, its sort, filters, Reset
-// and Delete, the selected comet's details, and an empty state that offers the download.
+// and Delete, the selected comet's details and orbit, and an empty state that offers the download.
 // INTERNALS.md, Views.
 import { databaseTitle } from '../../../core/comets/counts.js';
 import { indexAfterChange } from '../../../core/comets/selection.js';
@@ -8,6 +8,7 @@ import { createSortMenu } from '../../components/sort-menu.js';
 import { el } from '../../dom.js';
 import { createCometDetails } from './comet-details.js';
 import { createCometList } from './comet-list.js';
+import { createCometOrbit } from './comet-orbit.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
 /** @typedef {import('../../../services/selection.js').Selection} Selection */
@@ -16,6 +17,9 @@ import { createCometList } from './comet-list.js';
 /** the empty database's action, and the Update route it opens */
 const DOWNLOAD_ACTION = 'Download comet elements';
 const DOWNLOAD_ROUTE = '#/update?download';
+
+/** the Orbit viewer's route, which the link over the orbit and a double click on the list open */
+const VIEWER_ROUTE = '#/orbit';
 
 /** a window with room for the details' groups together, in place of their tabs */
 const TOGETHER = '(width >= 1200px)';
@@ -36,15 +40,15 @@ function deleteQuestion(comet) {
  * @param {import('../../shell/context.js').AppContext} context
  * @returns {import('../../shell/router.js').View}
  */
-export function createDatabaseView({ selection, database, settings, observations, dialogs, clock }) {
+export function createDatabaseView({ selection, database, settings, observations, dialogs, clock, openRoute }) {
 	const title = el('h1', { id: 'view-title-database' });
-	const details = createCometDetails({ value: observations.value, clock, observer: () => settings.settings.get().location });
+	const details = createCometDetails({ value: observations.value, clock, observer: () => settings.settings.get().location, orbit: createCometOrbit(VIEWER_ROUTE) });
 	// followed while the view is hidden too, when the window may change as well
 	const room = matchMedia(TOGETHER);
 	room.addEventListener('change', () => details.setTogether(room.matches));
 	details.setTogether(room.matches);
-	// a double click closes the filters, as on the desktop, and otherwise switches the details' tab
-	const list = createCometList({ label: 'Comets', onSelect: choose, onActivate: () => (filtersOpen ? showFilters(false, true) : details.switchTab()) });
+	// a double click closes the filters, as on the desktop, and otherwise opens the Orbit viewer
+	const list = createCometList({ label: 'Comets', onSelect: choose, onActivate: () => (filtersOpen ? showFilters(false, true) : openRoute(VIEWER_ROUTE)) });
 	const sortMenu = createSortMenu({ sort: () => selection.state.get().sort, onSort: sort => selection.sort(sort) });
 	const filters = createFiltersPanel({
 		filters: selection.state.get().filters,
