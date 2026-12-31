@@ -115,7 +115,7 @@ test.describe('with the sample collection', () => {
 		await optionsOf(page).nth(2).dblclick();
 		await expect(panelOf(page)).toBeHidden();
 		await expect(filtersButton(page)).toBeFocused();
-		// the double click closed the panel instead of switching the tab, where the details have tabs
+		// and does not open the Orbit viewer, as it does with the panel closed
 		await expect(viewOf(page).getByRole('region', { name: 'Now', exact: true })).toBeVisible();
 
 		// Esc after a click on an empty part of the view

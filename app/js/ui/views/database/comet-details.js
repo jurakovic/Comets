@@ -16,8 +16,8 @@ import { createLiveEphemeris } from './live-ephemeris.js';
  * @property {(comet: Comet | null) => void} show the comet's details; none for null
  * @property {(together: boolean) => void} setTogether every group at once, or the tabs, with the one
  *   selected before
- * @property {() => void} switchTab the other tab, as a double click on the list does; nothing while the
- *   groups show together
+ * @property {() => void} switchTab the other tab, as a double click on the import result browser's list
+ *   does; nothing while the groups show together
  * @property {() => void} start the owner is shown: the live clock ticks
  * @property {() => void} stop the owner is hidden or gone: the live clock stops, and its date editor or
  *   presets menu closes, if one is open

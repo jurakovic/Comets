@@ -149,16 +149,6 @@ test('a window made narrow closes a menu of the group its tab hides, and the foc
 	await expect(menu).toHaveCount(0);
 });
 
-test('a double click on the list switches nothing while the groups show together', async ({ page }) => {
-	await resize(page, 1280);
-	await openHalley(page);
-	await listOf(page).getByRole('option', { name: '1P/Halley', exact: true }).dblclick();
-	await expect(groupOf(page, 'Now')).toBeVisible();
-	await expect(groupOf(page, 'Orbital elements')).toBeVisible();
-	await resize(page, 800);
-	await expect(tabsOf(page).nth(0)).toHaveAttribute('aria-selected', 'true');
-});
-
 test('in a low window the details scroll as one, beside the list, which stays', async ({ page }) => {
 	await resize(page, 1280, 540);
 	await openHalley(page);
