@@ -12,7 +12,7 @@ import { ephemerisText } from '../../app/js/core/ephemeris/text.js';
 import { addMonths } from '../../app/js/core/time/calendar.js';
 import { jdToInstant } from '../../app/js/core/time/julian.js';
 import { createObservationsService } from '../../app/js/services/observations.js';
-import { nameOf, namesOf } from './database-page.js';
+import { addFilter, nameOf, namesOf } from './database-page.js';
 import { expect, holdDatabase, holdJobs, landDatabase, landJobs, seed, test } from './fixtures.js';
 
 const SAMPLE = readVectorText('import/sample.txt');
@@ -159,8 +159,7 @@ test('the form starts from the app-wide selection as it is when the view first o
 	await seed(page, { database: SAMPLE });
 	const database = page.locator('[data-view="database"]');
 	await expect(namesOf(page)).toHaveCount(34);
-	await database.getByRole('button', { name: 'Filters' }).click();
-	await database.getByRole('group', { name: 'Filter 3', exact: true }).getByRole('textbox', { name: 'Value' }).pressSequentially('1');
+	await addFilter(page, 'Perihelion distance', '1');
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText(/^Database \(\d+\/34 comets\)$/);
 	const selected = await namesOf(page).allTextContents();
 	expect(selected.length).toBeLessThan(34);

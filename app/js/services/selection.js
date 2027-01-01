@@ -1,7 +1,7 @@
 // The app-wide selection: the database through the user's filters, in the user's sort, followed
 // as the database and the location change.
 import { createStore, readonly } from '../lib/store.js';
-import { applyFilters, defaultFilters, validateFilters } from '../core/comets/filter.js';
+import { applyFilters, validateFilters } from '../core/comets/filter.js';
 import { DEFAULT_SORT, sortComets } from '../core/comets/sort.js';
 
 /** @typedef {import('../core/comets/comet.js').Comet} Comet */
@@ -11,7 +11,7 @@ import { DEFAULT_SORT, sortComets } from '../core/comets/sort.js';
 
 /**
  * @typedef {object} Selection
- * @property {ReadonlyArray<Filter>} filters the rows last applied
+ * @property {ReadonlyArray<Filter>} filters the filters last applied; none at first
  * @property {Readonly<Sort>} sort
  * @property {ReadonlyArray<Comet>} comets the selection, in its order
  * @property {number} total the database's size
@@ -21,10 +21,13 @@ import { DEFAULT_SORT, sortComets } from '../core/comets/sort.js';
  * @typedef {object} SelectionService
  * @property {import('../lib/store.js').ReadableStore<Readonly<Selection>>} state
  * @property {(filters: ReadonlyArray<Filter>) => import('../core/validation.js').Validation<ReadonlyArray<Filter>>} filter
- *   applies filter rows to the whole database; rows that do not validate leave the selection as it was
+ *   applies filters to the whole database; those that do not validate leave the selection as it was
  * @property {(sort: Readonly<Sort>) => void} sort re-sorts the selection as it is, so equal comets keep their order
- * @property {() => void} reset the default rows and sort over the whole database
+ * @property {() => void} reset the whole database, in the default sort
  */
+
+/** @type {ReadonlyArray<Filter>} */
+const NO_FILTERS = Object.freeze([]);
 
 /**
  * @param {object} deps
@@ -33,10 +36,9 @@ import { DEFAULT_SORT, sortComets } from '../core/comets/sort.js';
  * @param {(key: string) => boolean} deps.offers the Observations service's: what the location gives
  * @param {import('../lib/store.js').ReadableStore<Readonly<import('./settings.js').Settings>>} deps.settings for
  *   the location
- * @param {import('./ports.js').Clock} deps.clock the default rows' Perihelion date is the default start date
  * @returns {SelectionService}
  */
-export function createSelectionService({ database, value, offers, settings, clock }) {
+export function createSelectionService({ database, value, offers, settings }) {
 	/**
 	 * the database through filters, sorted
 	 * @param {ReadonlyArray<Filter>} filters
@@ -48,7 +50,7 @@ export function createSelectionService({ database, value, offers, settings, cloc
 		return Object.freeze({ filters, sort, comets: sortComets(applyFilters(comets, filters, value), sort, value), total: comets.length });
 	}
 
-	const state = createStore(select(defaultFilters(clock.now()), DEFAULT_SORT));
+	const state = createStore(select(NO_FILTERS, DEFAULT_SORT));
 
 	/**
 	 * how the selection follows each change of the database: an import (and the load, and Clear
@@ -58,9 +60,9 @@ export function createSelectionService({ database, value, offers, settings, cloc
 	 * @type {Readonly<Record<import('./database.js').DatabaseChange, (current: Readonly<Selection>) => Readonly<Selection>>>}
 	 */
 	const FOLLOW = Object.freeze({
-		load: current => select(defaultFilters(clock.now()), current.sort),
-		import: current => select(defaultFilters(clock.now()), current.sort),
-		clear: current => select(defaultFilters(clock.now()), current.sort),
+		load: current => select(NO_FILTERS, current.sort),
+		import: current => select(NO_FILTERS, current.sort),
+		clear: current => select(NO_FILTERS, current.sort),
 		delete(current) {
 			const { comets } = database.get();
 			const kept = new Set(comets);
@@ -90,7 +92,7 @@ export function createSelectionService({ database, value, offers, settings, cloc
 			state.update(current => Object.freeze({ ...current, sort: Object.freeze({ ...sort }), comets: sortComets(current.comets, sort, value) }));
 		},
 		reset() {
-			state.set(select(defaultFilters(clock.now()), DEFAULT_SORT));
+			state.set(select(NO_FILTERS, DEFAULT_SORT));
 		}
 	});
 }

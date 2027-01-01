@@ -3,7 +3,7 @@
 // view as it was, with a menu open, or with the focus over the orbit; a low window; and the import result
 // browser, whose details keep the tabs, without the orbit.
 import { readFileSync } from 'node:fs';
-import { nameOf, selectedOf, viewOf } from './database-page.js';
+import { addFilter, chipOf, nameOf, selectedOf, viewOf } from './database-page.js';
 import { expect, seed, test } from './fixtures.js';
 
 const SAMPLE = readFileSync(new URL('../vectors/data/import/sample.txt', import.meta.url), 'utf8');
@@ -139,16 +139,12 @@ test('a width crossed keeps the comet, the tab, the date and the filters', async
 	await tabsOf(page).nth(0).click();
 	await expect(dateOf(page)).toHaveText('01.08.2061. 12:31:23');
 
-	await viewOf(page).getByRole('button', { name: 'Filters' }).click();
-	const filters = viewOf(page).getByRole('form', { name: 'Filters' });
-	await filters.getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' }).fill('halley');
-	await resize(page, 1280);
-	await expect(filters).toBeVisible();
-	await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (1/34 comets)');
-	await expect(groupOf(page, 'Now')).toBeHidden();
-	await viewOf(page).getByRole('button', { name: 'Filters' }).click();
-	await expect(groupOf(page, 'Now')).toBeVisible();
-	await expect(groupOf(page, 'Orbital elements')).toBeVisible();
+	await addFilter(page, 'Full name', 'halley');
+	for (const width of [1280, 390]) {
+		await resize(page, width);
+		await expect(chipOf(page, 'Full name contains halley')).toBeVisible();
+		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (1/34 comets)');
+	}
 });
 
 test('a window made narrow closes a menu of the group its tab hides, and the focus goes to the tab selected', async ({ page }) => {

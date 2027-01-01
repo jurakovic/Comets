@@ -1,9 +1,10 @@
-/* The Database view: the comet table beside the details, stacked on narrow screens. Where the window has
+/* The Database view: the filters' chips over the comet table beside the details, stacked on narrow
+   screens. Where the window has
    room for it (TOGETHER in database-view.js), the details' groups show together, without the tabs, under
    the comet's orbit. And the comet list, which the import result browser and Find have. */
 .database-view {
 	display: grid;
-	grid-template-rows: auto minmax(0, 1fr);
+	grid-template-rows: auto auto minmax(0, 1fr);
 	gap: var(--space-3);
 	height: 100%;
 	min-height: 420px;
@@ -26,6 +27,120 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-2);
+}
+
+.filter-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+/* + Filter is on the chips' lines, after the last of them */
+.filter-chips__list {
+	display: contents;
+}
+
+.filter-chip {
+	display: flex;
+	min-width: 0;
+	max-width: 100%;
+	border: 1px solid var(--color-accent);
+	background: var(--color-surface);
+}
+
+.filter-chip__text,
+.filter-chip__remove,
+.filter-chips__add {
+	padding: var(--space-1) var(--space-2);
+	border: 0;
+	background: none;
+	color: var(--color-text);
+	cursor: pointer;
+}
+
+/* a long text is cut off, and shows whole in a tooltip */
+.filter-chip__text {
+	max-width: 48ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.filter-chip__remove {
+	color: var(--color-muted);
+}
+
+.filter-chip__remove:hover {
+	color: var(--color-text);
+}
+
+/* as high as a chip, which has a border */
+.filter-chips__add {
+	border: 1px solid transparent;
+	color: var(--color-accent);
+}
+
+.filter-chips__add:hover {
+	border-color: var(--color-accent);
+}
+
+.filter-chips__add:disabled {
+	border-color: transparent;
+	color: var(--color-muted);
+	cursor: default;
+}
+
+/* a popover in the top layer, placed at its chip by filter-editor.js */
+.filter-editor {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	padding: var(--space-3);
+	overflow: auto;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-bg);
+	color: var(--color-text);
+	box-shadow: var(--shadow);
+}
+
+/* the property over the compare and the value; the value is as wide as a date with its presets, so that the
+   editor stays as it is with every property */
+.filter-editor__form {
+	display: grid;
+	grid-template-columns: 22ch 28ch;
+	gap: var(--space-2);
+}
+
+.filter-editor .filter-fields__property {
+	grid-column: 1 / -1;
+}
+
+.filter-editor__value {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.filter-editor .filter-fields__value {
+	flex: 1;
+}
+
+/* without the gap before it */
+.filter-editor .filter-fields__unit:empty {
+	display: none;
+}
+
+/* laid out, but not to be seen: Enter needs it */
+.filter-editor__submit {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	border: 0;
+	opacity: 0;
+	pointer-events: none;
 }
 
 /* the list and the table give way to the details, so that no value breaks into two lines: Now and
@@ -378,6 +493,10 @@
 @media (width < 720px) {
 	.database-view {
 		height: auto;
+	}
+
+	.filter-editor__form {
+		grid-template-columns: 30ch;
 	}
 
 	.database-view__body,

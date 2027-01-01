@@ -9,7 +9,7 @@ import { zoomCamera } from '../../app/js/core/orbit/camera.js';
 import { dragCamera } from '../../app/js/core/orbit/navigation.js';
 import { oneCometFrame, openingCamera } from '../../app/js/core/orbit/one-comet.js';
 import { instantToJd } from '../../app/js/core/time/julian.js';
-import { nameOf, namesOf, viewOf } from './database-page.js';
+import { addFilter, nameOf, namesOf, viewOf } from './database-page.js';
 import { expect, seed, takesKey, test } from './fixtures.js';
 import { frameOver, keepTexts, SAMPLE_TEXT, viewOf as viewerOf } from './orbit-page.js';
 
@@ -238,7 +238,7 @@ test('of its canvas and the Orbit viewer\'s only the one shown draws, and it sho
 	await expect.poll(viewer).toBeGreaterThan(viewerAfter);
 });
 
-test('hidden in another tab or behind the filters it draws nothing, and without a comet it is not there', async ({ page }) => {
+test('hidden in another tab it draws nothing, and without a comet it is not there', async ({ page }) => {
 	await page.setViewportSize({ width: 800, height: 900 });
 	await openOrbit(page);
 	await expectPicture(page, HALLEY);
@@ -250,14 +250,8 @@ test('hidden in another tab or behind the filters it draws nothing, and without 
 	await tabOf(page, 'Orbit').click();
 	await expectPicture(page, ENCKE, { date: MINUTE + 60_000 });
 
-	const shown = await frames(page);
-	const filters = viewOf(page).getByRole('button', { name: 'Filters' });
-	await filters.click();
-	const name = viewOf(page).getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' });
-	await name.fill('no such comet');
+	await addFilter(page, 'Full name', 'no such comet');
 	await expect(namesOf(page)).toHaveCount(0);
-	expect(await frames(page)).toBe(shown);
-	await filters.click();
 	await expect(canvasOf(page)).toHaveCount(0);
 	await expect(orbitOf(page).getByRole('link')).toHaveCount(0);
 	await viewOf(page).getByRole('button', { name: 'Reset', exact: true }).click();

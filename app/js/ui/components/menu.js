@@ -3,6 +3,7 @@
 // date presets, the comet picker's quick select and the comet table's columns are menus. INTERNALS.md,
 // How the UI is written.
 import { el, modifierHeld } from '../dom.js';
+import { placeAt } from './popover-place.js';
 
 /**
  * an entry: an action, a choice marked when it is the current one (`checked`), a checkbox (`checkbox`),
@@ -18,9 +19,6 @@ import { el, modifierHeld } from '../dom.js';
  * @property {HTMLButtonElement} button
  * @property {() => void} close
  */
-
-/** room kept between the menu and the window's edges, in px */
-const EDGE = 8;
 
 let ids = 0;
 
@@ -85,22 +83,6 @@ export function createMenu({ label, name, entries, className = '' }) {
 		});
 	}
 
-	// below the button, or above it when it fits only there; on the roomier side, scrolling, when
-	// it fits on neither; within the window
-	function place() {
-		const anchor = button.getBoundingClientRect();
-		list.style.maxHeight = '';
-		const { width, height } = list.getBoundingClientRect();
-		const roomBelow = innerHeight - EDGE - anchor.bottom;
-		const roomAbove = anchor.top - EDGE;
-		const below = height <= roomBelow || roomBelow >= roomAbove;
-		const shown = Math.min(height, Math.max(0, below ? roomBelow : roomAbove));
-		list.style.maxHeight = `${shown}px`;
-		list.style.top = `${below ? anchor.bottom : anchor.top - shown}px`;
-		list.style.left = `${Math.max(EDGE, Math.min(anchor.left, innerWidth - EDGE - width))}px`;
-		list.style.visibility = '';
-	}
-
 	list.addEventListener('beforetoggle', event => {
 		if (/** @type {ToggleEvent} */ (event).newState !== 'open') return;
 		list.replaceChildren(...entries().map(build));
@@ -111,7 +93,8 @@ export function createMenu({ label, name, entries, className = '' }) {
 		const open = /** @type {ToggleEvent} */ (event).newState === 'open';
 		button.setAttribute('aria-expanded', String(open));
 		if (!open) return;
-		place();
+		placeAt(list, button);
+		list.style.visibility = '';
 		const all = items();
 		(all.find(item => item.matches('[role="menuitemradio"][aria-checked="true"]')) ?? all[0])?.focus();
 	});

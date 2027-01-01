@@ -1,67 +1,38 @@
-// The filters panel's rows (`FilterControl`, `FilterPanelManager`): what a row holds while it is
-// edited, how each edit changes it, and the filter rows it gives.
-import { defaultTimespan } from '../ephemeris/timespan.js';
-import { createFilter, filterNumber, MAX_FILTERS } from '../comets/filter.js';
-import { property } from '../comets/properties.js';
+// The filters panel's rows (`FilterControl`, `FilterPanelManager`): each a filter being edited
+// (filter-draft.js) with a checkbox, how each edit changes them, and the filter rows they give.
+import { createFilter, MAX_FILTERS } from '../comets/filter.js';
 import { trim } from '../format/parse.js';
-import { instantToJd, jdToInstant } from '../time/julian.js';
+import { draftOf, draftText, editDraft, newDraft } from './filter-draft.js';
 
 /** @typedef {import('../comets/filter.js').Filter} Filter */
-/** @typedef {import('../comets/properties.js').PropertyType} PropertyType */
 
-/**
- * a row as the panel edits it: the text field, the number field and the date picker each keep
- * their own value, as on the desktop, and the property's type says which one is shown and counts
- * @typedef {object} PanelRow
- * @property {string} property the property key
- * @property {boolean} checked
- * @property {string} compare the compare key
- * @property {string} text the text field's, for a string property
- * @property {string} number the number field's, for a number property
- * @property {number} date the date picker's, UTC milliseconds, for the Perihelion date
- */
+/** @typedef {import('./filter-draft.js').FilterDraft & { checked: boolean }} PanelRow */
 
-/**
- * an edit of one row: the property, the checkbox, the compare, or one editor's value
- * @typedef {{ property: string } | { checked: boolean } | { compare: string } | { text: string } | { number: string } | { date: number }} RowEdit
- */
+/** an edit of one row: of its filter, or the checkbox @typedef {import('./filter-draft.js').FilterEdit | { checked: boolean }} RowEdit */
 
 /** the property a row added by + starts with */
 export const NEW_ROW_PROPERTY = 'full';
 
 /**
- * a row of the property, unchecked, with its default compare, empty fields, and the default
- * start date in its date picker (`CommonManager.DefaultDateStart`)
+ * a row of the property, unchecked and empty
  * @param {string} key the property key
  * @param {number} now UTC milliseconds
  * @returns {Readonly<PanelRow>}
  */
 export function newRow(key, now) {
-	return Object.freeze({ property: key, checked: false, compare: property(key).compare, text: '', number: '', date: defaultTimespan(now).start });
+	return Object.freeze({ ...newDraft(key, now), checked: false });
 }
 
 /**
- * how a filter's text goes into a row's editor, and back
- * @type {Readonly<Record<PropertyType, { read: (row: Readonly<PanelRow>, text: string) => Readonly<PanelRow>, text: (row: Readonly<PanelRow>) => string }>>}
- */
-const EDITORS = Object.freeze({
-	string: { read: (row, text) => ({ ...row, text }), text: row => trim(row.text) },
-	number: { read: (row, number) => ({ ...row, number }), text: row => trim(row.number) },
-	// the date as its JD in text, as `FilterControl.CollectFilters` writes it
-	date: { read: (row, text) => ({ ...row, date: jdToInstant(filterNumber(text)) }), text: row => String(instantToJd(row.date)) }
-});
-
-/**
- * the rows that show filters, each value in the editor of its property's type
+ * the rows that show filters, each value in the editor of its property's type; without any, one row as
+ * + adds it
  * @param {ReadonlyArray<Filter>} filters
  * @param {number} now for the date pickers of rows that are not dates
  * @returns {ReadonlyArray<Readonly<PanelRow>>}
  */
 export function panelRows(filters, now) {
-	return Object.freeze(filters.map(filter => {
-		const row = { ...newRow(filter.property, now), checked: filter.checked, compare: filter.compare };
-		return Object.freeze(EDITORS[property(filter.property).type].read(row, filter.text));
-	}));
+	if (filters.length === 0) return addRow([], now);
+	return Object.freeze(filters.map(filter => Object.freeze({ ...draftOf(filter, now), checked: filter.checked })));
 }
 
 /**
@@ -70,9 +41,7 @@ export function panelRows(filters, now) {
  * @returns {ReadonlyArray<Filter>}
  */
 export function rowFilters(rows) {
-	return Object.freeze(rows.map(row => createFilter(row.property, {
-		checked: row.checked, compare: row.compare, text: EDITORS[property(row.property).type].text(row)
-	})));
+	return Object.freeze(rows.map(row => createFilter(row.property, { checked: row.checked, compare: row.compare, text: draftText(row) })));
 }
 
 /**
@@ -104,20 +73,26 @@ export function removeRow(rows, index) {
 	return Object.freeze(rows.filter((_, i) => i !== index));
 }
 
+/** @param {string} text */
+const isFilled = text => trim(text) !== '';
+
 /**
- * what each edit does to its row: a new property starts from its default compare and keeps the
- * editors' values and the checkbox; a value makes the row checked when it is not empty and
- * unchecked when it is; a date always makes it checked
- * @type {Readonly<Record<string, (row: Readonly<PanelRow>, value: never) => PanelRow>>}
+ * whether a value makes its row checked: when it is not empty, and a date always; an empty one unchecks it
+ * @type {Readonly<Record<string, (value: never) => boolean>>}
  */
-const EDITS = Object.freeze({
-	property: (row, /** @type {string} */ key) => ({ ...row, property: key, compare: property(key).compare }),
-	checked: (row, /** @type {boolean} */ checked) => ({ ...row, checked }),
-	compare: (row, /** @type {string} */ compare) => ({ ...row, compare }),
-	text: (row, /** @type {string} */ text) => ({ ...row, text, checked: trim(text) !== '' }),
-	number: (row, /** @type {string} */ number) => ({ ...row, number, checked: trim(number) !== '' }),
-	date: (row, /** @type {number} */ date) => ({ ...row, date, checked: true })
-});
+const CHECKS = Object.freeze({ text: isFilled, number: isFilled, date: () => true });
+
+/**
+ * a row with one edit made to it, which keeps the checkbox unless it is of a value
+ * @param {Readonly<PanelRow>} row
+ * @param {Readonly<RowEdit>} edit
+ * @returns {PanelRow}
+ */
+function edited(row, edit) {
+	if ('checked' in edit) return { ...row, checked: edit.checked };
+	const [[name, value]] = Object.entries(edit);
+	return { ...editDraft(row, edit), checked: CHECKS[name]?.(/** @type {never} */ (value)) ?? row.checked };
+}
 
 /**
  * the rows with one edit made to the row at index
@@ -127,8 +102,5 @@ const EDITS = Object.freeze({
  * @returns {ReadonlyArray<Readonly<PanelRow>>}
  */
 export function editRow(rows, index, edit) {
-	const [[name, value]] = Object.entries(edit);
-	const change = EDITS[name];
-	if (!change) throw new Error(`unknown filter row edit: ${name}`);
-	return Object.freeze(rows.map((row, i) => (i === index ? Object.freeze(change(row, /** @type {never} */ (value))) : row)));
+	return Object.freeze(rows.map((row, i) => (i === index ? Object.freeze(edited(row, edit)) : row)));
 }

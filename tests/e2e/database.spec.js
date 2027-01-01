@@ -2,7 +2,7 @@
 // Delete, an import that keeps the selected comet, the details' name, tabs and live block; and
 // another view that shows while a menu, Delete's question or the live block's date editor is open.
 import { readFileSync } from 'node:fs';
-import { nameOf, namesOf, selectedOf, sortBy, tableOf, viewOf } from './database-page.js';
+import { addFilter, chipOf, nameOf, namesOf, selectedOf, sortBy, tableOf, viewOf } from './database-page.js';
 import { expect, MODIFIERS, seed, SIZES, takesKey, test } from './fixtures.js';
 
 /** @param {string} path a file under tests/vectors/data */
@@ -186,18 +186,13 @@ test.describe('with the sample collection', () => {
 	test('Delete is disabled while a filter hides every comet, and enabled with a comet selected again', async ({ page }) => {
 		const deleteButton = viewOf(page).getByRole('button', { name: 'Delete' });
 		await expect(deleteButton).toBeEnabled();
-		await viewOf(page).getByRole('button', { name: 'Filters' }).click();
-		const value = viewOf(page).getByRole('form', { name: 'Filters' }).getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' });
-		await value.fill('no such comet');
+		await addFilter(page, 'Full name', 'no such comet');
 		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (0/34 comets)');
 		await expect(namesOf(page)).toHaveCount(0);
 		await expect(deleteButton).toBeDisabled();
 		// without a comet the details have no name either
-		await viewOf(page).getByRole('button', { name: 'Filters' }).click();
-		await expect(value).toBeHidden();
 		await expect(detailName(page)).toHaveCount(0);
-		await viewOf(page).getByRole('button', { name: 'Filters' }).click();
-		await value.fill('');
+		await chipOf(page, 'Full name contains no such comet').press('Delete');
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
 		await expect(deleteButton).toBeEnabled();
 	});

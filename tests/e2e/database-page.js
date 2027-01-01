@@ -1,5 +1,5 @@
 // The parts of the Database view its tests share: the view, its comet table with the names of its rows,
-// the comet selected, and its sort, by the headings or, on the phone, by the menu.
+// the comet selected, its sort, by the headings or, on the phone, by the menu, and its filters, a chip each.
 import { expect } from './fixtures.js';
 
 /** @param {import('@playwright/test').Page} page */
@@ -35,4 +35,33 @@ export async function sortBy(page, label) {
 	} else {
 		await tableOf(page).getByTitle(label).click();
 	}
+}
+
+/** + Filter @param {import('@playwright/test').Page} page */
+export const addButton = page => viewOf(page).getByRole('button', { name: '+ Filter' });
+
+/** the filters' chips, in their order @param {import('@playwright/test').Page} page */
+export const chipsOf = page => viewOf(page).getByRole('list', { name: 'Filters' }).getByRole('listitem');
+
+/** the button of a chip, which says what its filter does @param {import('@playwright/test').Page} page @param {string} text */
+export const chipOf = (page, text) => chipsOf(page).getByRole('button', { name: text, exact: true });
+
+/** the editor of a filter, at its chip @param {import('@playwright/test').Page} page */
+export const editorOf = page => viewOf(page).getByRole('dialog', { name: 'Filter', exact: true });
+
+/** the value's field in a filter's editor @param {import('@playwright/test').Page} page */
+export const valueOf = page => editorOf(page).getByRole('textbox', { name: 'Value' });
+
+/**
+ * adds a filter with the property's own compare, and closes its editor
+ * @param {import('@playwright/test').Page} page
+ * @param {string} label the property's
+ * @param {string} value a text or a number
+ */
+export async function addFilter(page, label, value) {
+	await addButton(page).click();
+	await editorOf(page).getByRole('combobox', { name: 'Property' }).selectOption(label);
+	await valueOf(page).fill(value);
+	await valueOf(page).press('Enter');
+	await expect(editorOf(page)).toBeHidden();
 }

@@ -18,6 +18,7 @@ import { createNumberField } from './number-field.js';
  * @property {() => Omit<import('../../core/input/date.js').PresetContext, 'value'>} presets now and
  *   the dates the presets offer, read as the presets menu opens
  * @property {AbortSignal} signal its abort closes the editor, as Cancel does
+ * @property {HTMLElement} [host] where it goes in the page; at its end by default
  */
 
 let ids = 0;
@@ -28,7 +29,7 @@ let ids = 0;
  * @returns {Promise<number | null>} the date OK keeps, or null for Cancel, Esc, a press outside and
  *   the signal
  */
-export function editDate({ value, local, presets, signal }) {
+export function editDate({ value, local, presets, signal, host }) {
 	return new Promise(resolve => {
 		const titleId = `date-editor-${++ids}`;
 		let selected = value;
@@ -135,7 +136,7 @@ export function editDate({ value, local, presets, signal }) {
 
 		show();
 		// Esc closes the dialog natively, or by the Esc command over a question, and a press outside does too
-		const close = openModal(dialog, { remember: 'date-editor', onClose: () => resolve(result) });
+		const close = openModal(dialog, { host, remember: 'date-editor', onClose: () => resolve(result) });
 		signal.addEventListener('abort', close);
 		ok.focus();
 	});

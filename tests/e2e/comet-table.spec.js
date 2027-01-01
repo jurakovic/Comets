@@ -333,7 +333,7 @@ test('a narrow window has no Columns menu, and the wide one its columns back', a
 	await expect.poll(() => headings(page)).toEqual(['Comet', 'Altitude', 'Perihelion', 'Sun']);
 });
 
-test('the keys are the table\'s, which names the row they are on; Enter opens it in the Orbit viewer, or closes the filters', async ({ page }) => {
+test('the keys are the table\'s, which names the row they are on; Enter opens it in the Orbit viewer', async ({ page }) => {
 	await open(page, 1280);
 	const table = tableOf(page);
 	await table.focus();
@@ -346,12 +346,6 @@ test('the keys are the table\'s, which names the row they are on; Enter opens it
 	}
 	expect(await takesKey(table, { key: 'ArrowRight' })).toBe(false);
 
-	await viewOf(page).getByRole('button', { name: 'Filters' }).click();
-	await table.focus();
-	await page.keyboard.press('Enter');
-	await expect(viewOf(page).getByRole('form', { name: 'Filters' })).toBeHidden();
-	await expect(viewOf(page)).toBeVisible();
-	await table.focus();
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(/#\/orbit$/);
 	await expect(page.locator('[data-view="orbit"]')).toBeVisible();

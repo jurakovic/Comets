@@ -103,7 +103,7 @@ test('a changed database: the list again from its own filters, in database order
 	assert.equal(relisted.sort, descending);
 	assert.ok(Object.isFrozen(relisted));
 	assert.deepEqual(pickerListOver(list, [], value).comets, []);
-	// the default rows check nothing: the whole database
+	// a row that is not checked filters nothing: the whole database
 	assert.equal(fullNames(pickerListOver({ ...list, filters: [createFilter('full')] }, [d, c, a], value).comets), 'acd');
 });
 
