@@ -122,6 +122,21 @@ test.describe('with the sample collection', () => {
 		await expect(chipsOf(page).locator('[aria-expanded="true"]')).toHaveText('Perihelion distance < 0.5 AU');
 	});
 
+	test('a click that comes without a press, as a screen reader makes one, moves the editor to its chip too', async ({ page }) => {
+		const click = (/** @type {import('@playwright/test').Locator} */ button) => button.evaluate(element => /** @type {HTMLElement} */ (element).click());
+		await addFilter(page, 'Eccentricity', '1');
+		await addButton(page).click();
+		await click(chipOf(page, 'Eccentricity < 1'));
+		await expect(propertyOf(page)).toHaveValue('e');
+		await expect(valueOf(page)).toHaveValue('1');
+		// the new filter, left without a value, is gone
+		expect(await textsOf(page)).toEqual(['Eccentricity < 1']);
+		await expect(chipsOf(page).locator('[aria-expanded="true"]')).toHaveText('Eccentricity < 1');
+		await click(chipOf(page, 'Eccentricity < 1'));
+		await expect(editorOf(page)).toBeHidden();
+		await expect(namesOf(page)).toHaveText(names(c => c.e < 1));
+	});
+
 	test('a number takes what its property allows; the property and the compare apply as they change', async ({ page }) => {
 		await addButton(page).click();
 		await propertyOf(page).selectOption('Perihelion distance');

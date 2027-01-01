@@ -100,8 +100,10 @@ export function createFilterChips({ now, timeZone, offers, onFilters }) {
 			// the editor is opened and closed here, not by the browser, for which the button is the editor's only
 			// while it is open, so that a press on it is no press outside
 			event.preventDefault();
-			if (editing?.chip === chip) editor.close();
-			else open(chip, draftOf(filters[chips.indexOf(chip)], now()));
+			const own = editing?.chip === chip;
+			// another chip's is open still when the click came without a press, as from a screen reader
+			editor.close();
+			if (!own) open(chip, draftOf(filters[chips.indexOf(chip)], now()));
 		});
 		// what its width cuts off shows whole in a tooltip
 		button.addEventListener('pointerenter', () => {
