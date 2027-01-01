@@ -1,14 +1,16 @@
-// The Database view (`FormDatabase`): the app-wide selection as a table, its columns, sort and filters,
-// Reset and Delete, the selected comet's details and orbit, and an empty state that offers the download.
-// INTERNALS.md, Views.
+// The Database view (`FormDatabase`): the app-wide selection as a table, its columns, sort and filters, the
+// search of it, Reset and Delete, the selected comet's details and orbit, and an empty state that offers the
+// download. INTERNALS.md, Views.
 import { DEFAULT_COLUMNS, fitColumns, headingSort, narrowColumns, wideColumns } from '../../../core/comets/columns.js';
 import { databaseTitle } from '../../../core/comets/counts.js';
-import { indexAfterChange } from '../../../core/comets/selection.js';
+import { matchingComets } from '../../../core/comets/find.js';
+import { selectedAfterChange } from '../../../core/comets/selection.js';
 import { createSortMenu } from '../../components/sort-menu.js';
 import { el } from '../../dom.js';
 import { createColumnsMenu } from './columns-menu.js';
 import { createCometDetails } from './comet-details.js';
 import { createCometOrbit } from './comet-orbit.js';
+import { createCometSearch } from './comet-search.js';
 import { createCometTable } from './comet-table.js';
 import { createFilterChips } from './filter-chips.js';
 
@@ -56,13 +58,18 @@ export function createDatabaseView({ selection, database, settings, observations
 	details.setTogether(room.matches);
 	const narrow = matchMedia(NARROW);
 	const chosenColumns = () => uiState.columns() ?? DEFAULT_COLUMNS;
+	const search = createCometSearch({ onSearch: searchAgain, onEnter: goToFound });
 	const table = createCometTable({
 		label: 'Comets',
 		value: observations.value,
 		columns: width => (narrow.matches ? fitColumns(narrowColumns(selection.state.get().sort), width, 2) : fitColumns(wideColumns(chosenColumns(), observations.offers), width)),
-		onSelect: choose,
+		onSelect(comet) {
+			searched = false;
+			choose(comet);
+		},
 		onActivate: () => openRoute(VIEWER_ROUTE),
-		onSort: column => selection.sort(headingSort(selection.state.get().sort, column))
+		onSort: column => selection.sort(headingSort(selection.state.get().sort, column)),
+		field: search.field
 	});
 	const sortMenu = createSortMenu({ sort: () => selection.state.get().sort, onSort: sort => selection.sort(sort), offers: observations.offers });
 	const columnsMenu = createColumnsMenu({
@@ -84,13 +91,17 @@ export function createDatabaseView({ selection, database, settings, observations
 	const element = el('section', { class: 'database-view', 'data-view': 'database', 'aria-labelledby': 'view-title-database' },
 		el('header', { class: 'database-view__header' },
 			title,
-			el('div', { class: 'database-view__tools' }, sortMenu.element, columnsMenu.element, resetButton, deleteButton)),
-		filters.element, empty, body);
+			el('div', { class: 'database-view__tools' }, columnsMenu.element, resetButton, deleteButton)),
+		el('div', { class: 'database-view__bar' }, search.element, sortMenu.element, filters.element), empty, body);
 
-	/** @type {Comet | null} the comet selected, kept while it is in the table */
+	/** @type {Comet | null} the comet selected, kept while it is in the selection, also where the search hides it */
 	let selected = null;
-	/** @type {number | null} the index Delete keeps, for the selection that follows it */
+	/** where the comet being deleted is, for the one selected after it @type {{ inTable: number, inAll: number } | null} */
 	let deletedAt = null;
+	/** whether the text was typed since a comet was last chosen, so that Enter chooses the first one it finds */
+	let searched = false;
+	/** what the search last found @type {{ comets: ReadonlyArray<Comet>, text: string, found: ReadonlyArray<Comet> }} */
+	let last = { comets: [], text: '', found: [] };
 
 	/** @param {Comet | null} comet */
 	function choose(comet) {
@@ -99,8 +110,46 @@ export function createDatabaseView({ selection, database, settings, observations
 		deleteButton.disabled = comet === null;
 	}
 
+	/** the comets in the table: of the selection, those the search finds; the same list while neither changes */
+	function found() {
+		const { comets } = selection.state.get();
+		const text = search.text();
+		if (text === '') return comets;
+		if (comets !== last.comets || text !== last.text) last = { comets, text, found: matchingComets(comets, text) };
+		return last.found;
+	}
+
+	/** the comets found, the one selected marked where it is among them */
+	function showFound() {
+		const comets = found();
+		table.show(comets, selected ? comets.indexOf(selected) : -1, selection.state.get().sort);
+	}
+
+	/** the text typed: the selection, the details and the other views stay as they are */
+	function searchAgain() {
+		searched = search.text() !== '';
+		showFound();
+	}
+
+	function clearSearch() {
+		search.clear();
+		searched = false;
+	}
+
+	/** Enter in the search: to the table, on the first comet found, or the one the keys have gone on to */
+	function goToFound() {
+		const [first] = found();
+		if (!first) return;
+		if (searched) {
+			searched = false;
+			choose(first);
+			showFound();
+		}
+		table.focus();
+	}
+
 	/** @param {Readonly<Selection>} state */
-	function render({ comets, total, filters: current, sort }) {
+	function render({ comets, total, filters: current }) {
 		filters.show(current);
 		// before the load the table is empty for want of the stored comets, which may be there
 		const { loaded } = database.state.get();
@@ -109,20 +158,23 @@ export function createDatabaseView({ selection, database, settings, observations
 		const emptyDatabase = loaded && total === 0;
 		empty.hidden = !emptyDatabase;
 		body.hidden = emptyDatabase;
-		// the load replaces the filters, so they wait for it, as an empty database has nothing to filter
-		filters.setDisabled(!loaded || total === 0);
-		const index = indexAfterChange(comets, deletedAt === null ? selected : null, deletedAt ?? 0);
+		// the load replaces the filters, so they wait for it, as an empty database has nothing to filter or find
+		const nothing = !loaded || total === 0;
+		filters.setDisabled(nothing);
+		search.setDisabled(nothing);
+		if (nothing) clearSearch();
+		selected = selectedAfterChange(comets, found(), deletedAt ? null : selected, deletedAt ?? { inTable: 0, inAll: 0 });
 		deletedAt = null;
-		table.show(comets, index, sort);
-		choose(table.selected());
+		showFound();
+		choose(selected);
 	}
 
 	async function remove() {
-		const comet = table.selected();
+		const comet = selected;
 		if (!comet) return;
 		if (settings.settings.get().showDeleteCometConfirmation && !await dialogs.confirm({ message: deleteQuestion(comet), owner: element })) return;
 		// the database changes at once, and the table with it, before the write
-		deletedAt = table.index();
+		deletedAt = { inTable: table.index(), inAll: selection.state.get().comets.indexOf(comet) };
 		const done = database.remove(comet);
 		deletedAt = null;
 		table.focus();
@@ -142,8 +194,18 @@ export function createDatabaseView({ selection, database, settings, observations
 
 	narrow.addEventListener('change', followWidth);
 	followWidth();
-	resetButton.addEventListener('click', () => selection.reset());
+	resetButton.addEventListener('click', () => {
+		clearSearch();
+		selection.reset();
+	});
 	deleteButton.addEventListener('click', () => { remove(); });
+
+	/** closes the menus and the filter editor */
+	function closeMenus() {
+		sortMenu.close();
+		columnsMenu.close();
+		filters.close();
+	}
 
 	/** @type {(() => void) | null} */
 	let unsubscribe = null;
@@ -158,14 +220,21 @@ export function createDatabaseView({ selection, database, settings, observations
 		hide() {
 			// a date editor or Delete's question open over the view would stay over the next one, where OK
 			// or Yes still acts, and a menu or the filter editor come back with the view
-			sortMenu.close();
-			columnsMenu.close();
-			filters.close();
+			closeMenus();
 			dialogs.dismiss(element);
+			// a search is for finding a comet, and the view comes back with all of them
+			if (search.text() !== '') {
+				clearSearch();
+				showFound();
+			}
 			table.stop();
 			details.stop();
 			unsubscribe?.();
 			unsubscribe = null;
+		},
+		find() {
+			closeMenus();
+			search.focus();
 		}
 	};
 }

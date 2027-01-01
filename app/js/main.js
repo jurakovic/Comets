@@ -16,6 +16,7 @@ import { createStartupService } from './services/startup.js';
 import { createUiStateService } from './services/ui-state.js';
 import { createUpdateService } from './services/update.js';
 import { rememberPlaces } from './ui/components/modal-place.js';
+import { topModal } from './ui/components/modal.js';
 import { query } from './ui/dom.js';
 import { createDialogs } from './ui/shell/dialogs.js';
 import { installErrorHandler } from './ui/shell/errors.js';
@@ -68,6 +69,14 @@ commands.register({
 	inTextFields: true,
 	enabled: () => Boolean(router.shown()?.save),
 	run: () => router.shown()?.save?.()
+});
+commands.register({
+	id: 'find',
+	label: 'Find a comet in the Database view',
+	keys: [{ key: '/' }],
+	// under a dialog there is nothing to go to
+	enabled: () => Boolean(router.shown()?.find) && topModal() === null,
+	run: () => router.shown()?.find?.()
 });
 commands.register({
 	id: 'close-dialog',

@@ -18,6 +18,7 @@ import { createStore, readonly } from '../../lib/store.js';
  *   clocks, animation and following the stores stop, and the view closes the dialogs and menus open
  *   over it that are not to stay open, since the router closes none
  * @property {() => void} [save] what Ctrl/⌘+S runs while the view is shown
+ * @property {() => void} [find] what / runs while the view is shown
  */
 
 /**
@@ -293,7 +294,7 @@ export function createRouter({ routes, fallback, outlet, context }) {
 	return Object.freeze({
 		/** the key of the route shown, or null while none is */
 		current: readonly(current),
-		/** the view shown, for Ctrl/⌘+S: a dialog route's over the others */
+		/** the view shown, for Ctrl/⌘+S and /: a dialog route's over the others */
 		shown: () => overlay ?? shown,
 		/** follows the hash from now on, and shows the route it names, a failure reported */
 		start() {

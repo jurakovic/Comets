@@ -70,6 +70,14 @@ export function matchesBinding(binding, press) {
 		&& press.altKey === Boolean(binding.alt);
 }
 
+/**
+ * a press by what it types alone, whatever its place: a digit's key that runs nothing as the digit is of
+ * the sign it types, as on the many keyboards that have the / over the 7
+ * @param {Readonly<KeyPress>} press
+ * @returns {KeyPress}
+ */
+const asTyped = ({ key, ctrlKey, metaKey, shiftKey, altKey, target }) => ({ key, code: '', ctrlKey, metaKey, shiftKey, altKey, target });
+
 /** key names as the Help shows them */
 const KEY_NAMES = Object.freeze(/** @type {Record<string, string>} */ ({ Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ' ': 'Space' }));
 
@@ -143,7 +151,8 @@ export function isTextField(target) {
  * @property {(command: Command) => () => void} register adds a command; returns its removal
  * @property {() => ReadonlyArray<Command>} list in registration order
  * @property {(press: Readonly<KeyPress>, after?: string) => Command | null} commandFor the enabled
- *   command a key press runs, on its own or in the chord `after` begins
+ *   command a key press runs, on its own or in the chord `after` begins; for a key of the digits' row
+ *   without one, the command of the sign it types
  * @property {(press: Readonly<KeyPress>) => boolean} beginsChord whether a key press is the first key of
  *   an enabled command's chord
  */
@@ -178,7 +187,9 @@ export function createCommandRegistry() {
 		},
 		list: () => Object.freeze([...commands.values()]),
 		commandFor(/** @type {Readonly<KeyPress>} */ press, /** @type {string | undefined} */ after) {
-			return find(press.target, binding => binding.after === after && matchesBinding(binding, press));
+			/** @param {Readonly<KeyPress>} press */
+			const commandOf = press => find(press.target, binding => binding.after === after && matchesBinding(binding, press));
+			return commandOf(press) ?? commandOf(asTyped(press));
 		},
 		beginsChord(/** @type {Readonly<KeyPress>} */ press) {
 			return find(press.target, ({ after }) => after !== undefined && matchesBinding({ key: after }, press)) !== null;

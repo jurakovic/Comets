@@ -119,7 +119,7 @@ test.describe('with the sample collection', () => {
 		await chipOf(page, 'Perihelion distance < 0.5 AU').click();
 		await expect(propertyOf(page)).toHaveValue('q');
 		await expect(valueOf(page)).toHaveValue('0.5');
-		await expect(viewOf(page).locator('[aria-expanded="true"]')).toHaveText('Perihelion distance < 0.5 AU');
+		await expect(chipsOf(page).locator('[aria-expanded="true"]')).toHaveText('Perihelion distance < 0.5 AU');
 	});
 
 	test('a number takes what its property allows; the property and the compare apply as they change', async ({ page }) => {

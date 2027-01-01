@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { indexAfterChange, QUICK_SELECTIONS, quickSelect, rebindSelection } from '../../../../app/js/core/comets/selection.js';
+import { QUICK_SELECTIONS, quickSelect, rebindSelection, selectedAfterChange } from '../../../../app/js/core/comets/selection.js';
 import { createComet } from '../../../../app/js/core/comets/comet.js';
 import { fieldValue } from '../../../../app/js/core/comets/properties.js';
 
@@ -61,15 +61,26 @@ test('otherwise the brightest', () => {
 	assert.equal(rebindSelection([], a, value, 0), null);
 });
 
-test('the index kept after the list changes', () => {
-	assert.equal(indexAfterChange([a, b, c], b, 0), 1, 'the selected comet, where it is now');
-	assert.equal(indexAfterChange([c, a], b, 0), 0, 'gone: the index given');
-	assert.equal(indexAfterChange([a, c], null, 1), 1, 'after Delete: the same index');
-	assert.equal(indexAfterChange([a, c], null, 2), 1, 'clamped to the list');
-	assert.equal(indexAfterChange([], a, 0), -1);
+test('the comet selected after a change is the one before, also where the search hides it', () => {
+	const first = { inTable: 0, inAll: 0 };
+	assert.equal(selectedAfterChange([a, b, c], [a, b, c], b, first), b);
+	assert.equal(selectedAfterChange([a, b, c], [c], b, first), b);
 	// an import replaces the records: the comet is found again by its full name
 	const [a2, b2, c2] = [comet('a', 3), comet('b', 1), comet('c', 1)];
 	assert.notEqual(c2, c);
-	assert.equal(indexAfterChange([a2, b2, c2], c, 0), 2);
-	assert.equal(indexAfterChange([a], null, -1), 0);
+	assert.equal(selectedAfterChange([a2, b2, c2], [a2], c, first), c2);
+});
+
+test('otherwise it is the one at the index in the table, or among all where the table has none', () => {
+	const first = { inTable: 0, inAll: 0 };
+	assert.equal(selectedAfterChange([c, a], [c, a], b, first), c, 'gone: the first');
+	assert.equal(selectedAfterChange([c, a], [a], b, first), a, 'the first the search finds');
+	assert.equal(selectedAfterChange([c, a], [], b, first), c);
+	assert.equal(selectedAfterChange([], [], a, first), null);
+	// after Delete: the same place, or the last
+	assert.equal(selectedAfterChange([a, c], [a, c], null, { inTable: 1, inAll: 1 }), c);
+	assert.equal(selectedAfterChange([a, c], [a, c], null, { inTable: 2, inAll: 2 }), c);
+	assert.equal(selectedAfterChange([a, b, c], [a, b], null, { inTable: 2, inAll: 3 }), b);
+	assert.equal(selectedAfterChange([a, b, c], [], null, { inTable: 0, inAll: 1 }), b);
+	assert.equal(selectedAfterChange([a, b, c], [a], null, { inTable: -1, inAll: 2 }), c, 'the search hid the one deleted');
 });

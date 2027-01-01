@@ -171,7 +171,8 @@ test('Help lists the app-wide keys, what the pointer and the keys do in the Orbi
 	const rows = heading => view.getByRole('table').filter({ has: page.getByRole('columnheader', { name: heading }) }).locator('tbody tr');
 	await expect(rows('Keys').first()).toHaveText(
 		/Ctrl\/⌘\+S\s*Save the current result: ephemeris text, graph image, orbit viewer image, or element file/);
-	await expect(rows('Keys').nth(1)).toHaveText(/Esc\s*Close the open dialog/);
+	await expect(rows('Keys').nth(1)).toHaveText(/\/\s*Find a comet in the Database view/);
+	await expect(rows('Keys').nth(2)).toHaveText(/Esc\s*Close the open dialog/);
 	await expect(rows('Mouse and touch')).toHaveText([
 		'Click or tap a cometSelect comet (multiple mode)',
 		'Click or tap where there is no cometClear selection (multiple mode)',

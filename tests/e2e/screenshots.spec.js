@@ -1,10 +1,11 @@
 // Every view in both themes, at desktop and phone size, over the sample collection seen from Zagreb with
 // the clock held at the vectors' instant; and the empty database, the Orbital elements and Orbit tabs,
-// where the details have tabs, the Columns menu, the filters' chips with one's editor, the Update preview,
-// the import result browser, the Ephemeris and Graph views' errors and a result, and the Orbit viewer with a
-// marked comet, the grid and the axes, and with Find. The Database view, with its tabs, its menu and its
-// filters, is in two more sizes. Then the Orbit viewer's canvas alone, which is the same in both themes, once
-// in each size, with each scene of orbit-scenes.js. Written to test-results/screenshots/.
+// where the details have tabs, the Columns menu, a search, the filters' chips with one's editor, the Update
+// preview, the import result browser, the Ephemeris and Graph views' errors and a result, and the Orbit
+// viewer with a marked comet, the grid and the axes, and with Find. The Database view, with its tabs, its
+// menu, its search and its filters, is in two more sizes. Then the Orbit viewer's canvas alone, which is the
+// same in both themes, once in each size, with each scene of orbit-scenes.js. Written to
+// test-results/screenshots/.
 import { readFileSync } from 'node:fs';
 import { addButton, addFilter, editorOf } from './database-page.js';
 import { expect, seed, SIZES, test, VIEWS } from './fixtures.js';
@@ -59,7 +60,7 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 		 */
 		const shot = (page, name) => page.screenshot({ path: `test-results/screenshots/${name}-${theme}-${size}.png` });
 
-		test(`the Database view's details, orbit and filters, ${theme}, ${size}`, async ({ page }) => {
+		test(`the Database view's details, orbit, search and filters, ${theme}, ${size}`, async ({ page }) => {
 			await prepare(page);
 			await seedSample(page);
 			const view = databaseOf(page);
@@ -80,6 +81,12 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 				await view.getByRole('img', { name: 'Orbit' }).scrollIntoViewIfNeeded();
 				await shot(page, 'database-orbit');
 			}
+			// the comets a search finds, without the one in the details
+			const search = view.getByRole('combobox', { name: 'Find a comet' });
+			await search.pressSequentially('atlas');
+			await search.scrollIntoViewIfNeeded();
+			await shot(page, 'database-search');
+			await search.press('Escape');
 			// a filter of each kind, the last one in its editor
 			await addFilter(page, 'Perihelion distance', '1');
 			await addFilter(page, 'Full name', 'c/');
