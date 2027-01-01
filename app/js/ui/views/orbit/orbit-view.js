@@ -2,9 +2,9 @@
 // over one state, which the toolbox's controls, the pointer on the canvas and the keys change
 // (core/orbit/viewer.js, core/orbit/simulation.js). INTERNALS.md, Views.
 import { jplUrl } from '../../../core/comets/details.js';
+import { cometsToFind } from '../../../core/comets/find.js';
 import { bodiesOver } from '../../../core/orbit/bodies.js';
 import { zoomCamera } from '../../../core/orbit/camera.js';
-import { cometsToFind } from '../../../core/orbit/find.js';
 import { IMAGE_ACTIONS, NOT_CAPTURED, orbitFileName } from '../../../core/orbit/image.js';
 import { dragCamera, moveCamera } from '../../../core/orbit/navigation.js';
 import { pickComet } from '../../../core/orbit/picking.js';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createFakeClock } from '../../../helpers/fakes.js';
 import { SAMPLE } from '../../../helpers/ephemeris.js';
 import { VECTOR_NOW } from '../../../helpers/vectors.js';
-import { cometsToFind, matchingComets } from '../../../../app/js/core/orbit/find.js';
+import { cometsToFind, matchingComets } from '../../../../app/js/core/comets/find.js';
 import { createObservationsService } from '../../../../app/js/services/observations.js';
 
 const { value } = createObservationsService({ clock: createFakeClock(VECTOR_NOW), observer: () => ({ latitude: 0, longitude: 0 }) });
