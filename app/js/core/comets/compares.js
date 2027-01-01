@@ -1,10 +1,11 @@
-// The compare operators of a filter row, by property type, in the compare menu's order.
+// The compare operators of a filter, by property type, in the compare menu's order.
 
 /**
  * `test` gets the lower-cased value and the filter's trimmed, lower-cased terms
  * @typedef {object} TextCompare
  * @property {string} key
  * @property {string} label
+ * @property {string} sign how a filter's text writes it (filter-text.js)
  * @property {(value: string, terms: ReadonlyArray<string>) => boolean} test
  */
 
@@ -13,6 +14,7 @@
  * @typedef {object} NumberCompare
  * @property {string} key
  * @property {string} label
+ * @property {string} sign how a filter's text writes it (filter-text.js)
  * @property {(value: number, filter: number, tolerance: number) => boolean} test
  */
 
@@ -22,15 +24,16 @@
  * @param {TextCompare['test']} test
  * @returns {TextCompare}
  */
-const text = (key, label, test) => Object.freeze({ key, label, test });
+const text = (key, label, test) => Object.freeze({ key, label, sign: label.toLowerCase(), test });
 
 /**
  * @param {string} key
- * @param {string} label
+ * @param {string} name
+ * @param {string} sign
  * @param {NumberCompare['test']} test
  * @returns {NumberCompare}
  */
-const number = (key, label, test) => Object.freeze({ key, label, test });
+const number = (key, name, sign, test) => Object.freeze({ key, label: `${name} (${sign})`, sign, test });
 
 export const TEXT_COMPARES = Object.freeze([
 	text('contains', 'Contains', (value, terms) => terms.some(t => value.includes(t))),
@@ -41,9 +44,9 @@ export const TEXT_COMPARES = Object.freeze([
 
 // "Greater" where the desktop spells "Greather"
 export const NUMBER_COMPARES = Object.freeze([
-	number('greaterThan', 'Greater than (>)', (value, filter) => value > filter),
-	number('lessThan', 'Less than (<)', (value, filter) => value < filter),
-	number('equals', 'Equals (=)', (value, filter, tolerance) => Math.abs(value - filter) <= tolerance)
+	number('greaterThan', 'Greater than', '>', (value, filter) => value > filter),
+	number('lessThan', 'Less than', '<', (value, filter) => value < filter),
+	number('equals', 'Equals', '=', (value, filter, tolerance) => Math.abs(value - filter) <= tolerance)
 ]);
 
 /** the compare menu of each property type */

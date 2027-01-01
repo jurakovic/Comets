@@ -1,8 +1,9 @@
 // The comets as a table: a grid with a row per comet, of which one is selected, and the columns its owner
-// gives for its width, whose headings sort. The arrow keys, Home, End and the page keys move the selection.
+// gives for its width, whose headings sort. The arrow keys, Home, End and the page keys move the selection,
+// the arrow and the page keys also in a text field over it.
 // What the cells say is core/comets/columns.js. INTERNALS.md, How the UI is written.
 import { listMove } from '../../../core/input/list.js';
-import { el } from '../../dom.js';
+import { el, modifierHeld } from '../../dom.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
 /** @typedef {import('../../../core/comets/columns.js').Column} Column */
@@ -14,10 +15,10 @@ import { el } from '../../dom.js';
  * @property {HTMLElement} element
  * @property {(comets: ReadonlyArray<Comet>, index: number, sort: Readonly<Sort>) => void} show a list in its
  *   sort, with the index to select (-1 for none); onSelect does not run. The same array and index keep the
- *   scroll. The values are read again, and so are the owner's columns
+ *   scroll, and a new list with none to select starts at the top. The values are read again, and so are the
+ *   owner's columns
  * @property {() => void} arrange reads the owner's columns again
  * @property {() => number} index the selected index, -1 for none
- * @property {() => Comet | null} selected
  * @property {() => void} focus
  * @property {() => void} start the owner is shown: the values are read again as they age
  * @property {() => void} stop the owner is hidden
@@ -50,16 +51,21 @@ let ids = 0;
  * @param {(comet: Comet, index: number) => void} options.onSelect after the user selects
  * @param {(comet: Comet) => void} options.onActivate a double click on a row, or Enter
  * @param {(column: Readonly<Column>) => void} options.onSort a click on a heading
+ * @param {HTMLInputElement} options.field a text field whose arrow and page keys move the selection too; Home
+ *   and End are the text's there
  * @returns {CometTable}
  */
-export function createCometTable({ label, value, columns, onSelect, onActivate, onSort }) {
+export function createCometTable({ label, value, columns, onSelect, onActivate, onSort, field }) {
 	const prefix = `comet-table-${++ids}`;
 	const headings = el('div', { class: 'comet-table__headings', role: 'row' });
 	const body = el('div', { role: 'rowgroup' });
-	const table = el('div', { class: 'comet-table__grid', role: 'grid', tabindex: '0', 'aria-label': label }, el('div', { class: 'comet-table__head', role: 'rowgroup' }, headings), body);
+	const table = el('div', { id: prefix, class: 'comet-table__grid', role: 'grid', tabindex: '0', 'aria-label': label }, el('div', { class: 'comet-table__head', role: 'rowgroup' }, headings), body);
 	const probe = el('span', { class: 'comet-table__probe', 'aria-hidden': 'true' });
 	probe.style.width = `${PROBE}ch`;
 	const element = el('div', { class: 'comet-table' }, table, probe);
+	for (const [name, value] of [['role', 'combobox'], ['aria-autocomplete', 'list'], ['aria-haspopup', 'grid'], ['aria-expanded', 'true'], ['aria-controls', prefix]]) {
+		field.setAttribute(name, value);
+	}
 
 	/** @type {ReadonlyArray<Comet>} */
 	let comets = [];
@@ -159,13 +165,12 @@ export function createCometTable({ label, value, columns, onSelect, onActivate, 
 		selectedIndex = index;
 		const comet = comets[index];
 		selectedRow = comet ? rowOf(comet).element : null;
-		if (selectedRow) {
-			selectedRow.setAttribute('aria-selected', 'true');
-			table.setAttribute('aria-activedescendant', selectedRow.id);
-			selectedRow.scrollIntoView({ block: 'nearest' });
-		} else {
-			table.removeAttribute('aria-activedescendant');
+		for (const focused of [table, field]) {
+			if (selectedRow) focused.setAttribute('aria-activedescendant', selectedRow.id);
+			else focused.removeAttribute('aria-activedescendant');
 		}
+		selectedRow?.setAttribute('aria-selected', 'true');
+		selectedRow?.scrollIntoView({ block: 'nearest' });
 	}
 
 	/** @param {number} index */
@@ -179,6 +184,20 @@ export function createCometTable({ label, value, columns, onSelect, onActivate, 
 	function pageSize() {
 		const room = element.clientHeight - headings.offsetHeight;
 		return Math.max(1, Math.floor(room / (selectedRow ?? /** @type {HTMLElement} */ (body.firstElementChild)).offsetHeight) - 1);
+	}
+
+	/**
+	 * moves the selection, if the key is one that does
+	 * @param {KeyboardEvent} event
+	 * @returns {boolean}
+	 */
+	function move(event) {
+		if (comets.length === 0) return false;
+		const next = listMove(event.key, { index: selectedIndex, count: comets.length, page: pageSize() });
+		if (next === null) return false;
+		event.preventDefault();
+		select(next);
+		return true;
 	}
 
 	/** @param {Event} event */
@@ -204,12 +223,15 @@ export function createCometTable({ label, value, columns, onSelect, onActivate, 
 	});
 	table.addEventListener('keydown', event => {
 		// a heading's keys are its own
-		if (event.target !== table || comets.length === 0 || event.altKey || event.ctrlKey || event.metaKey) return;
-		const next = listMove(event.key, { index: selectedIndex, count: comets.length, page: pageSize() });
-		if (next === null && event.key !== 'Enter') return;
+		if (event.target !== table || event.altKey || event.ctrlKey || event.metaKey) return;
+		if (move(event) || event.key !== 'Enter' || comets.length === 0) return;
 		event.preventDefault();
-		if (next !== null) select(next);
-		else if (selectedIndex >= 0) onActivate(comets[selectedIndex]);
+		// once: the field's Enter may be held still, which gave the table the focus
+		if (selectedIndex >= 0 && !event.repeat) onActivate(comets[selectedIndex]);
+	});
+	field.addEventListener('keydown', event => {
+		// with Shift they select text, and while a text is composed they are its own
+		if (!modifierHeld(event) && !event.isComposing && event.key !== 'Home' && event.key !== 'End') move(event);
 	});
 	new ResizeObserver(arrange).observe(element);
 
@@ -232,11 +254,11 @@ export function createCometTable({ label, value, columns, onSelect, onActivate, 
 				fragment.append(row.element);
 			});
 			body.replaceChildren(fragment);
+			if (index < 0) element.scrollTop = 0;
 			mark(index);
 		},
 		arrange,
 		index: () => selectedIndex,
-		selected: () => comets[selectedIndex] ?? null,
 		focus: () => table.focus({ preventScroll: true }),
 		start() {
 			timer ??= setInterval(() => {

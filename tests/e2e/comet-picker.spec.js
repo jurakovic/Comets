@@ -24,7 +24,7 @@ async function mountPicker(page) {
 	await page.evaluate(async sample => {
 		/** @param {string} path */
 		const load = path => import(new URL(`js/${path}`, location.href).href);
-		const [{ createCometPicker }, { createDatePicker }, { importElements }, { defaultFilters }, { DEFAULT_SORT }, { createObservationsService }] = await Promise.all([
+		const [{ createCometPicker }, { createDatePicker }, { importElements }, { createFilter }, { DEFAULT_SORT }, { createObservationsService }] = await Promise.all([
 			load('ui/components/comet-picker.js'), load('ui/components/date-picker.js'), load('core/formats/import.js'),
 			load('core/comets/filter.js'), load('core/comets/sort.js'), load('services/observations.js')
 		]);
@@ -37,7 +37,7 @@ async function mountPicker(page) {
 		probe.database = database;
 		const start = createDatePicker({ value: Date.UTC(2026, 9, 1), now: clock.now, timeZone: clock.timeZone, label: 'Start', onChange: () => {} });
 		probe.picker = createCometPicker({
-			list: { comets: database, filters: defaultFilters(clock.now()), sort: DEFAULT_SORT },
+			list: { comets: database, filters: ['full', 'q', 'CurrentMag'].map(key => createFilter(key)), sort: DEFAULT_SORT },
 			database: () => database,
 			value: observations.value,
 			now: clock.now,
@@ -162,7 +162,7 @@ test.describe('Filter', () => {
 		const dialog = dialogOf(page);
 		await expect(dialog.getByRole('heading', { name: 'Database (34 comets)' })).toBeVisible();
 		await expect(dialog.getByRole('form', { name: 'Filters' })).toBeVisible();
-		await typeInto(page, 4, '20');
+		await typeInto(page, 3, '20');
 		await expect(dialog.getByRole('heading')).toHaveText('Database (9/34 comets)');
 		await expect(combo.getByRole('option').first()).toHaveText('[ALL COMETS (9)]');
 		await expect(combo.getByRole('option').nth(1)).toHaveText('2P/Encke');
@@ -182,8 +182,8 @@ test.describe('Filter', () => {
 		// the next opening starts from the filters the picker keeps
 		await filter.click();
 		await expect(dialog.getByRole('heading')).toHaveText('Database (9/34 comets)');
-		await expect(rowOf(page, 4).getByRole('checkbox', { name: 'Active' })).toBeChecked();
-		await expect(rowOf(page, 4).getByRole('textbox', { name: 'Value' })).toHaveValue('20');
+		await expect(rowOf(page, 3).getByRole('checkbox', { name: 'Active' })).toBeChecked();
+		await expect(rowOf(page, 3).getByRole('textbox', { name: 'Value' })).toHaveValue('20');
 		await page.keyboard.press('Escape');
 		await expect(dialog).toHaveCount(0);
 		expect(await page.evaluate(() => /** @type {any} */ (window).picker.list().comets.length)).toBe(9);
@@ -215,10 +215,68 @@ test.describe('Filter', () => {
 		const picker = await mountPicker(page);
 		await picker.getByRole('button', { name: 'Filter' }).click();
 		await typeInto(page, 1, 'encke');
-		await rowOf(page, 3).getByRole('checkbox', { name: 'Active' }).check();
-		await expect(rowOf(page, 3).getByRole('alert')).toHaveText('Please enter value for "Perihelion distance"');
+		const value = rowOf(page, 2).getByRole('textbox', { name: 'Value' });
+		await rowOf(page, 2).getByRole('checkbox', { name: 'Active' }).check();
+		await expect(rowOf(page, 2).getByRole('alert')).toHaveText('Please enter value for "Perihelion distance"');
+		await expect(value).toHaveAttribute('aria-invalid', 'true');
+		await expect(rowOf(page, 1).getByRole('alert')).toBeHidden();
 		await expect(comboOf(picker).getByRole('option')).toHaveText(['[ALL COMETS (1)]', '2P/Encke']);
 		await expect(dialogOf(page).getByRole('heading')).toHaveText('Database (1/34 comets)');
+		// Apply and Enter go to its field, and a value takes the mark away
+		await dialogOf(page).getByRole('button', { name: 'Apply' }).click();
+		await expect(value).toBeFocused();
+		await rowOf(page, 1).getByRole('textbox', { name: 'Value' }).press('Enter');
+		await expect(value).toBeFocused();
+		await value.pressSequentially('1');
+		await expect(rowOf(page, 2).getByRole('alert')).toBeHidden();
+		await expect(value).not.toHaveAttribute('aria-invalid');
+		await expect(comboOf(picker).getByRole('option')).toHaveText(['[ALL COMETS (1)]', '2P/Encke']);
+	});
+
+	test('a row has the editor of its property; + adds rows up to ten, and a row removed applies', async ({ page }) => {
+		const picker = await mountPicker(page);
+		await picker.getByRole('button', { name: 'Filter' }).click();
+		const row = rowOf(page, 2);
+		await row.getByRole('combobox', { name: 'Property' }).selectOption('Perihelion date');
+		await expect(row.getByRole('combobox', { name: 'Compare' })).toHaveValue('greaterThan');
+		await expect(row.locator('.date-picker__button')).toHaveText('01.09.2026. 00:00:00');
+		await row.getByRole('button', { name: 'Date presets' }).click();
+		await page.getByRole('menu', { name: 'Date presets' }).getByRole('menuitem', { name: 'Today' }).click();
+		await expect(row.getByRole('checkbox', { name: 'Active' })).toBeChecked();
+		await expect(comboOf(picker).getByRole('option').first()).not.toHaveText('[ALL COMETS (34)]');
+		await row.getByRole('combobox', { name: 'Property' }).selectOption('Inclination');
+		await expect(row.locator('.filter-fields__unit')).toHaveText('°');
+
+		const add = dialogOf(page).getByRole('button', { name: 'Add filter' });
+		for (let n = 4; n <= 10; n++) {
+			await add.click();
+			await expect(rowOf(page, n).getByRole('combobox', { name: 'Property' })).toBeFocused();
+			await expect(rowOf(page, n).getByRole('combobox', { name: 'Property' })).toHaveValue('full');
+		}
+		await expect(add).toBeHidden();
+		await rowOf(page, 2).getByRole('button', { name: 'Remove filter' }).click();
+		await expect(dialogOf(page).getByRole('group', { name: /^Filter \d+$/ })).toHaveCount(9);
+		await expect(rowOf(page, 2).getByRole('button', { name: 'Remove filter' })).toBeFocused();
+		await expect(rowOf(page, 2).getByRole('combobox', { name: 'Property' })).toHaveValue('CurrentMag');
+		await expect(add).toBeVisible();
+		await expect(comboOf(picker).getByRole('option').first()).toHaveText('[ALL COMETS (34)]');
+		await typeInto(page, 9, 'halley');
+		await expect(comboOf(picker).getByRole('option')).toHaveText(['[ALL COMETS (1)]', '1P/Halley']);
+		await rowOf(page, 9).getByRole('button', { name: 'Remove filter' }).click();
+		await expect(comboOf(picker).getByRole('option').first()).toHaveText('[ALL COMETS (34)]');
+	});
+
+	test('over a list without filters it starts with a row to fill in', async ({ page }) => {
+		const picker = await mountPicker(page);
+		await page.evaluate(() => {
+			/** @type {any} */
+			const probe = window;
+			probe.picker.setList({ ...probe.picker.list(), filters: [] });
+		});
+		await picker.getByRole('button', { name: 'Filter' }).click();
+		await expect(dialogOf(page).getByRole('group', { name: /^Filter \d+$/ })).toHaveCount(1);
+		await typeInto(page, 1, 'encke');
+		await expect(comboOf(picker).getByRole('option')).toHaveText(['[ALL COMETS (1)]', '2P/Encke']);
 	});
 });
 

@@ -16,6 +16,7 @@ import { createStartupService } from './services/startup.js';
 import { createUiStateService } from './services/ui-state.js';
 import { createUpdateService } from './services/update.js';
 import { rememberPlaces } from './ui/components/modal-place.js';
+import { topModal } from './ui/components/modal.js';
 import { query } from './ui/dom.js';
 import { createDialogs } from './ui/shell/dialogs.js';
 import { installErrorHandler } from './ui/shell/errors.js';
@@ -46,7 +47,7 @@ const settings = createSettingsService({ store: webStore });
 const uiState = createUiStateService({ store: webStore });
 const database = createDatabaseService({ repository: createDatabaseRepository({ store: databaseStore, clock }), clock, settings });
 const observations = createObservationsService({ clock, observer: () => settings.settings.get().location });
-const selection = createSelectionService({ database: database.state, value: observations.value, offers: observations.offers, settings: settings.settings, clock });
+const selection = createSelectionService({ database: database.state, value: observations.value, offers: observations.offers, settings: settings.settings });
 const jobs = createJobsService({ runner });
 const startup = createStartupService({ settings, database, clock });
 const update = createUpdateService({ fetcher: createFetchTextFetcher(), reader: createBlobTextReader(), database, settings });
@@ -68,6 +69,14 @@ commands.register({
 	inTextFields: true,
 	enabled: () => Boolean(router.shown()?.save),
 	run: () => router.shown()?.save?.()
+});
+commands.register({
+	id: 'find',
+	label: 'Find a comet in the Database view',
+	keys: [{ key: '/' }],
+	// under a dialog there is nothing to go to
+	enabled: () => Boolean(router.shown()?.find) && topModal() === null,
+	run: () => router.shown()?.find?.()
 });
 commands.register({
 	id: 'close-dialog',

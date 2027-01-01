@@ -1,6 +1,7 @@
 /* The shared components: menus and the sort menu, buttons, number and text fields, the date picker
-   and its editor, a modal dialog's title, the filters panel, the comet picker, the Filter dialog, the
-   result tabs, the calculation tabs, the checkbox and the number with one, and the calculation form. */
+   and its editor, a modal dialog's title, a filter's fields, the filters panel, the comet picker, the
+   Filter dialog, the result tabs, the calculation tabs, the checkbox and the number with one, and the
+   calculation form. */
 .menu {
 	display: inline-block;
 }
@@ -240,6 +241,36 @@ a.button {
 	margin-top: var(--space-4);
 }
 
+/* a filter's fields, as wide as the filters panel's columns or the filter editor give them */
+.filter-fields__property,
+.filter-fields__compare {
+	width: 100%;
+	padding: var(--space-1) var(--space-2);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-bg);
+	color: var(--color-text);
+	font: inherit;
+}
+
+.filter-fields__value {
+	min-width: 0;
+}
+
+.filter-fields__text,
+.filter-fields__number {
+	width: 100%;
+}
+
+.filter-fields__text[aria-invalid="true"] {
+	border-color: var(--color-error);
+	background: var(--color-error-surface);
+}
+
+.filter-fields__unit {
+	color: var(--color-muted);
+}
+
 /* the filters panel: one grid row per filter, wrapping onto three lines on narrow screens */
 .filters-panel {
 	display: flex;
@@ -266,41 +297,11 @@ a.button {
 	gap: var(--space-1) var(--space-2);
 }
 
-.filters-panel__property,
-.filters-panel__compare {
-	width: 100%;
-	padding: var(--space-1) var(--space-2);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius);
-	background: var(--color-bg);
-	color: var(--color-text);
-	font: inherit;
-}
-
 .filters-panel__checked {
 	width: 16px;
 	height: 16px;
 	margin: 0;
 	accent-color: var(--color-accent);
-}
-
-.filters-panel__value {
-	min-width: 0;
-}
-
-.filters-panel__text,
-.filters-panel__number {
-	box-sizing: border-box;
-	width: 100%;
-}
-
-.filters-panel__text[aria-invalid="true"] {
-	border-color: var(--color-error);
-	background: var(--color-error-surface);
-}
-
-.filters-panel__unit {
-	color: var(--color-muted);
 }
 
 .filters-panel__remove,
@@ -335,19 +336,19 @@ a.button {
 		grid-area: checked;
 	}
 
-	.filters-panel__property {
+	.filters-panel .filter-fields__property {
 		grid-area: property;
 	}
 
-	.filters-panel__compare {
+	.filters-panel .filter-fields__compare {
 		grid-area: compare;
 	}
 
-	.filters-panel__value {
+	.filters-panel .filter-fields__value {
 		grid-area: value;
 	}
 
-	.filters-panel__unit {
+	.filters-panel .filter-fields__unit {
 		grid-area: unit;
 	}
 

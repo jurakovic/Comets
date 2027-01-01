@@ -81,19 +81,25 @@ export function rebindSelection(comets, previous, value, nowJd) {
 }
 
 /**
- * the index selected after the Database view's table changes: the comet selected before, while it is
- * in the table, as this record or, after an import replaced the record, by its full name; otherwise the
- * index given, clamped to the table's comets (Delete keeps the index, a new filter or sort starts at 0);
- * -1 for an empty table
+ * the comet at an index of a list, clamped to it
  * @param {ReadonlyArray<Comet>} comets
- * @param {Comet | null} selected
  * @param {number} index
- * @returns {number}
+ * @returns {Comet | undefined} none in an empty list
  */
-export function indexAfterChange(comets, selected, index) {
-	const kept = selected ? comets.indexOf(selected) : -1;
-	if (kept >= 0) return kept;
-	const named = selected ? comets.findIndex(comet => comet.full === selected.full) : -1;
-	if (named >= 0) return named;
-	return comets.length === 0 ? -1 : Math.min(Math.max(index, 0), comets.length - 1);
+const clampedAt = (comets, index) => comets[Math.min(Math.max(index, 0), comets.length - 1)];
+
+/**
+ * the comet selected in the Database view once its comets change: the one selected before, while the
+ * filters leave it, as this record or, after an import replaced the record, by its full name, also where
+ * the search hides it; otherwise the one in the table at the index given (Delete keeps the index, a new
+ * filter starts at 0), or, where the search finds none or hid the one deleted, among all of them
+ * @param {ReadonlyArray<Comet>} comets those the filters leave
+ * @param {ReadonlyArray<Comet>} found those of them in the table, which the search finds
+ * @param {Comet | null} selected null to take the one at the index
+ * @param {Readonly<{ inTable: number, inAll: number }>} index -1 in the table for a comet not in it
+ * @returns {Comet | null} null with no comet left
+ */
+export function selectedAfterChange(comets, found, selected, { inTable, inAll }) {
+	const kept = selected && (comets.find(comet => comet === selected) ?? comets.find(comet => comet.full === selected.full));
+	return kept ?? (inTable < 0 ? undefined : clampedAt(found, inTable)) ?? clampedAt(comets, inAll) ?? null;
 }

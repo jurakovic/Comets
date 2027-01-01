@@ -21,6 +21,7 @@ import { createLiveEphemeris } from './live-ephemeris.js';
  * @property {() => void} start the owner is shown: the live clock ticks
  * @property {() => void} stop the owner is hidden or gone: the live clock stops, and its date editor or
  *   presets menu closes, if one is open
+ * @property {() => void} close closes the live block's date editor or presets menu, if one is open
  */
 
 let ids = 0;
@@ -158,6 +159,7 @@ export function createCometDetails({ value, clock, observer, orbit }) {
 			if (!together) choose(active + 1);
 		},
 		start: live.start,
-		stop: live.stop
+		stop: live.stop,
+		close: live.close
 	});
 }

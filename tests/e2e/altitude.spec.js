@@ -1,7 +1,7 @@
 // The current altitude, a property that needs the user's location: offered to filter by and to sort by
 // once the location is set, in the Database view and in the lists of the other views, and gone with it.
 import { readFileSync } from 'node:fs';
-import { namesOf, viewOf } from './database-page.js';
+import { addButton, chipOf, chipsOf, editorOf, namesOf, valueOf, viewOf } from './database-page.js';
 import { expect, seed, test } from './fixtures.js';
 
 /** @param {string} path a file under tests/vectors/data */
@@ -15,10 +15,8 @@ const ZAGREB = JSON.parse(vector('ephemeris.json')).cases
 const LOCATION = { latitude: ZAGREB[0].observer.latitude, longitude: ZAGREB[0].observer.longitude };
 const RISEN = ZAGREB.filter(c => c.ephemeris.Alt > 0).map(c => c.comet).toSorted();
 
-/** the first row of the Database view's filters @param {import('@playwright/test').Page} page */
-const rowOf = page => viewOf(page).getByRole('group', { name: 'Filter 1', exact: true });
-/** @param {import('@playwright/test').Locator} row */
-const propertiesOf = row => row.getByRole('combobox', { name: 'Property' });
+/** the properties a filter's editor offers @param {import('@playwright/test').Locator} editor */
+const propertiesOf = editor => editor.getByRole('combobox', { name: 'Property' });
 
 /** types the location into the Settings view @param {import('@playwright/test').Page} page @param {{ latitude: number, longitude: number }} location */
 async function setLocation(page, { latitude, longitude }) {
@@ -37,24 +35,26 @@ test('the Database view offers it once the location is set, and filters by it; t
 	await page.clock.setFixedTime(VECTOR_NOW);
 	await seed(page, { database: SAMPLE });
 	await expect(namesOf(page)).toHaveCount(34);
-	await viewOf(page).getByRole('button', { name: 'Filters' }).click();
-	await expect(propertiesOf(rowOf(page)).getByRole('option')).toHaveCount(17);
-	await expect(propertiesOf(rowOf(page)).getByRole('option', { name: 'Current altitude' })).toHaveCount(0);
+	const properties = propertiesOf(editorOf(page));
+	await addButton(page).click();
+	await expect(properties.getByRole('option')).toHaveCount(17);
+	await expect(properties.getByRole('option', { name: 'Current altitude' })).toHaveCount(0);
 
 	await setLocation(page, LOCATION);
-	await expect(propertiesOf(rowOf(page)).getByRole('option')).toHaveCount(18);
-	await expect(propertiesOf(rowOf(page))).toHaveValue('full');
-	await propertiesOf(rowOf(page)).selectOption('Current altitude');
-	await expect(rowOf(page).getByRole('combobox', { name: 'Compare' })).toHaveValue('greaterThan');
-	await expect(rowOf(page).locator('.filters-panel__unit')).toHaveText('°');
-	await rowOf(page).getByRole('textbox', { name: 'Value' }).pressSequentially('0');
+	await addButton(page).click();
+	await expect(properties.getByRole('option')).toHaveCount(18);
+	await properties.selectOption('Current altitude');
+	await expect(editorOf(page).getByRole('combobox', { name: 'Compare' })).toHaveValue('greaterThan');
+	await valueOf(page).pressSequentially('0');
+	await expect(chipOf(page, 'Current altitude > 0°')).toBeVisible();
 	expect(RISEN.length).toBeGreaterThan(0);
 	await expect.poll(async () => (await namesOf(page).allTextContents()).toSorted()).toEqual(RISEN);
 
 	await setLocation(page, { latitude: 0, longitude: 0 });
 	await expect(namesOf(page)).toHaveCount(34);
-	await expect(viewOf(page).getByRole('group', { name: /^Filter \d+$/ })).toHaveCount(3);
-	await expect(propertiesOf(rowOf(page)).getByRole('option')).toHaveCount(17);
+	await expect(chipsOf(page)).toHaveCount(0);
+	await addButton(page).click();
+	await expect(properties.getByRole('option')).toHaveCount(17);
 });
 
 test('the comet lists of the Ephemeris view and the Orbit viewer offer it with a location, and not without', async ({ page }) => {

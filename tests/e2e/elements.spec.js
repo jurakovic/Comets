@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { readVector, readVectorText, toLf, VECTOR_NOW } from '../helpers/vectors.js';
 import { formatByKey } from '../../app/js/core/formats/registry.js';
-import { namesOf as databaseNames, sortBy, viewOf as databaseOf } from './database-page.js';
+import { addFilter, namesOf as databaseNames, sortBy, viewOf as databaseOf } from './database-page.js';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 
 /** @type {{ exports: Array<{ type: string, typeName: string, file: string }> }} */
@@ -105,8 +105,7 @@ test('the text follows the selection: its filters and sort, a deletion, and an i
 
 	// a filter and another sort: the comets left, in that order
 	await go(page, 'database');
-	await database.getByRole('button', { name: 'Filters' }).click();
-	await database.getByRole('group', { name: 'Filter 3', exact: true }).getByRole('textbox', { name: 'Value' }).pressSequentially('1');
+	await addFilter(page, 'Perihelion distance', '1');
 	await sortBy(page, 'Current magnitude');
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText(/^Database \(\d+\/34 comets\)$/);
 	const filtered = await options.allTextContents();
@@ -181,8 +180,7 @@ test('without a comet in the selection there is nothing to save or copy', async 
 	const save = view.getByRole('button', { name: 'Save' });
 	const copy = view.getByRole('button', { name: 'Copy' });
 	await go(page, 'database');
-	await database.getByRole('button', { name: 'Filters' }).click();
-	await database.getByRole('group', { name: 'Filter 1', exact: true }).getByRole('textbox', { name: 'Value' }).pressSequentially('no such comet');
+	await addFilter(page, 'Full name', 'no such comet');
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText('Database (0/34 comets)');
 	await go(page, 'elements');
 	await expect(textOf(view)).toBeEmpty();

@@ -1,8 +1,8 @@
-// Find comet in the orbit viewer (`FormFind`): its comets by designation, and those whose full name
-// has what is typed in it.
-import { DEFAULT_SORT, sortComets } from '../comets/sort.js';
+// Finding a comet by its name (`FormFind`): the comets whose full name has what is typed in it, and the
+// order the orbit viewer's Find lists its comets in.
+import { DEFAULT_SORT, sortComets } from './sort.js';
 
-/** @typedef {import('../comets/comet.js').Comet} Comet */
+/** @typedef {import('./comet.js').Comet} Comet */
 
 /** what is left out of the names and of what is typed: all but letters and digits (`char.IsLetterOrDigit`) */
 const LEFT_OUT = /[^\p{L}\p{Nd}]/gu;
@@ -13,7 +13,7 @@ const normalized = text => text.toLowerCase().replace(LEFT_OUT, '');
 /**
  * the viewer's comets in the order Find lists them, by designation whatever the viewer's own sort
  * @param {ReadonlyArray<Comet>} comets
- * @param {import('../comets/properties.js').ValueAccessor} value
+ * @param {import('./properties.js').ValueAccessor} value
  * @returns {ReadonlyArray<Comet>}
  */
 export function cometsToFind(comets, value) {

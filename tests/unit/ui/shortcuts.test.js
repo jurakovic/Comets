@@ -96,6 +96,20 @@ test('the registry finds the enabled command a key press runs, skipping view com
 	assert.deepEqual(ran, []);
 });
 
+test('a digit\'s key runs the command of the digit, and where there is none that of the sign it types', () => {
+	const registry = createCommandRegistry();
+	registry.register({ id: 'find', label: 'Find', keys: [{ key: '/' }], enabled: () => true, run: () => {} });
+	const slash = press('/', { code: 'Digit7', shift: true });
+	assert.equal(registry.commandFor(slash)?.id, 'find');
+	assert.equal(registry.commandFor(press('/', { code: 'Slash' }))?.id, 'find');
+	assert.equal(registry.commandFor(press('7', { code: 'Digit7' })), null);
+	assert.equal(registry.commandFor(press('/', { code: 'Digit7', shift: true, ctrl: true })), null);
+	assert.equal(registry.commandFor(press('/', { code: 'Digit7', shift: true, target: { tagName: 'INPUT', type: 'text' } })), null);
+	registry.register({ id: 'label', label: 'Label', keys: [{ key: '7', shift: true }], enabled: () => true, run: () => {} });
+	assert.equal(registry.commandFor(slash)?.id, 'label');
+	assert.equal(registry.commandFor(press('/', { code: 'Slash' }))?.id, 'find');
+});
+
 test('an id is registered once, and a registered command is frozen', () => {
 	const registry = createCommandRegistry();
 	registry.register({ id: 'save', label: 'Save', keys: [SAVE], enabled: () => true, run: () => {} });

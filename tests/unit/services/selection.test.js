@@ -4,7 +4,7 @@ import { createFakeClock } from '../../helpers/fakes.js';
 import { readVector, readVectorText, VECTOR_NOW } from '../../helpers/vectors.js';
 import { createStore } from '../../../app/js/lib/store.js';
 import { COMPARES_BY_TYPE } from '../../../app/js/core/comets/compares.js';
-import { createFilter, defaultFilters } from '../../../app/js/core/comets/filter.js';
+import { createFilter } from '../../../app/js/core/comets/filter.js';
 import { property } from '../../../app/js/core/comets/properties.js';
 import { DEFAULT_SORT, sortComets } from '../../../app/js/core/comets/sort.js';
 import { importElements } from '../../../app/js/core/formats/import.js';
@@ -22,12 +22,11 @@ const names = (/** @type {ReadonlyArray<{ full: string }>} */ comets) => comets.
 
 /** a selection over a database store the test changes */
 function setup(/** @type {ReadonlyArray<any>} */ comets = []) {
-	const clock = createFakeClock(VECTOR_NOW);
 	const database = createStore(/** @type {Readonly<DatabaseState>} */ ({ comets, change: 'load', loaded: true }));
 	const settings = createStore(DEFAULT_SETTINGS);
-	const { value, offers } = createObservationsService({ clock, observer: () => settings.get().location });
-	const selection = createSelectionService({ database, value, offers, settings, clock });
-	return { clock, database, settings, selection };
+	const { value, offers } = createObservationsService({ clock: createFakeClock(VECTOR_NOW), observer: () => settings.get().location });
+	const selection = createSelectionService({ database, value, offers, settings });
+	return { database, settings, selection };
 }
 
 /** a vector's filter row, its compare given by its index in the desktop's menu */
@@ -35,10 +34,10 @@ function fromVector(/** @type {any} */ row) {
 	return createFilter(row.property, { checked: row.checked, text: row.text, compare: COMPARES_BY_TYPE[property(row.property).type][row.compare].key });
 }
 
-test('it starts with the default rows and sort over the database', () => {
+test('it starts without filters, in the default sort, over the database', () => {
 	const { selection } = setup(sample);
 	const state = selection.state.get();
-	assert.deepEqual(state.filters, defaultFilters(VECTOR_NOW));
+	assert.deepEqual(state.filters, []);
 	assert.deepEqual(state.sort, DEFAULT_SORT);
 	assert.deepEqual(names(state.comets), names(sample));
 	assert.notEqual(state.comets, sample, 'its own list');
@@ -118,18 +117,18 @@ test('an import clears the filters and applies the current sort to the new datab
 	const merged = importElements(sample, 'MPC', readVectorText('import/merge-new.txt')).comets;
 	database.set({ comets: merged, change: 'import', loaded: true });
 	const state = selection.state.get();
-	assert.deepEqual(state.filters, defaultFilters(VECTOR_NOW));
+	assert.deepEqual(state.filters, []);
 	assert.deepEqual(state.sort, { property: 'q', ascending: false });
 	assert.deepEqual(names(state.comets), names(sortComets(merged, { property: 'q', ascending: false }, observations.value)));
 	assert.equal(state.total, 35);
 });
 
-test('the load and Clear all data start the filters afresh too', () => {
+test('the load and Clear all data clear the filters too', () => {
 	const { database, selection } = setup(sample);
 	selection.filter([createFilter('name', { checked: true, text: 'Halley' })]);
 	database.set({ comets: [], change: 'clear', loaded: true });
 	assert.deepEqual(selection.state.get().comets, []);
-	assert.deepEqual(selection.state.get().filters, defaultFilters(VECTOR_NOW));
+	assert.deepEqual(selection.state.get().filters, []);
 	selection.filter([createFilter('name', { checked: true, text: 'Halley' })]);
 	database.set({ comets: sample, change: 'load', loaded: true });
 	assert.equal(selection.state.get().comets.length, 34);
@@ -159,14 +158,13 @@ test('a deletion of a comet the filters hide changes only the total', () => {
 	assert.equal(selection.state.get().total, 33);
 });
 
-test('Reset: the default rows and sort over the whole database', () => {
-	const { selection, clock } = setup(sample);
+test('Reset: the whole database without filters, in the default sort', () => {
+	const { selection } = setup(sample);
 	selection.filter([createFilter('name', { checked: true, text: 'Halley' })]);
 	selection.sort({ property: 'q', ascending: false });
-	clock.advance(60 * 86_400_000);
 	selection.reset();
 	const state = selection.state.get();
-	assert.deepEqual(state.filters, defaultFilters(VECTOR_NOW + 60 * 86_400_000), 'the default date of now');
+	assert.deepEqual(state.filters, []);
 	assert.deepEqual(state.sort, DEFAULT_SORT);
 	assert.deepEqual(names(state.comets), names(sample));
 });

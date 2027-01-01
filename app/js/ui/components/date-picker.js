@@ -39,9 +39,11 @@ function localIn(timeZone) {
  * @param {number | null} [options.defaultDate] the Default preset; none without one
  * @param {number | null} [options.perihelionDate] the Perihelion Date preset; none without one
  * @param {string} [options.label] names the picker, as the field it is for
+ * @param {HTMLElement} [options.host] the popover the picker is in, which the editor then goes into: the
+ *   browser closes a popover as a dialog opens anywhere else
  * @returns {DatePicker}
  */
-export function createDatePicker({ value, now, timeZone, onChange, defaultDate = null, perihelionDate = null, label }) {
+export function createDatePicker({ value, now, timeZone, onChange, defaultDate = null, perihelionDate = null, label, host }) {
 	let current = value;
 	let perihelion = perihelionDate;
 	const button = el('button', { type: 'button', class: 'date-picker__button', 'aria-haspopup': 'dialog' });
@@ -71,7 +73,7 @@ export function createDatePicker({ value, now, timeZone, onChange, defaultDate =
 
 	async function edit() {
 		editing = new AbortController();
-		const result = await editDate({ value: current, local: localIn(timeZone()), presets: context, signal: editing.signal });
+		const result = await editDate({ value: current, local: localIn(timeZone()), presets: context, signal: editing.signal, host });
 		editing = null;
 		if (result !== null) pick(result);
 	}
