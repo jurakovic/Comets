@@ -200,11 +200,12 @@ export function createDatabaseView({ selection, database, settings, observations
 	});
 	deleteButton.addEventListener('click', () => { remove(); });
 
-	/** closes the menus and the filter editor */
+	/** closes the menus, the live block's date presets among them, and the filter editor */
 	function closeMenus() {
 		sortMenu.close();
 		columnsMenu.close();
 		filters.close();
+		details.close();
 	}
 
 	/** @type {(() => void) | null} */

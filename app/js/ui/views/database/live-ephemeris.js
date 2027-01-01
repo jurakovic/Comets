@@ -20,7 +20,9 @@ import { createDetailGroup } from './detail-group.js';
  *   starts
  * @property {() => void} start the owner is shown: ticking resumes; nothing while it is started
  * @property {() => void} stop the owner is hidden or gone: ticking stops, nothing is left listening,
- *   and the date editor, whose date is dropped, or the presets menu closes, if one is open
+ *   and what is open closes, as by close
+ * @property {() => void} close closes the date editor, whose date is dropped, or the presets menu, if one
+ *   is open; the ticking goes on
  */
 
 /**
@@ -139,6 +141,7 @@ export function createLiveEphemeris({ clock, observer, onInstant }) {
 			started = false;
 			document.removeEventListener('visibilitychange', onVisibility);
 			keepTicking();
-		}
+		},
+		close: picker.close
 	});
 }

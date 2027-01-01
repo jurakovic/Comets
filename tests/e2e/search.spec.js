@@ -174,6 +174,16 @@ test.describe('with the sample collection', () => {
 		await page.keyboard.press('/');
 		await expect(editorOf(page)).toBeHidden();
 		await expect(search).toBeFocused();
+		// the date presets in the details are a menu too; the clock beside them goes on
+		const live = viewOf(page).locator('.live-ephemeris');
+		await live.getByRole('button', { name: 'Date presets' }).click();
+		const presets = page.getByRole('menu', { name: 'Date presets' });
+		await expect(presets.getByRole('menuitem', { name: 'Today' })).toBeVisible();
+		await page.keyboard.press('/');
+		await expect(presets).toBeHidden();
+		await expect(search).toBeFocused();
+		const date = live.locator('.date-picker__button');
+		await expect(date).not.toHaveText(String(await date.textContent()));
 
 		// under a dialog, or in a view without a search, the key is the browser's
 		await viewOf(page).getByRole('button', { name: 'Delete' }).click();
