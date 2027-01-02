@@ -82,15 +82,25 @@ test.describe('with the sample collection', () => {
 		expect(byMagnitude.filter(full => PERIODIC.includes(full))).not.toEqual(PERIODIC);
 		await expect(namesOf(page)).toHaveText(byMagnitude.filter(full => PERIODIC.includes(full)));
 		await searchOf(page).fill('atlas');
-		// a filter that hides the comet chosen leaves it, and Enter goes on to the first one in the table
+		// a filter that hides the comet chosen leaves it, and Enter goes on to the first one still found
 		await nameOf(page, ATLAS[0]).click();
 		await addFilter(page, 'Full name', ATLAS[1].slice(0, 9));
 		await expect(namesOf(page)).toHaveText([ATLAS[1]]);
 		await expect(selectedOf(page)).toHaveCount(0);
 		await expect(detailsOf(page)).toHaveText(ATLAS[0]);
-		await searchOf(page).fill('ATLAS');
 		await searchOf(page).press('Enter');
+		await expect(tableOf(page)).toBeFocused();
 		await expect(selectedOf(page)).toHaveText(ATLAS[1]);
+		await expect(detailsOf(page)).toHaveText(ATLAS[1]);
+		// with nothing typed it only goes to the table
+		await searchOf(page).fill('');
+		await viewOf(page).getByRole('button', { name: /^Remove filter/ }).click();
+		await addFilter(page, 'Full name', 'encke');
+		await expect(namesOf(page)).toHaveText(['2P/Encke']);
+		await searchOf(page).press('Enter');
+		await expect(tableOf(page)).toBeFocused();
+		await expect(selectedOf(page)).toHaveCount(0);
+		await expect(detailsOf(page)).toHaveText(ATLAS[1]);
 	});
 
 	test('the arrow and the page keys in it move the selection; Enter goes to the table, on the first comet found or the one they have gone on to', async ({ page }) => {

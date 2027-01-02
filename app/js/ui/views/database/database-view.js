@@ -135,11 +135,12 @@ export function createDatabaseView({ selection, database, chosenComet, settings,
 		searched = false;
 	}
 
-	/** Enter in the search: to the table, on the first comet found, or the one the keys have gone on to */
+	/** Enter in the search: to the table, on the first comet found, or the one chosen from those found since */
 	function goToFound() {
 		const [first] = found();
 		if (!first) return;
-		if (searched) {
+		// the one chosen since may have been hidden by a filter
+		if (searched || (search.text() !== '' && chosenIndex() < 0)) {
 			searched = false;
 			chosenComet.choose(first);
 		}
