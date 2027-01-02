@@ -17,8 +17,9 @@ import { el, modifierHeld } from '../../dom.js';
  *   sort, with the index to select (-1 for none); onSelect does not run. The same array and index keep the
  *   scroll, and a new list with none to select starts at the top. The values are read again, and so are the
  *   owner's columns
+ * @property {(index: number) => void} select selects another row of the list shown, or none for -1; onSelect does
+ *   not run
  * @property {() => void} arrange reads the owner's columns again
- * @property {() => number} index the selected index, -1 for none
  * @property {() => void} focus
  * @property {() => void} start the owner is shown: the values are read again as they age
  * @property {() => void} stop the owner is hidden
@@ -173,8 +174,8 @@ export function createCometTable({ label, value, columns, onSelect, onActivate, 
 		selectedRow?.scrollIntoView({ block: 'nearest' });
 	}
 
-	/** @param {number} index */
-	function select(index) {
+	/** the user's choice of a row @param {number} index */
+	function choose(index) {
 		if (index === selectedIndex) return;
 		mark(index);
 		onSelect(comets[index], index);
@@ -196,7 +197,7 @@ export function createCometTable({ label, value, columns, onSelect, onActivate, 
 		const next = listMove(event.key, { index: selectedIndex, count: comets.length, page: pageSize() });
 		if (next === null) return false;
 		event.preventDefault();
-		select(next);
+		choose(next);
 		return true;
 	}
 
@@ -208,7 +209,7 @@ export function createCometTable({ label, value, columns, onSelect, onActivate, 
 
 	body.addEventListener('click', event => {
 		const row = rowAt(event);
-		if (row) select(row.index);
+		if (row) choose(row.index);
 	});
 	body.addEventListener('dblclick', event => {
 		const row = rowAt(event);
@@ -257,8 +258,10 @@ export function createCometTable({ label, value, columns, onSelect, onActivate, 
 			if (index < 0) element.scrollTop = 0;
 			mark(index);
 		},
+		select(/** @type {number} */ index) {
+			if (index !== selectedIndex) mark(index);
+		},
 		arrange,
-		index: () => selectedIndex,
 		focus: () => table.focus({ preventScroll: true }),
 		start() {
 			timer ??= setInterval(() => {

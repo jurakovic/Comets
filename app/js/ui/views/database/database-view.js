@@ -1,10 +1,10 @@
-// The Database view (`FormDatabase`): the app-wide selection as a table, its columns, sort and filters, the
-// search of it, Reset and Delete, the selected comet's details and orbit, and an empty state that offers the
-// download. INTERNALS.md, Views.
+// The Database view (`FormDatabase`): the app-wide selection as a table, in which the comet for the whole app
+// is chosen, its columns, sort and filters, the search of it, Reset and Delete, the chosen comet's details and
+// orbit, and an empty state that offers the download. INTERNALS.md, Views.
 import { DEFAULT_COLUMNS, fitColumns, headingSort, narrowColumns, wideColumns } from '../../../core/comets/columns.js';
 import { databaseTitle } from '../../../core/comets/counts.js';
 import { matchingComets } from '../../../core/comets/find.js';
-import { selectedAfterChange } from '../../../core/comets/selection.js';
+import { chosenAfterDelete } from '../../../core/comets/selection.js';
 import { createSortMenu } from '../../components/sort-menu.js';
 import { el } from '../../dom.js';
 import { createColumnsMenu } from './columns-menu.js';
@@ -49,7 +49,7 @@ function deleteQuestion(comet) {
  * @param {import('../../shell/context.js').AppContext} context
  * @returns {import('../../shell/router.js').View}
  */
-export function createDatabaseView({ selection, database, settings, observations, uiState, dialogs, clock, openRoute }) {
+export function createDatabaseView({ selection, database, chosenComet, settings, observations, uiState, dialogs, clock, openRoute }) {
 	const title = el('h1', { id: 'view-title-database' });
 	const details = createCometDetails({ value: observations.value, clock, observer: () => settings.settings.get().location, orbit: createCometOrbit(VIEWER_ROUTE) });
 	// followed while the view is hidden too, when the window may change as well
@@ -65,7 +65,7 @@ export function createDatabaseView({ selection, database, settings, observations
 		columns: width => (narrow.matches ? fitColumns(narrowColumns(selection.state.get().sort), width, 2) : fitColumns(wideColumns(chosenColumns(), observations.offers), width)),
 		onSelect(comet) {
 			searched = false;
-			choose(comet);
+			chosenComet.choose(comet);
 		},
 		onActivate: () => openRoute(VIEWER_ROUTE),
 		onSort: column => selection.sort(headingSort(selection.state.get().sort, column)),
@@ -94,21 +94,10 @@ export function createDatabaseView({ selection, database, settings, observations
 			el('div', { class: 'database-view__tools' }, columnsMenu.element, resetButton, deleteButton)),
 		el('div', { class: 'database-view__bar' }, search.element, sortMenu.element, filters.element), empty, body);
 
-	/** @type {Comet | null} the comet selected, kept while it is in the selection, also where the search hides it */
-	let selected = null;
-	/** where the comet being deleted is, for the one selected after it @type {{ inTable: number, inAll: number } | null} */
-	let deletedAt = null;
 	/** whether the text was typed since a comet was last chosen, so that Enter chooses the first one it finds */
 	let searched = false;
 	/** what the search last found @type {{ comets: ReadonlyArray<Comet>, text: string, found: ReadonlyArray<Comet> }} */
 	let last = { comets: [], text: '', found: [] };
-
-	/** @param {Comet | null} comet */
-	function choose(comet) {
-		selected = comet;
-		details.show(comet);
-		deleteButton.disabled = comet === null;
-	}
 
 	/** the comets in the table: of the selection, those the search finds; the same list while neither changes */
 	function found() {
@@ -119,13 +108,23 @@ export function createDatabaseView({ selection, database, settings, observations
 		return last.found;
 	}
 
-	/** the comets found, the one selected marked where it is among them */
-	function showFound() {
-		const comets = found();
-		table.show(comets, selected ? comets.indexOf(selected) : -1, selection.state.get().sort);
+	/** the chosen comet's place in the table, -1 where the filters or the search hide it */
+	function chosenIndex() {
+		const comet = chosenComet.state.get();
+		return comet ? found().indexOf(comet) : -1;
 	}
 
-	/** the text typed: the selection, the details and the other views stay as they are */
+	/** the comets found, the chosen one marked where it is among them */
+	const showFound = () => table.show(found(), chosenIndex(), selection.state.get().sort);
+
+	/** the chosen comet, in the details also where the table hides it @param {Comet | null} comet */
+	function showChosen(comet) {
+		table.select(chosenIndex());
+		details.show(comet);
+		deleteButton.disabled = comet === null;
+	}
+
+	/** the text typed: the selection, the chosen comet and the other views stay as they are */
 	function searchAgain() {
 		searched = search.text() !== '';
 		showFound();
@@ -142,8 +141,7 @@ export function createDatabaseView({ selection, database, settings, observations
 		if (!first) return;
 		if (searched) {
 			searched = false;
-			choose(first);
-			showFound();
+			chosenComet.choose(first);
 		}
 		table.focus();
 	}
@@ -163,20 +161,18 @@ export function createDatabaseView({ selection, database, settings, observations
 		filters.setDisabled(nothing);
 		search.setDisabled(nothing);
 		if (nothing) clearSearch();
-		selected = selectedAfterChange(comets, found(), deletedAt ? null : selected, deletedAt ?? { inTable: 0, inAll: 0 });
-		deletedAt = null;
 		showFound();
-		choose(selected);
 	}
 
 	async function remove() {
-		const comet = selected;
+		const comet = chosenComet.state.get();
 		if (!comet) return;
 		if (settings.settings.get().showDeleteCometConfirmation && !await dialogs.confirm({ message: deleteQuestion(comet), owner: element })) return;
+		// the one in its place is chosen first, while the lists still have both
+		const next = chosenAfterDelete([found(), selection.state.get().comets, database.state.get().comets], comet);
+		if (next) chosenComet.choose(next);
 		// the database changes at once, and the table with it, before the write
-		deletedAt = { inTable: table.index(), inAll: selection.state.get().comets.indexOf(comet) };
 		const done = database.remove(comet);
-		deletedAt = null;
 		table.focus();
 		await done;
 	}
@@ -208,13 +204,14 @@ export function createDatabaseView({ selection, database, settings, observations
 		details.close();
 	}
 
-	/** @type {(() => void) | null} */
-	let unsubscribe = null;
+	/** @type {ReadonlyArray<() => void> | null} */
+	let following = null;
 	return {
 		element,
 		show() {
-			unsubscribe ??= selection.state.subscribe(render);
+			following ??= [selection.state.subscribe(render), chosenComet.state.subscribe(showChosen)];
 			render(selection.state.get());
+			showChosen(chosenComet.state.get());
 			table.start();
 			details.start();
 		},
@@ -230,8 +227,8 @@ export function createDatabaseView({ selection, database, settings, observations
 			}
 			table.stop();
 			details.stop();
-			unsubscribe?.();
-			unsubscribe = null;
+			following?.forEach(stop => stop());
+			following = null;
 		},
 		find() {
 			closeMenus();

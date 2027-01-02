@@ -82,9 +82,14 @@ test.describe('with the sample collection', () => {
 		expect(byMagnitude.filter(full => PERIODIC.includes(full))).not.toEqual(PERIODIC);
 		await expect(namesOf(page)).toHaveText(byMagnitude.filter(full => PERIODIC.includes(full)));
 		await searchOf(page).fill('atlas');
-		// a filter that hides the comet chosen: the first one in the table takes its place
+		// a filter that hides the comet chosen leaves it, and Enter goes on to the first one in the table
 		await nameOf(page, ATLAS[0]).click();
 		await addFilter(page, 'Full name', ATLAS[1].slice(0, 9));
+		await expect(namesOf(page)).toHaveText([ATLAS[1]]);
+		await expect(selectedOf(page)).toHaveCount(0);
+		await expect(detailsOf(page)).toHaveText(ATLAS[0]);
+		await searchOf(page).fill('ATLAS');
+		await searchOf(page).press('Enter');
 		await expect(selectedOf(page)).toHaveText(ATLAS[1]);
 	});
 

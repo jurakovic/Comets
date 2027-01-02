@@ -93,6 +93,7 @@ test('a wide window has a row per comet, each with its values, the altitudes und
 	for (const heading of await headings(page)) expect(await columnTexts(page, String(heading)), String(heading)).toEqual(textsOf(String(heading), SAMPLE, value));
 	await expect(tableOf(page).getByRole('row').nth(1)).toHaveText('1P/Halley25.59-3.2°01.08.2061.35.01235.198');
 
+	await nameOf(page, '1P/Halley').click();
 	const muted = await viewOf(page).locator('.comet-details__label').first().evaluate(element => getComputedStyle(element).color);
 	const colours = await tableOf(page).getByRole('row').evaluateAll(rows => rows.slice(1).map(row => getComputedStyle(row.children[2]).color));
 	const [accentText] = colours;
@@ -336,7 +337,8 @@ test('a narrow window has no Columns menu, and the wide one its columns back', a
 test('the keys are the table\'s, which names the row they are on; Enter opens it in the Orbit viewer', async ({ page }) => {
 	await open(page, 1280);
 	const table = tableOf(page);
-	await table.focus();
+	await nameOf(page, '1P/Halley').click();
+	await expect(table).toBeFocused();
 	await page.keyboard.press('ArrowDown');
 	const selected = table.getByRole('row', { selected: true });
 	await expect(selected.getByRole('rowheader')).toHaveText('2P/Encke');

@@ -1,5 +1,5 @@
-// Quick selection in the comet pickers (`GetCometBySelectionType`), and which comet of a new list is
-// the one chosen before.
+// Which comet is chosen: quick selection (`GetCometBySelectionType`), the comet of a new list that is
+// the one chosen before, and the one that takes a deleted comet's place.
 import { sameComet } from './comet.js';
 import { compareNumbers } from './sort.js';
 
@@ -63,12 +63,14 @@ export function quickSelect(comets, key, value, nowJd) {
  * @returns {Comet | undefined} the list's own record
  */
 export function findComet(comets, comet) {
+	// the record itself first: a Voyager II import may bring a comet twice
+	if (comets.includes(comet)) return comet;
 	return comets.find(other => sameComet(other, comet)) ?? comets.find(other => other.full === comet.full);
 }
 
 /**
- * the comet a picker selects when it gets a new list: the one selected before, as the list has it
- * (findComet); otherwise the brightest
+ * the comet chosen once a list is a new one: the one chosen before, as the list has it (findComet);
+ * otherwise the brightest
  * @param {ReadonlyArray<Comet>} comets
  * @param {Comet | null} previous
  * @param {ValueAccessor} value
@@ -81,25 +83,16 @@ export function rebindSelection(comets, previous, value, nowJd) {
 }
 
 /**
- * the comet at an index of a list, clamped to it
- * @param {ReadonlyArray<Comet>} comets
- * @param {number} index
- * @returns {Comet | undefined} none in an empty list
+ * the comet chosen in place of one that is about to be deleted: the one after it, or the one before it
+ * where it is the last, in the first of some lists that has it and another
+ * @param {ReadonlyArray<ReadonlyArray<Comet>>} lists
+ * @param {Comet} comet
+ * @returns {Comet | null} null where no list has both
  */
-const clampedAt = (comets, index) => comets[Math.min(Math.max(index, 0), comets.length - 1)];
-
-/**
- * the comet selected in the Database view once its comets change: the one selected before, while the
- * filters leave it, as this record or, after an import replaced the record, by its full name, also where
- * the search hides it; otherwise the one in the table at the index given (Delete keeps the index, a new
- * filter starts at 0), or, where the search finds none or hid the one deleted, among all of them
- * @param {ReadonlyArray<Comet>} comets those the filters leave
- * @param {ReadonlyArray<Comet>} found those of them in the table, which the search finds
- * @param {Comet | null} selected null to take the one at the index
- * @param {Readonly<{ inTable: number, inAll: number }>} index -1 in the table for a comet not in it
- * @returns {Comet | null} null with no comet left
- */
-export function selectedAfterChange(comets, found, selected, { inTable, inAll }) {
-	const kept = selected && (comets.find(comet => comet === selected) ?? comets.find(comet => comet.full === selected.full));
-	return kept ?? (inTable < 0 ? undefined : clampedAt(found, inTable)) ?? clampedAt(comets, inAll) ?? null;
+export function chosenAfterDelete(lists, comet) {
+	for (const comets of lists) {
+		const index = comets.indexOf(comet);
+		if (index >= 0 && comets.length > 1) return comets[index + 1] ?? comets[index - 1];
+	}
+	return null;
 }

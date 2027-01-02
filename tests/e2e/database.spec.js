@@ -1,6 +1,7 @@
-// The Database view: the empty state, the table and its keys, a double click on it, a sort, Reset,
-// Delete, an import that keeps the selected comet, the details' name, tabs and live block; and
-// another view that shows while a menu, Delete's question or the live block's date editor is open.
+// The Database view: the empty state, the comet chosen at start-up, the table and its keys, a double
+// click on it, a sort, Reset, Delete, an import that keeps the chosen comet, a filter that hides it, the
+// details' name, tabs and live block; and another view that shows while a menu, Delete's question or the
+// live block's date editor is open.
 import { readFileSync } from 'node:fs';
 import { addFilter, chipOf, nameOf, namesOf, selectedOf, sortBy, tableOf, viewOf } from './database-page.js';
 import { expect, MODIFIERS, seed, SIZES, takesKey, test } from './fixtures.js';
@@ -10,6 +11,9 @@ const vector = path => readFileSync(new URL(`../vectors/data/${path}`, import.me
 const SAMPLE = vector('import/sample.txt');
 /** @type {Array<{ full: string, id: string, Tn: number, sortkey: string }>} the sample collection */
 const COMETS = JSON.parse(vector('comets.json')).comets;
+/** the vectors' clock, and the sample's brightest comet then, the one chosen at start-up */
+const VECTOR_NOW = new Date('2026-10-18T12:00:00Z');
+const BRIGHTEST = 'C/2026 T99 (Parabola Test)';
 const BY_SORTKEY = COMETS.toSorted((a, b) => (a.sortkey < b.sortkey ? -1 : a.sortkey > b.sortkey ? 1 : 0)).map(c => c.full);
 const MPC_URL = 'https://minorplanetcenter.net/iau/Ephemerides/Comets/Soft00Cmt.txt';
 
@@ -59,19 +63,24 @@ test.describe(() => {
 
 test.describe('with the sample collection', () => {
 	test.beforeEach(async ({ page }) => {
+		await page.clock.setFixedTime(VECTOR_NOW);
 		await seed(page, { database: SAMPLE });
 		await expect(namesOf(page)).toHaveCount(34);
 	});
 
-	test('the table in database order, the first selected and its details shown', async ({ page }) => {
+	test('the table in database order, the brightest comet chosen, in sight, and its details shown', async ({ page }) => {
 		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (34 comets)');
 		await expect(namesOf(page)).toHaveText(BY_SORTKEY);
-		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
-		await expect(detailName(page)).toHaveText(BY_SORTKEY[0]);
+		await expect(selectedOf(page)).toHaveText(BRIGHTEST);
+		await expect(selectedOf(page)).toBeInViewport();
+		await expect(detailName(page)).toHaveText(BRIGHTEST);
 	});
 
 	test('the arrow keys, Home and End move the selection, and the details follow', async ({ page }) => {
 		await tableOf(page).focus();
+		await page.keyboard.press('ArrowDown');
+		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[BY_SORTKEY.indexOf(BRIGHTEST) + 1]);
+		await page.keyboard.press('Home');
 		await page.keyboard.press('ArrowDown');
 		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[1]);
 		await expect(detailName(page)).toHaveText(BY_SORTKEY[1]);
@@ -91,6 +100,7 @@ test.describe('with the sample collection', () => {
 
 	test('Page Up moves the selection up as far as Page Down moves it down, and stops at the first', async ({ page }) => {
 		await tableOf(page).focus();
+		await page.keyboard.press('Home');
 		await page.keyboard.press('PageDown');
 		await expect(selectedOf(page)).not.toHaveText(BY_SORTKEY[0]);
 		// the rows a page holds, which the table's height sets
@@ -171,7 +181,7 @@ test.describe('with the sample collection', () => {
 		await expect(namesOf(page)).toHaveCount(34);
 	});
 
-	test('an import keeps the selected comet, whose record it replaces', async ({ page }) => {
+	test('an import keeps the chosen comet, whose record it replaces', async ({ page }) => {
 		await nameOf(page, BY_SORTKEY[5]).click();
 		await page.locator('.shell-nav a[href="#/update"]').click();
 		const dialog = page.getByRole('dialog', { name: 'Update' });
@@ -183,21 +193,30 @@ test.describe('with the sample collection', () => {
 		await expect(detailName(page)).toHaveText(BY_SORTKEY[5]);
 	});
 
-	test('Delete is disabled while a filter hides every comet, and enabled with a comet selected again', async ({ page }) => {
-		const deleteButton = viewOf(page).getByRole('button', { name: 'Delete' });
-		await expect(deleteButton).toBeEnabled();
+	test('where a filter hides every comet the details still show the chosen one, which Delete deletes for the next in the database', async ({ page }) => {
+		await nameOf(page, BY_SORTKEY[2]).click();
 		await addFilter(page, 'Full name', 'no such comet');
 		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (0/34 comets)');
 		await expect(namesOf(page)).toHaveCount(0);
-		await expect(deleteButton).toBeDisabled();
-		// without a comet the details have no name either
-		await expect(detailName(page)).toHaveCount(0);
+		await expect(detailName(page)).toHaveText(BY_SORTKEY[2]);
+		await viewOf(page).getByRole('button', { name: 'Delete' }).click();
+		await page.getByRole('alertdialog', { name: `Do you really want to delete ${BY_SORTKEY[2]}` }).getByRole('button', { name: 'Yes' }).click();
+		await expect(viewOf(page).getByRole('heading', { level: 1 })).toHaveText('Database (0/33 comets)');
+		await expect(detailName(page)).toHaveText(BY_SORTKEY[3]);
 		await chipOf(page, 'Full name contains no such comet').press('Delete');
-		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
-		await expect(deleteButton).toBeEnabled();
+		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[3]);
 	});
 
-	test('the last comet deleted moves the selection up', async ({ page }) => {
+	test('the last of the comets deleted leaves nothing to delete, and no details', async ({ page }) => {
+		await seed(page, { database: SAMPLE.slice(0, SAMPLE.indexOf('\n') + 1), settings: { showDeleteCometConfirmation: false } });
+		await expect(selectedOf(page)).toHaveText(BY_SORTKEY[0]);
+		await viewOf(page).getByRole('button', { name: 'Delete' }).click();
+		await expect(viewOf(page).getByText('The database is empty.')).toBeVisible();
+		await expect(viewOf(page).getByRole('button', { name: 'Delete' })).toBeDisabled();
+		await expect(detailName(page)).toHaveCount(0);
+	});
+
+	test('the last comet of the table deleted moves the selection up', async ({ page }) => {
 		await tableOf(page).focus();
 		await page.keyboard.press('End');
 		await viewOf(page).getByRole('button', { name: 'Delete' }).click();
@@ -279,6 +298,7 @@ test.describe('the live ephemeris', () => {
 	});
 
 	test('ticks once a second, a second each, with the values at the instant shown', async ({ page }) => {
+		await nameOf(page, BY_SORTKEY[0]).click();
 		const first = await shown(page);
 		await page.clock.runFor(1000);
 		await expect.poll(() => shown(page)).toBe(first + 1000);

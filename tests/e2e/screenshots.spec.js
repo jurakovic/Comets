@@ -75,7 +75,7 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 			const elementsTab = view.getByRole('tab', { name: 'Orbital elements' });
 			if (await elementsTab.isVisible()) {
 				await elementsTab.click();
-				await expect(view.getByRole('tabpanel').locator('dd[data-key="T"]')).toHaveText('2061-08-01.5218');
+				await expect(view.getByRole('tabpanel').locator('dd[data-key="T"]')).toHaveText('2026-11-03.2500');
 				await shot(page, 'database-elements');
 				await view.getByRole('tab', { name: 'Orbit', exact: true }).click();
 				await view.getByRole('img', { name: 'Orbit' }).scrollIntoViewIfNeeded();

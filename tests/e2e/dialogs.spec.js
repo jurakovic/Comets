@@ -149,6 +149,7 @@ async function open(page, opener) {
 test('a press outside a question answers it No, and the comet under it is not chosen', async ({ page, hasTouch }) => {
 	await seed(page, { database: SAMPLE });
 	const view = databaseOf(page);
+	await tableOf(page).getByRole('row').nth(1).click();
 	const chosen = String(await selectedOf(page).textContent());
 	const remove = view.getByRole('button', { name: 'Delete' });
 	await remove.click();

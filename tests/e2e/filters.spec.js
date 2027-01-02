@@ -1,7 +1,7 @@
 // The Database view's filters as chips: + Filter and the editor at a chip, which applies every edit, each
 // kind of value with its compares, a filter left without a value, how the editor closes and where the focus
-// goes, removing chips, ten filters, Reset, an import or another view while the editor is open, the selected
-// comet kept across a filter; and filters.json cases through the chips, over the MPC snapshot at the
+// goes, removing chips, ten filters, Reset, an import or another view while the editor is open, the chosen
+// comet kept under a filter that hides it; and filters.json cases through the chips, over the MPC snapshot at the
 // vectors' clock.
 import { readFileSync } from 'node:fs';
 import { COMPARES_BY_TYPE } from '../../app/js/core/comets/compares.js';
@@ -382,8 +382,9 @@ test.describe('with the sample collection', () => {
 		await expect(chipsOf(page)).toHaveCount(2);
 	});
 
-	test('a filter keeps the selected comet while it is in the table; otherwise the first is selected', async ({ page }) => {
+	test('a filter keeps the chosen comet, marked while it is in the table, and in the details also where it is not', async ({ page }) => {
 		const selected = selectedOf(page);
+		const name = viewOf(page).getByRole('heading', { level: 2 });
 		await nameOf(page, 'C/2023 A3 (Tsuchinshan-ATLAS)').click();
 		await addButton(page).click();
 		await propertyOf(page).selectOption('Full name');
@@ -394,11 +395,12 @@ test.describe('with the sample collection', () => {
 		await expect(selected).toHaveText('C/2023 A3 (Tsuchinshan-ATLAS)');
 		await valueOf(page).fill('machholz');
 		await expect(namesOf(page)).toHaveText(['96P-B/Machholz', '141P-A/Machholz']);
-		await expect(selected).toHaveText('96P-B/Machholz');
+		await expect(selected).toHaveCount(0);
+		await expect(name).toHaveText('C/2023 A3 (Tsuchinshan-ATLAS)');
 		await valueOf(page).fill('');
 		await expect(namesOf(page)).toHaveCount(34);
-		await expect(selected).toHaveText('96P-B/Machholz');
-		await expect(viewOf(page).getByRole('heading', { level: 2 })).toHaveText('96P-B/Machholz');
+		await expect(selected).toHaveText('C/2023 A3 (Tsuchinshan-ATLAS)');
+		await expect(selected).toBeInViewport();
 	});
 });
 

@@ -238,7 +238,7 @@ test('of its canvas and the Orbit viewer\'s only the one shown draws, and it sho
 	await expect.poll(viewer).toBeGreaterThan(viewerAfter);
 });
 
-test('hidden in another tab it draws nothing, and without a comet it is not there', async ({ page }) => {
+test('hidden in another tab it draws nothing, a filter that hides the comet leaves it, and without a comet it is not there', async ({ page }) => {
 	await page.setViewportSize({ width: 800, height: 900 });
 	await openOrbit(page);
 	await expectPicture(page, HALLEY);
@@ -252,10 +252,14 @@ test('hidden in another tab it draws nothing, and without a comet it is not ther
 
 	await addFilter(page, 'Full name', 'no such comet');
 	await expect(namesOf(page)).toHaveCount(0);
+	await expectPicture(page, ENCKE, { date: MINUTE + 60_000 });
+	await page.locator('.shell-nav a[href="#/settings"]').click();
+	await page.locator('[data-view="settings"]').getByRole('button', { name: 'Clear all data' }).click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
+	await page.locator('.shell-nav a[href="#/database"]').click();
+	await expect(viewOf(page).getByText('The database is empty.')).toBeVisible();
 	await expect(canvasOf(page)).toHaveCount(0);
 	await expect(orbitOf(page).getByRole('link')).toHaveCount(0);
-	await viewOf(page).getByRole('button', { name: 'Reset', exact: true }).click();
-	await expectPicture(page, SAMPLE[0].full, { date: MINUTE + 60_000 });
 });
 
 test('without WebGL2 the viewer\'s message shows, clear of the link', async ({ page }) => {

@@ -6,6 +6,7 @@ import { createFallbackJobRunner, createLocalJobRunner, createWorkerJobRunner } 
 import { createIndexedDbStore, createWebStorageStore } from './adapters/key-value-stores.js';
 import { createFetchTextFetcher } from './adapters/text-fetcher.js';
 import { createBlobTextReader } from './adapters/text-files.js';
+import { createChosenCometService } from './services/chosen-comet.js';
 import { createDatabaseRepository } from './services/database-repository.js';
 import { createDatabaseService } from './services/database.js';
 import { createJobsService } from './services/jobs.js';
@@ -47,6 +48,8 @@ const settings = createSettingsService({ store: webStore });
 const uiState = createUiStateService({ store: webStore });
 const database = createDatabaseService({ repository: createDatabaseRepository({ store: databaseStore, clock }), clock, settings });
 const observations = createObservationsService({ clock, observer: () => settings.settings.get().location });
+// before the selection, so that whoever hears of a new one finds the comet chosen in the same database
+const chosenComet = createChosenCometService({ database: database.state, value: observations.value, clock });
 const selection = createSelectionService({ database: database.state, value: observations.value, offers: observations.offers, settings: settings.settings });
 const jobs = createJobsService({ runner });
 const startup = createStartupService({ settings, database, clock });
@@ -60,7 +63,7 @@ const router = createRouter({
 	routes: ROUTES,
 	fallback: DEFAULT_ROUTE,
 	outlet: query('#view'),
-	context: { clock, geolocator: createGeolocator(), settings, database, selection, observations, jobs, update, uiState, commands, dialogs, notify, lastUpdate, openRoute: hash => router.open(hash), leaveOverlay: () => router.leaveOverlay() }
+	context: { clock, geolocator: createGeolocator(), settings, database, selection, chosenComet, observations, jobs, update, uiState, commands, dialogs, notify, lastUpdate, openRoute: hash => router.open(hash), leaveOverlay: () => router.leaveOverlay() }
 });
 commands.register({
 	id: 'save',

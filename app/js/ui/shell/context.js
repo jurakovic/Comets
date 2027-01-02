@@ -8,6 +8,7 @@
  * @property {import('../../services/settings.js').SettingsService} settings
  * @property {import('../../services/database.js').DatabaseService} database
  * @property {import('../../services/selection.js').SelectionService} selection
+ * @property {import('../../services/chosen-comet.js').ChosenCometService} chosenComet
  * @property {import('../../services/observations.js').ObservationsService} observations
  * @property {import('../../services/jobs.js').JobsService} jobs
  * @property {import('../../services/update.js').UpdateService} update
