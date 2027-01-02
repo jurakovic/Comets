@@ -2,10 +2,10 @@
 // import result, with the Database view's details. INTERNALS.md, Views.
 import { databaseTitle } from '../../../core/comets/counts.js';
 import { cometsWithResult, IMPORT_RESULT_CHOICES } from '../../../core/comets/merge.js';
+import { createCometList } from '../../components/comet-list.js';
 import { openModal } from '../../components/modal.js';
 import { el } from '../../dom.js';
 import { createCometDetails } from '../database/comet-details.js';
-import { createCometList } from '../database/comet-list.js';
 
 /**
  * @typedef {object} ImportResultBrowser

@@ -1,9 +1,9 @@
 // The list of comets by their full names: a listbox whose selection the arrow keys, Home, End and
-// the page keys move, in the list or in a text field over it. INTERNALS.md, Views.
-import { listMove } from '../../../core/input/list.js';
-import { el } from '../../dom.js';
+// the page keys move, in the list or in a text field over it. INTERNALS.md, How the UI is written.
+import { listMove } from '../../core/input/list.js';
+import { el } from '../dom.js';
 
-/** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
+/** @typedef {import('../../core/comets/comet.js').Comet} Comet */
 
 /**
  * @typedef {object} CometList

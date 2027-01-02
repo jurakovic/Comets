@@ -1,9 +1,9 @@
 // Find comet in the orbit viewer (`FormFind`): a text field over the list of the viewer's comets, which
 // it filters; the comet the list is on is selected in the viewer at once. INTERNALS.md, Views.
 import { matchingComets } from '../../../core/comets/find.js';
+import { createCometList } from '../../components/comet-list.js';
 import { openModal } from '../../components/modal.js';
 import { el } from '../../dom.js';
-import { createCometList } from '../database/comet-list.js';
 
 /** @typedef {import('../../../core/comets/comet.js').Comet} Comet */
 
