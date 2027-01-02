@@ -1,7 +1,7 @@
 // The Ephemeris view over the sample collection at the vectors' clock: the settings form and its
 // errors, the long-calculation question, Cancel, result tabs with Edit settings, Save, Copy and
-// Close, each saved text against its vector, the comet picker following the database, and a
-// timespan in year −146.
+// Close, each saved text against its vector, the comet bar following the database, and a timespan
+// in year −146.
 import { readFileSync } from 'node:fs';
 import { EPHEMERIS_CASES, SAMPLE as SAMPLE_COMETS } from '../helpers/ephemeris.js';
 import { createFakeClock } from '../helpers/fakes.js';
@@ -12,6 +12,7 @@ import { ephemerisText } from '../../app/js/core/ephemeris/text.js';
 import { addMonths } from '../../app/js/core/time/calendar.js';
 import { jdToInstant } from '../../app/js/core/time/julian.js';
 import { createObservationsService } from '../../app/js/services/observations.js';
+import { allOf, barOf, chooseAll, chooseComet, oneOf, switcherOf } from './comet-bar-page.js';
 import { addFilter, nameOf, namesOf } from './database-page.js';
 import { expect, holdDatabase, holdJobs, landDatabase, landJobs, seed, test } from './fixtures.js';
 
@@ -19,7 +20,7 @@ const SAMPLE = readVectorText('import/sample.txt');
 const MERGE_NEW = readVectorText('import/merge-new.txt');
 const MPC_URL = 'https://minorplanetcenter.net/iau/Ephemerides/Comets/Soft00Cmt.txt';
 const NOW = new Date(VECTOR_NOW);
-/** the sample's brightest comet at the vectors' clock, which a new form chooses */
+/** the sample's brightest comet at the vectors' clock, chosen at start-up */
 const BRIGHTEST = 'C/2026 T99 (Parabola Test)';
 /** the output columns' labels, by the vectors' keys */
 const COLUMN_LABELS = Object.freeze({
@@ -33,10 +34,6 @@ const SAVED_AT = Object.freeze({ UTC: '2026-10-18_120000', 'Europe/Zagreb': '202
 
 /** @param {import('@playwright/test').Page} page */
 const viewOf = page => page.locator('[data-view="ephemeris"]');
-/** @param {import('@playwright/test').Locator} view */
-const comboOf = view => view.getByRole('combobox', { name: 'Comet' });
-/** @param {import('@playwright/test').Locator} combo the text of the entry shown */
-const shownOf = combo => combo.evaluate(select => /** @type {HTMLSelectElement} */ (select).selectedOptions[0]?.text ?? null);
 /** @param {import('@playwright/test').Locator} view */
 const tabsOf = view => view.getByRole('tablist', { name: 'Results' }).getByRole('tab');
 /** @param {import('@playwright/test').Locator} view the text the selected result shows */
@@ -52,7 +49,7 @@ async function open(page, settings) {
 	await seed(page, { database: SAMPLE, settings });
 	await page.goto('./#/ephemeris');
 	const view = viewOf(page);
-	await expect(comboOf(view).getByRole('option')).toHaveCount(35);
+	await expect(switcherOf(view)).toHaveText(BRIGHTEST);
 	return view;
 }
 
@@ -99,7 +96,8 @@ async function setInterval(view, [days, hours, minutes]) {
  */
 async function fillCase(page, vector) {
 	const view = viewOf(page);
-	await comboOf(view).selectOption({ label: vector.multiple ? '[ALL COMETS (34)]' : vector.comets });
+	if (vector.multiple) await chooseAll(view);
+	else await chooseComet(view, vector.comets);
 	await setDate(page, 'Start', vector.startUtc);
 	await setDate(page, 'End', vector.stopUtc);
 	const total = Math.round(vector.intervalDays * 1440);
@@ -127,10 +125,9 @@ async function saved(page, save) {
 	return { name: download.suggestedFilename(), text: toLf(text) };
 }
 
-test('a new form: a copy of the app-wide selection, its brightest chosen, and the default settings', async ({ page }) => {
+test('a new form: over the chosen comet, with the default settings', async ({ page }) => {
 	const view = await open(page);
-	const combo = comboOf(view);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
+	await expect(oneOf(view)).toHaveAttribute('aria-pressed', 'true');
 	await expect(view.getByRole('group', { name: 'Start', exact: true }).getByRole('button').first()).toHaveText('01.09.2026. 00:00:00');
 	await expect(view.getByRole('group', { name: 'End', exact: true }).getByRole('button').first()).toHaveText('01.03.2027. 00:00:00');
 	await expect(view.getByRole('textbox', { name: 'Days' })).toHaveValue('1');
@@ -154,7 +151,7 @@ test('a new form: a copy of the app-wide selection, its brightest chosen, and th
 	await expect(view.getByRole('textbox', { name: 'Days' })).toHaveValue('1');
 });
 
-test('the form starts from the app-wide selection as it is when the view first opens', async ({ page }) => {
+test('All is over the app-wide selection as it is when Calculate is pressed, in its order', async ({ page }) => {
 	await page.clock.setFixedTime(NOW);
 	await seed(page, { database: SAMPLE });
 	const database = page.locator('[data-view="database"]');
@@ -164,8 +161,25 @@ test('the form starts from the app-wide selection as it is when the view first o
 	const selected = await namesOf(page).allTextContents();
 	expect(selected.length).toBeLessThan(34);
 	await page.locator('.shell-nav a[href="#/ephemeris"]').click();
-	const options = comboOf(viewOf(page)).getByRole('option');
-	await expect(options).toHaveText([`[ALL COMETS (${selected.length})]`, ...selected]);
+	const view = viewOf(page);
+	await chooseAll(view, selected.length);
+	// with every requirement off each comet has its rows
+	await view.getByRole('checkbox', { name: 'Min magnitude' }).uncheck();
+	await view.getByRole('button', { name: 'Calculate' }).click();
+	await expect(tabsOf(view).nth(1)).toHaveText(`Ephemeris - ${selected.length} comets`);
+	const calculated = [...String(await resultText(view).textContent()).matchAll(/^Comet: +\t(.+)$/gm)].map(match => match[1]);
+	expect(calculated).toEqual(selected);
+
+	// the result stays as it is when the selection changes, and the next one is over the new one
+	await page.locator('.shell-nav a[href="#/database"]').click();
+	await database.getByRole('button', { name: 'Reset', exact: true }).click();
+	await expect(namesOf(page)).toHaveCount(34);
+	await page.locator('.shell-nav a[href="#/ephemeris"]').click();
+	await expect(allOf(view)).toHaveText('All 34');
+	await expect(tabsOf(view)).toHaveText(['Settings', `Ephemeris - ${selected.length} comets`]);
+	await tabsOf(view).first().click();
+	await view.getByRole('button', { name: 'Calculate' }).click();
+	await expect(tabsOf(view).nth(2)).toHaveText('Ephemeris - 34 comets');
 });
 
 for (const { id, file, settings: vector } of EPHEMERIS_CASES) {
@@ -214,7 +228,7 @@ test('a long calculation asks first; No calculates nothing, Yes runs it with its
 	const view = await open(page);
 	const calculate = view.getByRole('button', { name: 'Calculate' });
 	const job = page.locator('.shell-status__job');
-	await comboOf(view).selectOption({ label: '[ALL COMETS (34)]' });
+	await chooseAll(view);
 	await setInterval(view, [0, 0, 1]);
 	await calculate.click();
 	const question = page.getByRole('alertdialog');
@@ -255,7 +269,6 @@ test('without the question when its setting is off', async ({ page }) => {
 test('a tab per result; Edit settings, then Calculate replaces the tab; New ephemeris; Copy, Ctrl+S, Close and Delete', async ({ page, context }) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	const view = await open(page);
-	const combo = comboOf(view);
 	const calculate = view.getByRole('button', { name: 'Calculate' });
 	const editing = view.locator('.calculation-form__editing');
 	await calculate.click();
@@ -271,19 +284,21 @@ test('a tab per result; Edit settings, then Calculate replaces the tab; New ephe
 	expect(text).toBe(first);
 
 	await tabsOf(view).first().click();
-	await combo.selectOption({ label: '[ALL COMETS (34)]' });
+	await chooseComet(view, '2P/Encke');
+	await chooseAll(view);
 	await calculate.click();
 	await expect(tabsOf(view)).toHaveText(['Settings', `Ephemeris - ${BRIGHTEST}`, 'Ephemeris - 34 comets']);
 	await expect(tabsOf(view).nth(2)).toHaveAttribute('aria-selected', 'true');
 
-	// Edit settings shows the tab's own settings, and Calculate replaces it
+	// Edit settings shows the tab's own settings, its comet chosen again, and Calculate replaces it
 	await tabsOf(view).nth(1).click();
 	await view.getByRole('button', { name: 'Edit settings' }).click();
 	await expect(tabsOf(view).first()).toHaveAttribute('aria-selected', 'true');
 	await expect(tabsOf(view).first()).toBeFocused();
 	await expect(editing).toContainText(`Editing Ephemeris - ${BRIGHTEST}`);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
-	await combo.selectOption({ label: '1P/Halley' });
+	await expect(oneOf(view)).toHaveAttribute('aria-pressed', 'true');
+	await expect(switcherOf(view)).toHaveText(BRIGHTEST);
+	await chooseComet(view, '1P/Halley');
 	await view.getByRole('textbox', { name: 'Min magnitude' }).fill('');
 	await calculate.click();
 	await expect(tabsOf(view)).toHaveText(['Settings', 'Ephemeris - 1P/Halley', 'Ephemeris - 34 comets']);
@@ -292,17 +307,17 @@ test('a tab per result; Edit settings, then Calculate replaces the tab; New ephe
 	// the new form as it was before the edit
 	await expect(editing).toBeHidden();
 	await tabsOf(view).first().click();
-	expect(await shownOf(combo)).toBe('[ALL COMETS (34)]');
+	await expect(allOf(view)).toHaveAttribute('aria-pressed', 'true');
 	await expect(view.getByRole('textbox', { name: 'Min magnitude' })).toHaveValue('12');
 
 	// the edited tab's settings are those it was calculated with; New ephemeris leaves them
 	await tabsOf(view).nth(1).click();
 	await view.getByRole('button', { name: 'Edit settings' }).click();
-	expect(await shownOf(combo)).toBe('1P/Halley');
+	await expect(switcherOf(view)).toHaveText('1P/Halley');
 	await expect(view.getByRole('textbox', { name: 'Min magnitude' })).toHaveValue('');
 	await view.getByRole('button', { name: 'New ephemeris' }).click();
 	await expect(editing).toBeHidden();
-	expect(await shownOf(combo)).toBe('[ALL COMETS (34)]');
+	await expect(allOf(view)).toHaveAttribute('aria-pressed', 'true');
 
 	// Close, and Delete on a tab; the tab before is selected
 	await tabsOf(view).nth(2).click();
@@ -366,21 +381,18 @@ test('closing the tab being edited goes back to the new form', async ({ page }) 
 	await view.getByRole('button', { name: 'Calculate' }).click();
 	await expect(tabsOf(view)).toHaveCount(2);
 	await view.getByRole('button', { name: 'Edit settings' }).click();
-	await comboOf(view).selectOption({ label: '2P/Encke' });
+	await view.getByRole('textbox', { name: 'Days' }).fill('2');
+	await chooseAll(view);
 	await tabsOf(view).nth(1).click();
 	await view.getByRole('button', { name: 'Close' }).click();
 	await expect(view.locator('.calculation-form__editing')).toBeHidden();
-	expect(await shownOf(comboOf(view))).toBe(BRIGHTEST);
+	await expect(view.getByRole('textbox', { name: 'Days' })).toHaveValue('1');
+	await expect(oneOf(view)).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the comet picker reads the database again after a deletion or an import, keeping its sort and its comet', async ({ page }) => {
+test('a deletion and an import are in what the form is over, and the chosen comet stays', async ({ page }) => {
 	await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: MERGE_NEW }));
 	const view = await open(page);
-	const combo = comboOf(view);
-	await view.getByRole('button', { name: 'Sort by' }).click();
-	await page.getByRole('menu', { name: 'Sort by' }).getByRole('menuitemradio', { name: 'Perihelion distance', exact: true }).click();
-	await combo.selectOption({ label: '12P/Pons-Brooks' });
-	const byDistance = await combo.getByRole('option').allTextContents();
 
 	// a deletion in the Database view, while the Ephemeris view is hidden
 	await page.locator('.shell-nav a[href="#/database"]').click();
@@ -390,93 +402,89 @@ test('the comet picker reads the database again after a deletion or an import, k
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText('Database (33 comets)');
 	await page.locator('.shell-nav a[href="#/ephemeris"]').click();
-	await expect(combo.getByRole('option')).toHaveText(['[ALL COMETS (33)]', ...byDistance.slice(1).filter(full => full !== '1P/Halley')]);
-	expect(await shownOf(combo)).toBe('12P/Pons-Brooks');
+	await expect(switcherOf(view)).toHaveText('2P/Encke');
+	await expect(allOf(view)).toHaveText('All 33');
 
 	// an import from the Update dialog over the view: 21P and 1P come in, 2P changes
 	await page.locator('.shell-nav a[href="#/update"]').click();
 	const dialog = page.getByRole('dialog', { name: 'Update' });
 	await dialog.getByRole('button', { name: 'Download' }).click();
 	await dialog.getByRole('button', { name: 'Import' }).click();
-	await expect(combo.getByRole('option')).toHaveCount(36);
-	await expect(combo.getByRole('option', { name: '21P/Giacobini-Zinner' })).toHaveCount(1);
-	expect(await shownOf(combo)).toBe('12P/Pons-Brooks');
-	const relisted = await combo.getByRole('option').allTextContents();
-	const q = new Map(SAMPLE_COMETS.map(c => [c.full, c.q]));
-	const known = relisted.slice(1).filter(full => q.has(full) && full !== '2P/Encke');
-	expect(known).toEqual(known.toSorted((a, b) => /** @type {number} */ (q.get(a)) - /** @type {number} */ (q.get(b))));
+	await expect(allOf(view)).toHaveText('All 35');
+	await expect(switcherOf(view)).toHaveText('2P/Encke');
+	await view.getByRole('checkbox', { name: 'Min magnitude' }).uncheck();
+	await view.getByRole('button', { name: 'Calculate' }).click();
+	await expect(tabsOf(view)).toHaveText(['Settings', 'Ephemeris - 2P/Encke']);
+	await expect(resultText(view)).toContainText('Perihelion distance: \t0.338700 AU');
 });
 
-test('a view opened before the stored database has loaded offers its comets once it lands', async ({ page }) => {
+test('a view opened before the stored database has loaded waits for its comets, and has the brightest once it lands', async ({ page }) => {
 	await page.clock.setFixedTime(NOW);
 	await seed(page, { database: SAMPLE });
 	await holdDatabase(page);
 	await page.goto('./#/ephemeris');
 	await page.reload();
 	const view = viewOf(page);
-	const combo = comboOf(view);
 	await expect(view.getByRole('form', { name: 'Ephemeris settings' })).toBeVisible();
-	await expect(combo.getByRole('option')).toHaveCount(0);
-	await expect(combo).toBeDisabled();
+	await expect(barOf(view)).toBeHidden();
 	await expect(view.getByRole('button', { name: 'Calculate' })).toBeDisabled();
 	await landDatabase(page);
-	await expect(combo.getByRole('option')).toHaveCount(35);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
+	await expect(switcherOf(view)).toHaveText(BRIGHTEST);
 	await expect(view.getByRole('button', { name: 'Calculate' })).toBeEnabled();
 });
 
-test('the kept new form and a result\'s settings are read again over the database when they come back', async ({ page }) => {
+test('Edit settings leaves the chosen comet where the database no longer has the result\'s', async ({ page }) => {
 	const view = await open(page);
-	const combo = comboOf(view);
-	const halley = combo.getByRole('option', { name: '1P/Halley', exact: true });
-	await combo.selectOption({ label: '1P/Halley' });
+	await chooseComet(view, '1P/Halley');
 	await view.getByRole('button', { name: 'Calculate' }).click();
 	await expect(tabsOf(view)).toHaveText(['Settings', 'Ephemeris - 1P/Halley']);
-	// the new form, which chose 1P too, is kept while the result is edited
-	await view.getByRole('button', { name: 'Edit settings' }).click();
-	await expect(view.locator('.calculation-form__editing')).toBeVisible();
-
 	await page.locator('.shell-nav a[href="#/database"]').click();
 	const database = page.locator('[data-view="database"]');
-	await nameOf(page, '1P/Halley').click();
 	await database.getByRole('button', { name: 'Delete' }).click();
-	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
+	await page.getByRole('alertdialog', { name: 'Do you really want to delete 1P/Halley' }).getByRole('button', { name: 'Yes' }).click();
 	await expect(database.getByRole('heading', { level: 1 })).toHaveText('Database (33 comets)');
 	await page.locator('.shell-nav a[href="#/ephemeris"]').click();
-	await expect(combo.getByRole('option')).toHaveCount(34);
-	await expect(halley).toHaveCount(0);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
-
-	// New ephemeris: the kept form, read again
-	await view.getByRole('button', { name: 'New ephemeris' }).click();
-	await expect(view.locator('.calculation-form__editing')).toBeHidden();
-	await expect(combo.getByRole('option')).toHaveCount(34);
-	await expect(halley).toHaveCount(0);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
-
-	// Edit settings: the result's settings, read again
-	await tabsOf(view).nth(1).click();
+	await expect(switcherOf(view)).toHaveText('2P/Encke');
 	await view.getByRole('button', { name: 'Edit settings' }).click();
-	await expect(combo.getByRole('option')).toHaveCount(34);
-	await expect(halley).toHaveCount(0);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
+	await expect(view.locator('.calculation-form__editing')).toContainText('Editing Ephemeris - 1P/Halley');
+	await expect(switcherOf(view)).toHaveText('2P/Encke');
+	await expect(oneOf(view)).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('after Clear all data the picker offers nothing, and Calculate waits for a comet', async ({ page }) => {
+test('Calculate waits for a comet: on All while the filters leave none, and after Clear all data', async ({ page }) => {
 	const view = await open(page);
+	const calculate = view.getByRole('button', { name: 'Calculate' });
+	await page.locator('.shell-nav a[href="#/database"]').click();
+	await addFilter(page, 'Full name', 'no such comet');
+	await page.locator('.shell-nav a[href="#/ephemeris"]').click();
+	// the chosen comet is there whatever the filters leave
+	await expect(allOf(view)).toHaveText('All 0');
+	await expect(allOf(view)).toBeDisabled();
+	await expect(calculate).toBeEnabled();
+	await page.locator('.shell-nav a[href="#/database"]').click();
+	await page.locator('[data-view="database"]').getByRole('button', { name: 'Reset', exact: true }).click();
+	await page.locator('.shell-nav a[href="#/ephemeris"]').click();
+	await chooseAll(view);
+	await page.locator('.shell-nav a[href="#/database"]').click();
+	await addFilter(page, 'Full name', 'no such comet');
+	await page.locator('.shell-nav a[href="#/ephemeris"]').click();
+	await expect(allOf(view)).toHaveAttribute('aria-pressed', 'true');
+	await expect(calculate).toBeDisabled();
+	await oneOf(view).click();
+	await expect(calculate).toBeEnabled();
+
 	await page.locator('.shell-nav a[href="#/settings"]').click();
 	await page.locator('[data-view="settings"]').getByRole('button', { name: 'Clear all data' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
 	await expect(page.locator('.shell-status__count')).toHaveText('Comets: 0');
 	await page.locator('.shell-nav a[href="#/ephemeris"]').click();
-	await expect(comboOf(view).getByRole('option')).toHaveCount(0);
-	await expect(comboOf(view)).toBeDisabled();
-	await expect(view.getByRole('button', { name: 'Calculate' })).toBeDisabled();
+	await expect(barOf(view)).toBeHidden();
+	await expect(calculate).toBeDisabled();
 });
 
 test('Start and End from the Perihelion Date preset of C/-146 P1, in year −146', async ({ page }) => {
 	const view = await open(page);
-	await comboOf(view).selectOption({ label: 'C/-146 P1' });
+	await chooseComet(view, 'C/-146 P1');
 	await pickPreset(page, 'Start', 'Perihelion Date');
 	await pickPreset(page, 'End', 'Perihelion Date');
 	await pickPreset(page, 'End', 'Add 3 months');

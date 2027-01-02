@@ -1,6 +1,6 @@
-// A popup at a control, such as a filter's editor at its chip: a popover that stays at the control as the
-// window's size changes, and that its owner, a press outside or Tab out of it closes. INTERNALS.md, How the UI
-// is written.
+// A popup at a control, such as a filter's editor at its chip or the comets to choose from under their button:
+// a popover that stays at the control as the window's size changes, and that its owner, a press outside or Tab
+// out of it closes. INTERNALS.md, How the UI is written.
 import { placeAt } from './popover-place.js';
 
 /**

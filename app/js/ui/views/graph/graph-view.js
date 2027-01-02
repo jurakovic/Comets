@@ -1,13 +1,14 @@
-// The Graph view (`FormGraphSettings`, `FormGraph`): the settings form and the results' charts in
-// calculation tabs, the calculation through the jobs service with its question, and saving a chart
+// The Graph view (`FormGraphSettings`, `FormGraph`): the comet bar over the settings form and the results'
+// charts in calculation tabs, the calculation through the jobs service with its question, and saving a chart
 // as PNG or JPEG. INTERNALS.md, Views.
+import { cometsToCalculate } from '../../../core/ephemeris/calculation.js';
 import { LONG_CALCULATION_QUESTION } from '../../../core/ephemeris/settings.js';
-import { asksLongCalculation, calculationInput, cometsOf, graphFileName, IMAGE_FORMATS } from '../../../core/graph/form.js';
+import { asksLongCalculation, calculationInput, graphFileName, IMAGE_FORMATS } from '../../../core/graph/form.js';
 import { defaultGraphSettings, graphTitle } from '../../../core/graph/settings.js';
-import { NO_CHOICE } from '../../../core/input/comet-picker.js';
 import { localPartsIn } from '../../../core/time/local.js';
 import { createCalculationTabs } from '../../components/calculation-tabs.js';
 import { el, saveFile } from '../../dom.js';
+import { createCometBar } from '../../shell/comet-bar.js';
 import { createGraphChart } from './graph-chart.js';
 import { createGraphForm } from './graph-form.js';
 
@@ -24,26 +25,19 @@ import { createGraphForm } from './graph-form.js';
  * @param {import('../../shell/context.js').AppContext} context
  * @returns {import('../../shell/router.js').View}
  */
-export function createGraphView({ selection, database, settings, observations, jobs, dialogs, clock }) {
-	const comets = () => database.state.get().comets;
+export function createGraphView(context) {
+	const { settings, observations, jobs, dialogs, clock } = context;
 	// a new form's settings and the dates of the Default presets, taken once for the view
 	const initial = defaultGraphSettings(clock.now());
 
-	/** @returns {Readonly<GraphDraft>} a new form's: a copy of the app-wide selection, the brightest chosen */
-	function newDraft() {
-		const { comets: list, filters, sort } = selection.state.get();
-		return Object.freeze({ list: Object.freeze({ comets: list, filters, sort }), choice: NO_CHOICE, settings: initial, database: comets() });
-	}
-
+	const bar = createCometBar(context, () => form.follow());
 	const form = createGraphForm({
-		draft: newDraft(),
-		database: comets,
+		settings: initial,
+		bar,
 		value: observations.value,
 		now: clock.now,
 		timeZone: clock.timeZone,
-		offers: observations.offers,
-		defaults: initial,
-		onCalculate: draft => { calculate(draft); },
+		onCalculate: (draft, scope) => { calculate(draft, scope); },
 		onCancel: () => tabs.cancel(),
 		onNew: () => tabs.stopEditing()
 	});
@@ -54,24 +48,28 @@ export function createGraphView({ selection, database, settings, observations, j
 		onRemove: ({ chart }) => chart.destroy()
 	});
 	const element = el('section', { class: 'graph-view', 'data-view': 'graph', 'aria-labelledby': 'view-title-graph' },
+		bar.element,
 		el('h1', { id: 'view-title-graph' }, 'Graph'),
 		tabs.element);
 
-	/** @param {Readonly<GraphDraft>} draft validated */
-	async function calculate(draft) {
-		const { list, choice, settings: chosen } = draft;
+	/**
+	 * @param {Readonly<GraphDraft>} draft validated
+	 * @param {Readonly<import('../../../core/comets/selection.js').CometScope>} scope
+	 */
+	async function calculate(draft, scope) {
+		const { settings: chosen } = draft;
 		// the observer and the now line are the location and the time when Calculate is pressed,
 		// before the question
 		const { location, showLongCalculationConfirmation } = settings.settings.get();
 		const now = clock.now();
-		const over = cometsOf(choice, list);
+		const over = cometsToCalculate(scope);
 		if (asksLongCalculation(chosen, over.length, showLongCalculationConfirmation) && !await dialogs.confirm({ message: LONG_CALCULATION_QUESTION, owner: element })) return;
 		const input = calculationInput({
-			comets: over, settings: chosen, multiple: choice.all, observer: location, now, nearest: observations.nearestPerihelion
+			comets: over, settings: chosen, multiple: scope.multiple, observer: location, now, nearest: observations.nearestPerihelion
 		});
 		await tabs.run(draft, async signal => {
 			const chart = createGraphChart(/** @type {GraphModel} */ (await jobs.run('graph', input, { signal })));
-			const title = graphTitle(chosen, { multiple: choice.all, comets: list.comets, selected: choice.comet });
+			const title = graphTitle(chosen, scope);
 			return { title, content: el('div', { class: 'graph-view__chart' }, chart.element), chart };
 		});
 	}
@@ -87,23 +85,17 @@ export function createGraphView({ selection, database, settings, observations, j
 		if (image) saveFile(name, image);
 	}
 
-	/** @type {(() => void) | null} */
-	let unsubscribe = null;
 	return {
 		element,
-		show() {
-			// the picker hears of no import or deletion: its list is read again over the database
-			unsubscribe ??= database.state.subscribe(() => form.follow());
-			form.follow();
-		},
+		show: bar.start,
 		hide() {
-			// a dialog or the question open over the form would stay over the next view, where Yes still
-			// calculates, and a menu come back with the form
+			// a date editor or the question open over the form would stay over the next view, where Yes still
+			// calculates, and a menu or the bar's switcher come back with the view
+			bar.stop();
 			form.closePopups();
 			dialogs.dismiss(element);
-			unsubscribe?.();
-			unsubscribe = null;
 		},
+		find: bar.find,
 		save() {
 			const result = tabs.selected();
 			if (result) saveResult(result, IMAGE_FORMATS[0]);

@@ -1,11 +1,15 @@
 /* The Ephemeris view: the settings form's own fields, and each result's text, which scrolls in its
    own box. */
 .ephemeris-view {
-	display: grid;
-	grid-template-rows: auto minmax(0, 1fr);
+	display: flex;
+	flex-direction: column;
 	gap: var(--space-3);
 	height: 100%;
 	min-height: 420px;
+}
+
+.ephemeris-view > .result-tabs {
+	flex: 1;
 }
 
 .ephemeris-view h1 {

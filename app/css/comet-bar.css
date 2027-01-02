@@ -1,0 +1,153 @@
+/* The comet bar, a strip right under the navigation, over the view's title: the comet switcher with its
+   popup, the comet's values now, and One comet or All. */
+.comet-bar {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-4);
+	/* over the padding of the view's area */
+	margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+	padding: var(--space-2) var(--space-4);
+	border-bottom: 1px solid var(--color-border);
+}
+
+/* as wide as most names, so that the values beside it stay in their place */
+.comet-switcher {
+	width: 38ch;
+	max-width: 100%;
+}
+
+.comet-switcher__button {
+	position: relative;
+	width: 100%;
+	padding: var(--space-1) calc(var(--space-4) + 1ch) var(--space-1) var(--space-2);
+	overflow: hidden;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-bg);
+	color: var(--color-text);
+	cursor: pointer;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.comet-switcher__button:hover {
+	border-color: var(--color-muted);
+}
+
+.comet-switcher__button::after {
+	content: "▾" / "";
+	position: absolute;
+	right: var(--space-2);
+	color: var(--color-muted);
+}
+
+/* a popover in the top layer, placed under its button by popup.js; in a low window its list gives way */
+.comet-switcher__popup {
+	position: fixed;
+	inset: auto;
+	width: min(46ch, calc(100vw - 2 * var(--space-2)));
+	margin: 0;
+	padding: var(--space-2);
+	overflow: auto;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-bg);
+	color: var(--color-text);
+	box-shadow: var(--shadow);
+}
+
+.comet-switcher__popup:popover-open {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+
+.comet-switcher__field {
+	flex: none;
+}
+
+.comet-switcher__popup .comet-list {
+	flex: 0 1 300px;
+	min-height: 60px;
+}
+
+.comet-switcher__quick {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.comet-switcher__label {
+	flex: 1 1 100%;
+	color: var(--color-muted);
+}
+
+.comet-bar__values {
+	display: flex;
+	gap: var(--space-4);
+}
+
+.comet-bar__value {
+	white-space: nowrap;
+}
+
+.comet-bar__label {
+	color: var(--color-muted);
+}
+
+.comet-bar__trend--better {
+	color: var(--color-better);
+}
+
+.comet-bar__trend--worse {
+	color: var(--color-worse);
+}
+
+/* at the end of the bar, also where the comet's part is left out */
+.comet-bar__scopes {
+	display: flex;
+	margin-left: auto;
+}
+
+.comet-bar__scope {
+	padding: var(--space-1) var(--space-3);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-bg);
+	color: var(--color-muted);
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.comet-bar__scope + .comet-bar__scope {
+	margin-left: -1px;
+}
+
+.comet-bar__scope:hover {
+	color: var(--color-text);
+}
+
+.comet-bar__scope[aria-pressed="true"] {
+	background: var(--color-border);
+	color: var(--color-text);
+}
+
+.comet-bar__scope:disabled {
+	color: var(--color-muted);
+	cursor: default;
+}
+
+/* the name in a line of its own, over the magnitude alone */
+@media (width < 720px) {
+	.comet-switcher {
+		width: 100%;
+	}
+
+	.comet-bar__value:not([data-key="CurrentMag"]) {
+		display: none;
+	}
+}

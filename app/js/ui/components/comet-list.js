@@ -19,13 +19,14 @@ let ids = 0;
 /**
  * @param {object} options
  * @param {string} options.label the list's accessible name
- * @param {(comet: Comet | null, index: number) => void} options.onSelect after the user selects
+ * @param {(comet: Comet | null, index: number) => void} [options.onSelect] after the user selects
+ * @param {(comet: Comet) => void} [options.onClick] a click on an entry, selected by it or before
  * @param {(comet: Comet) => void} [options.onActivate] a double click on an entry
  * @param {HTMLInputElement} [options.field] a text field that has the focus in place of the list, and
  *   whose arrow and page keys move the selection; Home and End are the text's there
  * @returns {CometList}
  */
-export function createCometList({ label, onSelect, onActivate, field }) {
+export function createCometList({ label, onSelect, onClick, onActivate, field }) {
 	const prefix = `comet-list-${++ids}`;
 	const element = el('ul', { id: prefix, class: 'comet-list', role: 'listbox', tabindex: field ? undefined : '0', 'aria-label': label });
 	/** what has the focus while the keys move the selection @type {HTMLElement} */
@@ -62,7 +63,7 @@ export function createCometList({ label, onSelect, onActivate, field }) {
 	function select(index) {
 		if (index === selectedIndex) return;
 		mark(index);
-		onSelect(comets[index], index);
+		onSelect?.(comets[index], index);
 	}
 
 	/** the entries one page of the list holds */
@@ -73,7 +74,10 @@ export function createCometList({ label, onSelect, onActivate, field }) {
 
 	element.addEventListener('click', event => {
 		const option = /** @type {HTMLElement} */ (event.target).closest('[role="option"]');
-		if (option) select(Number(/** @type {HTMLElement} */ (option).dataset.index));
+		if (!option) return;
+		const index = Number(/** @type {HTMLElement} */ (option).dataset.index);
+		select(index);
+		onClick?.(comets[index]);
 	});
 	element.addEventListener('dblclick', event => {
 		const option = /** @type {HTMLElement} */ (event.target).closest('[role="option"]');

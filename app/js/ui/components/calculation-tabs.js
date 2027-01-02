@@ -77,7 +77,7 @@ export function createCalculationTabs({ form, actions, onRemove = () => {} }) {
 			running = null;
 			form.setRunning(false);
 		}
-		// a dialog or menu open over the form would go on changing it once it shows another draft, or
+		// a date editor or menu open over the form would go on changing it once it shows another draft, or
 		// is hidden; the focus goes back to the form, and from there to the tab selected
 		form.closePopups();
 		const replaced = target === null ? undefined : results.get(target);

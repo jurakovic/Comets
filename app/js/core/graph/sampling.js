@@ -64,7 +64,7 @@ export function sampleJds(start, end) {
  * @property {ReadonlyArray<Comet>} comets in order: the selected comet, or the list in multiple mode
  * @property {ReadonlyArray<number>} nearest nearest[k] is the Tn of comets[k]
  * @property {import('./settings.js').GraphSettings} settings validated
- * @property {boolean} multiple whether the comet picker chose all comets
+ * @property {boolean} multiple whether it is over all comets, not the chosen one
  * @property {import('../astro/ephemeris.js').Observer} observer the location when Calculate was pressed
  * @property {number} nowJd the JD of now, its milliseconds dropped
  */

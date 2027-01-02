@@ -8,8 +8,7 @@ import { calculationSteps, LONG_CALCULATION_STEPS, REQUIREMENTS } from './settin
 
 /** @typedef {import('./settings.js').EphemerisSettings} EphemerisSettings */
 /** @typedef {import('./settings.js').Interval} Interval */
-/** @typedef {import('../input/comet-picker.js').PickerChoice} PickerChoice */
-/** @typedef {import('../input/comet-picker.js').PickerList} PickerList */
+/** @typedef {import('../comets/selection.js').CometScope} CometScope */
 
 /**
  * @typedef {object} IntervalField
@@ -97,22 +96,12 @@ export function settingsOf({ start, end, interval, localTime, columns, requireme
 }
 
 /**
- * whether Calculate can run: a comet is chosen, or multiple mode
- * @param {Readonly<PickerChoice>} choice
+ * whether Calculate has a comet to run over
+ * @param {Readonly<CometScope>} scope
  * @returns {boolean}
  */
-export function canCalculate({ all, comet }) {
-	return all || comet !== null;
-}
-
-/**
- * the comets a calculation over the picker's choice runs over
- * @param {Readonly<PickerChoice>} choice
- * @param {Readonly<PickerList>} list
- * @returns {ReadonlyArray<import('../comets/comet.js').Comet>}
- */
-export function cometsOf({ all, comet }, list) {
-	return cometsToCalculate({ multiple: all, comets: list.comets, selected: comet });
+export function canCalculate(scope) {
+	return cometsToCalculate(scope).length > 0;
 }
 
 /**
@@ -130,7 +119,7 @@ export function asksLongCalculation(settings, comets, confirmation) {
 /**
  * the calculation's input, all of it plain data
  * @param {object} options
- * @param {ReadonlyArray<import('../comets/comet.js').Comet>} options.comets cometsOf the choice
+ * @param {ReadonlyArray<import('../comets/comet.js').Comet>} options.comets cometsToCalculate
  * @param {EphemerisSettings} options.settings validated
  * @param {import('../astro/ephemeris.js').Observer} options.observer the location when Calculate was pressed
  * @param {string} options.timeZone

@@ -1,7 +1,6 @@
 // A menu under a button: a popover whose entries are built each time it opens, with the arrow
 // keys, Home and End among them, Esc to close, and focus back on the button. The sort menu, the
-// date presets, the comet picker's quick select and the comet table's columns are menus. INTERNALS.md,
-// How the UI is written.
+// date presets and the comet table's columns are menus. INTERNALS.md, How the UI is written.
 import { el, modifierHeld } from '../dom.js';
 import { placeAt } from './popover-place.js';
 

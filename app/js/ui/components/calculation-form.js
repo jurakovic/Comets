@@ -1,41 +1,39 @@
-// The calculation form: a calculation's settings form, with what every one has: the comet picker,
-// Start and End, errors by their fields, the line for the result under edit, Calculate and Cancel.
-// Its owner gives it the calculation's own fields. INTERNALS.md, How the UI is written.
+// The calculation form: a calculation's settings form, with what every one has: Start and End, errors
+// by their fields, the line for the result under edit, Calculate and Cancel. Its owner gives it the
+// calculation's own fields, and the comet bar that says which comets it is over. INTERNALS.md, How the
+// UI is written.
+import { perihelionInstant } from '../../core/comets/comet-bar.js';
 import { canCalculate } from '../../core/ephemeris/form.js';
-import { pickerListOver } from '../../core/input/comet-picker.js';
 import { el } from '../dom.js';
 import { createCheckedNumber } from './checked-number.js';
-import { createCometPicker } from './comet-picker.js';
 import { createDatePicker } from './date-picker.js';
 
 /** @typedef {import('../../core/comets/comet.js').Comet} Comet */
-/** @typedef {import('../../core/input/comet-picker.js').PickerChoice} PickerChoice */
-/** @typedef {import('../../core/input/comet-picker.js').PickerList} PickerList */
+/** @typedef {import('../../core/comets/selection.js').CometScope} CometScope */
 /** @typedef {import('../../core/validation.js').ValidationError} ValidationError */
 
 /** @typedef {{ start: number, end: number }} Timespan UTC milliseconds */
 
 /**
- * what the form holds, to calculate from or to show again: the picker's list and choice, the
- * settings the fields give, and the database the list was read over
+ * what the form holds, to calculate from or to show again
  * @template {Timespan} Settings
  * @typedef {object} CalculationDraft
- * @property {Readonly<PickerList>} list
- * @property {Readonly<PickerChoice>} choice
- * @property {Settings} settings validated when Calculate hands them over
- * @property {ReadonlyArray<Comet>} database
+ * @property {Settings} settings what the fields give, validated when Calculate hands them over
+ * @property {boolean} multiple whether it is over all comets
+ * @property {Comet | null} comet the one Calculate was over, which is chosen again with the draft; null for
+ *   all comets, and in a draft kept to go on with, which leaves the comet chosen by then
  */
 
 /**
  * @template Draft
  * @typedef {object} CalculationForm
  * @property {HTMLFormElement} element
- * @property {() => Draft} draft what the form holds now
- * @property {(draft: Draft) => void} fill shows a draft, its list read again if the database has
- *   changed since; no error shows
- * @property {() => void} follow reads the picker's list again if the database has changed since
- * @property {() => void} closePopups closes the date editor, Filter or the menu open over the form,
- *   if one is; what a date editor held is dropped
+ * @property {() => Draft} draft what the form holds now, to keep
+ * @property {(draft: Draft) => void} fill shows a draft; no error shows
+ * @property {() => void} follow the comets the bar gives may have changed: Calculate and the dates'
+ *   Perihelion Date preset go with them
+ * @property {() => void} closePopups closes the date editor or the menu open over the form, if one is;
+ *   what a date editor held is dropped
  * @property {(running: boolean) => void} setRunning Calculate waits, and Cancel shows, while a
  *   calculation runs
  * @property {(title: string | null) => void} setEditing the result Calculate replaces; null for a new one
@@ -52,7 +50,7 @@ import { createDatePicker } from './date-picker.js';
  * the calculation's own fields
  * @template {Timespan} Settings
  * @typedef {object} CalculationFields
- * @property {ReadonlyArray<HTMLElement>} groups shown after the comet's and the timespan's
+ * @property {ReadonlyArray<HTMLElement>} groups shown after the timespan's
  * @property {Iterable<readonly [string, ErrorSlot]>} errors where each field's error shows, by the
  *   name the validation gives the field; Start's is the form's own
  * @property {(timespan: Readonly<Timespan>) => Settings} settings what the fields give, with the timespan
@@ -63,14 +61,14 @@ import { createDatePicker } from './date-picker.js';
  * what a calculation's view gives its form
  * @template {Timespan} Settings
  * @typedef {object} CalculationFormOptions
- * @property {Readonly<CalculationDraft<Settings>>} draft what the form shows first
- * @property {() => ReadonlyArray<Comet>} database the main collection, as it is now
+ * @property {Settings} settings what the form shows first; their dates are those of Start's and End's
+ *   Default preset
+ * @property {Pick<import('../shell/comet-bar.js').CometBar, 'scope' | 'show'>} bar the view's comet bar
  * @property {import('../../core/comets/properties.js').ValueAccessor} value
  * @property {() => number} now
  * @property {() => string} timeZone
- * @property {(key: string) => boolean} offers whether a property is offered to filter by, and to sort by
- * @property {Readonly<Timespan>} defaults the dates of Start's and End's Default preset
- * @property {(draft: Readonly<CalculationDraft<Settings>>) => void} onCalculate with settings that validate
+ * @property {(draft: Readonly<CalculationDraft<Settings>>, scope: Readonly<CometScope>) => void} onCalculate
+ *   with settings that validate, and the comets to calculate over, at least one
  * @property {() => void} onCancel Cancel, while a calculation runs
  * @property {() => void} onNew the New button, while a result is edited
  */
@@ -114,12 +112,11 @@ export function createNumberSlot(options) {
  * @returns {CalculationForm<Readonly<CalculationDraft<Settings>>>}
  */
 export function createCalculationForm(
-	{ draft, database, value, now, timeZone, offers, defaults, onCalculate, onCancel, onNew },
+	{ settings: initial, bar, value, now, timeZone, onCalculate, onCancel, onNew },
 	{ label, newLabel, fields, validate }
 ) {
-	const start = createDatePicker({ value: draft.settings.start, now, timeZone, defaultDate: defaults.start, label: 'Start', onChange: changed });
-	const end = createDatePicker({ value: draft.settings.end, now, timeZone, defaultDate: defaults.end, label: 'End', onChange: changed });
-	const picker = createCometPicker({ list: draft.list, choice: draft.choice, database, value, now, timeZone, offers, datePickers: [start, end], onChange: changed });
+	const start = createDatePicker({ value: initial.start, now, timeZone, defaultDate: initial.start, label: 'Start', onChange: changed });
+	const end = createDatePicker({ value: initial.end, now, timeZone, defaultDate: initial.end, label: 'End', onChange: changed });
 	const startError = errorMessage();
 	const startButton = /** @type {HTMLButtonElement} */ (start.element.querySelector('button'));
 	const own = fields(changed);
@@ -134,18 +131,13 @@ export function createCalculationForm(
 
 	/** @param {string} text the date picker beside it has its own name */
 	const dateLabel = text => el('span', { class: 'calculation-form__label', 'aria-hidden': 'true' }, text);
-	const comet = group('Comet', picker.element);
-	comet.classList.add('calculation-form__group--comet');
 	const element = el('form', { class: 'calculation-form', 'aria-label': label, novalidate: true },
 		editing,
 		el('div', { class: 'calculation-form__groups' },
-			comet,
 			group('Timespan (Universal Time)', row(dateLabel('Start:'), start.element, startError), row(dateLabel('End:'), end.element)),
 			...own.groups),
 		el('div', { class: 'calculation-form__actions' }, calculate, cancel));
 
-	/** @type {ReadonlyArray<Comet>} the database the picker's list was read over */
-	let listDatabase = draft.database;
 	let running = false;
 	/** whether errors show, so that each change shows what is still wrong */
 	let showingErrors = false;
@@ -175,12 +167,11 @@ export function createCalculationForm(
 	}
 
 	function enable() {
-		calculate.disabled = running || !canCalculate(picker.choice());
+		calculate.disabled = running || !canCalculate(bar.scope());
 	}
 
-	// a change: Calculate follows the choice, and errors that show follow the fields
+	// errors that show follow the fields
 	function changed() {
-		enable();
 		if (showingErrors) {
 			const result = validate(settings());
 			showErrors(result.ok ? [] : result.errors, false);
@@ -188,46 +179,44 @@ export function createCalculationForm(
 	}
 
 	function follow() {
-		const comets = database();
-		if (comets === listDatabase) return;
-		listDatabase = comets;
-		picker.setList(pickerListOver(picker.list(), comets, value));
+		const { selected } = bar.scope();
+		const date = selected && perihelionInstant(selected, value);
+		for (const picker of [start, end]) picker.setPerihelionDate(date);
 		enable();
 	}
 
-	/** @returns {Readonly<CalculationDraft<Settings>>} */
-	const current = () => Object.freeze({ list: picker.list(), choice: picker.choice(), settings: settings(), database: listDatabase });
+	/** @param {Comet | null} comet @returns {Readonly<CalculationDraft<Settings>>} */
+	const draftOver = comet => Object.freeze({ settings: settings(), multiple: bar.scope().multiple, comet });
 
 	/** @param {Readonly<CalculationDraft<Settings>>} next */
 	function fill(next) {
 		start.setValue(next.settings.start);
 		end.setValue(next.settings.end);
 		own.show(next.settings);
-		listDatabase = next.database;
-		picker.setList(next.list, next.choice);
-		follow();
+		bar.show(next.multiple, next.comet);
 		showErrors([], false);
-		enable();
 	}
 
 	newButton.addEventListener('click', onNew);
 	cancel.addEventListener('click', onCancel);
 	element.addEventListener('submit', event => {
 		event.preventDefault();
-		if (running || !canCalculate(picker.choice())) return;
+		const scope = bar.scope();
+		if (running || !canCalculate(scope)) return;
 		const result = validate(settings());
 		showErrors(result.ok ? [] : result.errors, true);
-		if (result.ok) onCalculate(current());
+		if (result.ok) onCalculate(draftOver(scope.selected), scope);
 	});
 
-	fill(draft);
+	own.show(initial);
+	follow();
 	return Object.freeze({
 		element,
-		draft: current,
+		draft: () => draftOver(null),
 		fill,
 		follow,
 		closePopups() {
-			for (const component of [start, end, picker]) component.close();
+			for (const picker of [start, end]) picker.close();
 		},
 		setRunning(/** @type {boolean} */ on) {
 			running = on;

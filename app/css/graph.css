@@ -2,11 +2,15 @@
    its tab; then the graph chart itself, which fills the box its owner gives it, with the tooltip
    floating over its canvas. */
 .graph-view {
-	display: grid;
-	grid-template-rows: auto minmax(0, 1fr);
+	display: flex;
+	flex-direction: column;
 	gap: var(--space-3);
 	height: 100%;
 	min-height: 420px;
+}
+
+.graph-view > .result-tabs {
+	flex: 1;
 }
 
 .graph-view h1 {

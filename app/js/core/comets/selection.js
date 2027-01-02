@@ -7,9 +7,17 @@ import { compareNumbers } from './sort.js';
 /** @typedef {import('./properties.js').ValueAccessor} ValueAccessor */
 
 /**
+ * the comets a view is over: the chosen one, or all of the app-wide selection (multiple mode)
+ * @typedef {object} CometScope
+ * @property {boolean} multiple
+ * @property {ReadonlyArray<Comet>} comets the selection, in its order
+ * @property {Comet | null} selected the chosen comet; null in multiple mode, and while the database is empty
+ */
+
+/**
  * @typedef {object} QuickSelection
  * @property {string} key
- * @property {string} label as the quick-select menu shows it
+ * @property {string} label as its button shows it
  * @property {(comet: Comet, value: ValueAccessor, nowJd: number) => number} measure the smallest wins
  */
 
@@ -21,7 +29,7 @@ import { compareNumbers } from './sort.js';
  */
 const entry = (key, label, measure) => Object.freeze({ key, label, measure });
 
-/** the quick-select menu, in its order */
+/** the quick selections, in their order */
 export const QUICK_SELECTIONS = Object.freeze([
 	entry('Brightest', 'Brightest', (comet, value) => Number(value(comet, 'CurrentMag'))),
 	entry('ClosestToPerihelion', 'Closest to perihelion', (comet, value, nowJd) => Math.abs(Number(value(comet, 'Tn')) - nowJd)),

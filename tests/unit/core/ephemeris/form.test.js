@@ -2,11 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createComet } from '../../../../app/js/core/comets/comet.js';
 import {
-	asksLongCalculation, calculationInput, canCalculate, cometsOf, ephemerisFileName, fieldsOf, fieldText, INTERVAL_FIELDS, intervalOf,
+	asksLongCalculation, calculationInput, canCalculate, ephemerisFileName, fieldsOf, fieldText, INTERVAL_FIELDS, intervalOf,
 	settingsOf
 } from '../../../../app/js/core/ephemeris/form.js';
 import { defaultEphemerisSettings, INTERVAL_INPUT, LONG_CALCULATION_STEPS } from '../../../../app/js/core/ephemeris/settings.js';
-import { ALL_COMETS, NO_CHOICE } from '../../../../app/js/core/input/comet-picker.js';
 
 /** @param {string} full */
 const comet = full => {
@@ -15,7 +14,6 @@ const comet = full => {
 	return c;
 };
 const [a, b, c] = [comet('a'), comet('b'), comet('c')];
-const list = Object.freeze({ comets: Object.freeze([a, b, c]), filters: Object.freeze([]), sort: Object.freeze({ property: 'sortkey', ascending: true }) });
 const DAY = 86_400_000;
 
 test('the interval\'s fields: D, H and M, each with its range', () => {
@@ -63,15 +61,12 @@ test('the fields of settings, and the settings of fields, both ways', () => {
 	assert.deepEqual(fieldsOf(typed).interval, { days: '0', hours: '2', minutes: '30' });
 });
 
-test('Calculate runs over the chosen comet, or the list in multiple mode; not while nothing is chosen', () => {
-	assert.equal(canCalculate(NO_CHOICE), false);
-	assert.equal(canCalculate(ALL_COMETS), true);
-	assert.equal(canCalculate({ all: false, comet: b }), true);
-	assert.deepEqual(cometsOf({ all: false, comet: b }, list), [b]);
-	assert.equal(cometsOf(ALL_COMETS, list), list.comets);
-	assert.deepEqual(cometsOf(NO_CHOICE, list), []);
-	// a one-comet list in multiple mode: its comet
-	assert.deepEqual(cometsOf(ALL_COMETS, { ...list, comets: [c] }), [c]);
+test('Calculate waits for a comet: the chosen one, or in multiple mode one the filters leave', () => {
+	assert.equal(canCalculate({ multiple: false, comets: [a, b, c], selected: b }), true);
+	assert.equal(canCalculate({ multiple: false, comets: [], selected: b }), true, 'the filters may hide the chosen one');
+	assert.equal(canCalculate({ multiple: false, comets: [], selected: null }), false);
+	assert.equal(canCalculate({ multiple: true, comets: [a, b, c], selected: null }), true);
+	assert.equal(canCalculate({ multiple: true, comets: [], selected: null }), false);
 });
 
 test('the long-calculation question: more than 100000 steps over all the comets, while its setting is on', () => {

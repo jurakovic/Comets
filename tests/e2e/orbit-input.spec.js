@@ -4,7 +4,7 @@
 import { SAMPLE } from '../helpers/ephemeris.js';
 import { OPENING_CAMERA, turnCamera, zoomCamera } from '../../app/js/core/orbit/camera.js';
 import { centerOnComet } from '../../app/js/core/orbit/center.js';
-import { expect, test } from './fixtures.js';
+import { expect, takesKey, test } from './fixtures.js';
 import { BRIGHTEST, canvasBox, checkbox, comboOf, NOW, open, panelOf, placeOf, titleOf, viewOf } from './orbit-page.js';
 
 /** two comets in sight on a phone too, whatever the tests do with the camera */
@@ -271,6 +271,22 @@ test('the keys work while the pointer is over the canvas or it has the focus, bu
 	const { x, y } = await emptyPlace(page);
 	await page.mouse.click(x, y);
 	await expect(canvas).toBeFocused();
+});
+
+test('a key that types / over a digit is the digit\'s here: Shift+7 toggles Uranus\' label, and F finds', async ({ page }) => {
+	await open(page);
+	await viewOf(page).getByText('Display', { exact: true }).click();
+	const label = panelOf(page, 'Display').getByRole('checkbox', { name: 'Label Uranus' });
+	const canvas = viewOf(page).getByRole('application', { name: 'Orbit viewer' });
+	const find = page.getByRole('dialog', { name: 'Find comet' });
+	await canvas.focus();
+	await expect(label).toBeChecked();
+	expect(await takesKey(canvas, { key: '/', code: 'Digit7', shiftKey: true })).toBe(true);
+	await expect(label).not.toBeChecked();
+	await expect(find).toHaveCount(0);
+	await page.keyboard.press('f');
+	await expect(find).toBeVisible();
+	await expect(label).not.toBeChecked();
 });
 
 test('the keys open Find, Filter, the date editor and JPL\'s page, and hide the toolbox; what is open has the keys', async ({ page }) => {

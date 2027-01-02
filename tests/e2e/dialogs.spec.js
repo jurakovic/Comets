@@ -106,12 +106,12 @@ const EDITOR = {
 	press: page => page.getByRole('group', { name: 'Start', exact: true }).getByRole('button').first().click()
 };
 
-/** the comet picker's, over the Ephemeris view's form @type {Opener} */
+/** the Orbit viewer's @type {Opener} */
 const FILTER = {
 	name: 'the Filter dialog',
 	dialogOf: filterOf,
-	ready: page => page.goto('./#/ephemeris'),
-	press: page => page.locator('[data-view="ephemeris"]').getByRole('button', { name: 'Filter' }).click()
+	ready: page => page.goto('./#/orbit'),
+	press: page => page.locator('[data-view="orbit"]').getByRole('button', { name: 'Filter' }).click()
 };
 
 /** @type {Opener} */
@@ -554,22 +554,6 @@ test.describe('where a dialog was left', () => {
 		await expect(browserOf(page)).toHaveCount(0);
 		await open(page, EDITOR);
 		await expectAt(editorOf(page), { ...own, x: own.x + 100, y: own.y + 100 });
-	});
-
-	test('is one for the Filter dialog, whatever view opens it', async ({ page }) => {
-		const own = await boxOf(await open(page, FILTER));
-		for (const [view, dx, dy] of /** @type {const} */ ([['graph', 60, 50], ['orbit', -20, -90], ['ephemeris', 30, 10]])) {
-			await drag(filterOf(page), dx, dy);
-			own.x += dx;
-			own.y += dy;
-			await page.keyboard.press('Escape');
-			await expect(filterOf(page)).toHaveCount(0);
-			await linkTo(page, view).click();
-			await page.locator(`[data-view="${view}"]`).getByRole('button', { name: 'Filter' }).click();
-			await expect(filterOf(page)).toBeVisible();
-			await expectAt(filterOf(page), own);
-		}
-		expect(Object.keys((await stored(page)).dialogs)).toEqual(['filter']);
 	});
 
 	test('is where the pointer has taken it to in the window, not past the edge', async ({ page }) => {

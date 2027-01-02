@@ -149,6 +149,21 @@ export const LIVE_VALUES = Object.freeze(/** @type {LiveValue[]} */ ([
 ]).map(entry => Object.freeze(entry)));
 
 /**
+ * which way a live value has gone since an earlier record, and how that reads
+ * @param {LiveValue['key']} key of LIVE_VALUES
+ * @param {Ephemeris} record
+ * @param {Ephemeris} previous
+ * @param {number} latitude the observer's
+ * @returns {LiveRow['trend']}
+ */
+export function trendOf(key, record, previous, latitude) {
+	const live = LIVE_VALUES.find(value => value.key === key);
+	if (!live) throw new Error(`no live value: ${key}`);
+	const up = record[key] >= previous[key];
+	return Object.freeze({ arrow: up ? /** @type {const} */ ('▲') : /** @type {const} */ ('▼'), tone: live.tone(up, latitude) });
+}
+
+/**
  * the live block at an instant, each value against the previous computation
  * @param {Ephemeris} record at the instant shown
  * @param {Ephemeris} previous at the previous tick, or 1 s before on the first computation
@@ -156,11 +171,6 @@ export const LIVE_VALUES = Object.freeze(/** @type {LiveValue[]} */ ([
  * @returns {ReadonlyArray<LiveRow>}
  */
 export function liveRows(record, previous, latitude) {
-	return Object.freeze(LIVE_VALUES.map(({ key, label, format, unit, tone }) => {
-		const up = record[key] >= previous[key];
-		return Object.freeze({
-			...row(key, label, '', format(record), unit),
-			trend: Object.freeze({ arrow: up ? /** @type {const} */ ('▲') : /** @type {const} */ ('▼'), tone: tone(up, latitude) })
-		});
-	}));
+	return Object.freeze(LIVE_VALUES.map(({ key, label, format, unit }) =>
+		Object.freeze({ ...row(key, label, '', format(record), unit), trend: trendOf(key, record, previous, latitude) })));
 }

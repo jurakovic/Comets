@@ -1,7 +1,7 @@
 /* The shared components: menus and the sort menu, buttons, number and text fields, the date picker
    and its editor, a modal dialog's title, a filter's fields, the filters panel, the comet list, the
-   comet picker, the Filter dialog, the result tabs, the calculation tabs, the checkbox and the number
-   with one, and the calculation form. */
+   Filter dialog, the result tabs, the calculation tabs, the checkbox and the number with one, and the
+   calculation form. */
 .menu {
 	display: inline-block;
 }
@@ -391,32 +391,6 @@ a.button {
 	outline-offset: -2px;
 }
 
-/* the comet picker: the combo box over its quick select, Filter and sort */
-.comet-picker {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-2);
-	min-width: 0;
-}
-
-.comet-picker__comet {
-	box-sizing: border-box;
-	width: 100%;
-	max-width: 32rem;
-	padding: var(--space-1) var(--space-2);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius);
-	background: var(--color-bg);
-	color: var(--color-text);
-	font: inherit;
-}
-
-.comet-picker__tools {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--space-2);
-}
-
 /* the Filter dialog: the filters panel under the count it gives */
 .filter-dialog {
 	box-sizing: border-box;
@@ -563,10 +537,6 @@ a.button {
 .calculation-form__group legend {
 	padding: 0 var(--space-1);
 	color: var(--color-muted);
-}
-
-.calculation-form__group--comet {
-	flex: 1 1 100%;
 }
 
 .calculation-form__row {

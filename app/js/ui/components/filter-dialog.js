@@ -59,7 +59,6 @@ export function createFilterDialog({ list, database, value, now, timeZone, offer
 			const dialog = el('dialog', { class: 'filter-dialog', 'aria-labelledby': title.id }, title, panel.element);
 			// Esc closes it natively, and a press outside does too; the focus goes back to where it was
 			const closeDialog = openModal(dialog, {
-				// one place, whatever view opens it
 				remember: 'filter',
 				onClose() {
 					closeOpen = null;

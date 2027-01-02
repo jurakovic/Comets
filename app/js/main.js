@@ -75,7 +75,7 @@ commands.register({
 });
 commands.register({
 	id: 'find',
-	label: 'Find a comet in the Database view',
+	label: 'Find a comet',
 	keys: [{ key: '/' }],
 	// under a dialog there is nothing to go to
 	enabled: () => Boolean(router.shown()?.find) && topModal() === null,

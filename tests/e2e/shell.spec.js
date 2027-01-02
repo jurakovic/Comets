@@ -227,7 +227,7 @@ test('fields and selects show the focus by their border, clicked or tabbed to; t
 	await page.emulateMedia({ forcedColors: 'none' });
 
 	await page.goto('./#/ephemeris');
-	await page.getByRole('button', { name: 'Sort by' }).press('Enter');
+	await page.getByRole('group', { name: 'Start', exact: true }).getByRole('button', { name: 'Date presets' }).press('Enter');
 	const entry = page.getByRole('menu').locator(':focus');
 	expect((await focusOf(entry)).ring).toBe(byRing.ring);
 });

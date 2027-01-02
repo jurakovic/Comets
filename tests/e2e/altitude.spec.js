@@ -1,5 +1,5 @@
 // The current altitude, a property that needs the user's location: offered to filter by and to sort by
-// once the location is set, in the Database view and in the lists of the other views, and gone with it.
+// once the location is set, in the Database view and in the Orbit viewer's list, and gone with it.
 import { readFileSync } from 'node:fs';
 import { addButton, chipOf, chipsOf, editorOf, namesOf, valueOf, viewOf } from './database-page.js';
 import { expect, seed, test } from './fixtures.js';
@@ -57,22 +57,20 @@ test('the Database view offers it once the location is set, and filters by it; t
 	await expect(properties.getByRole('option')).toHaveCount(17);
 });
 
-test('the comet lists of the Ephemeris view and the Orbit viewer offer it with a location, and not without', async ({ page }) => {
+test('the Orbit viewer\'s comet list offers it with a location, and not without', async ({ page }) => {
 	await page.clock.setFixedTime(VECTOR_NOW);
 	for (const located of [false, true]) {
 		await seed(page, { database: SAMPLE, settings: located ? { location: { name: 'Zagreb', ...LOCATION } } : {} });
-		for (const key of ['ephemeris', 'orbit']) {
-			await page.goto(`./#/${key}`);
-			const view = page.locator(`[data-view="${key}"]`);
-			await view.getByRole('button', { name: 'Sort by' }).click();
-			const menu = page.getByRole('menu', { name: 'Sort by' });
-			await expect(menu.getByRole('menuitemradio', { name: 'Current magnitude' })).toBeVisible();
-			await expect(menu.getByRole('menuitemradio', { name: 'Current altitude' })).toHaveCount(located ? 1 : 0);
-			await page.keyboard.press('Escape');
-			await view.getByRole('button', { name: 'Filter', exact: true }).click();
-			const dialog = page.getByRole('dialog', { name: /^Database/ });
-			await expect(propertiesOf(dialog.getByRole('group', { name: 'Filter 1', exact: true })).getByRole('option')).toHaveCount(located ? 18 : 17);
-			await dialog.getByRole('button', { name: 'Close' }).click();
-		}
+		await page.goto('./#/orbit');
+		const view = page.locator('[data-view="orbit"]');
+		await view.getByRole('button', { name: 'Sort by' }).click();
+		const menu = page.getByRole('menu', { name: 'Sort by' });
+		await expect(menu.getByRole('menuitemradio', { name: 'Current magnitude' })).toBeVisible();
+		await expect(menu.getByRole('menuitemradio', { name: 'Current altitude' })).toHaveCount(located ? 1 : 0);
+		await page.keyboard.press('Escape');
+		await view.getByRole('button', { name: 'Filter', exact: true }).click();
+		const dialog = page.getByRole('dialog', { name: /^Database/ });
+		await expect(propertiesOf(dialog.getByRole('group', { name: 'Filter 1', exact: true })).getByRole('option')).toHaveCount(located ? 18 : 17);
+		await dialog.getByRole('button', { name: 'Close' }).click();
 	}
 });

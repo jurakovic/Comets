@@ -3,10 +3,9 @@ import assert from 'node:assert/strict';
 import { createComet } from '../../../../app/js/core/comets/comet.js';
 import { LONG_CALCULATION_STEPS } from '../../../../app/js/core/ephemeris/settings.js';
 import {
-	asksLongCalculation, calculationInput, cometsOf, fieldsOf, graphFileName, IMAGE_FORMATS, settingsOf
+	asksLongCalculation, calculationInput, fieldsOf, graphFileName, IMAGE_FORMATS, settingsOf
 } from '../../../../app/js/core/graph/form.js';
 import { defaultGraphSettings, validateGraphSettings } from '../../../../app/js/core/graph/settings.js';
-import { ALL_COMETS } from '../../../../app/js/core/input/comet-picker.js';
 
 /** @param {string} full */
 const comet = full => {
@@ -15,7 +14,6 @@ const comet = full => {
 	return c;
 };
 const [a, b] = [comet('a'), comet('b')];
-const list = Object.freeze({ comets: Object.freeze([a, b]), filters: Object.freeze([]), sort: Object.freeze({ property: 'sortkey', ascending: true }) });
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 9, 18, 12);
 
@@ -45,11 +43,6 @@ test('the fields of settings, and the settings of fields, both ways', () => {
 	assert.ok(!validation.ok);
 	assert.deepEqual(validation.errors, [{ field: 'minimum', message: 'Enter Minimum value' }]);
 	assert.deepEqual(fieldsOf(typed).maximum, { checked: false, text: '20.5' });
-});
-
-test('Calculate runs over the chosen comet, or the list in multiple mode', () => {
-	assert.deepEqual(cometsOf({ all: false, comet: b }, list), [b]);
-	assert.equal(cometsOf(ALL_COMETS, list), list.comets);
 });
 
 test('the long-calculation question: more than 100000 steps over all the comets, while its setting is on', () => {

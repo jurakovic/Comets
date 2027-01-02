@@ -1,32 +1,26 @@
 // The Graph view over the sample collection at the vectors' clock: the settings form and its
 // errors, the long-calculation question, Cancel, the now line at the time Calculate is pressed,
 // each case of graph.json drawn as its model, the three colours, result tabs with Edit settings,
-// Save as PNG or JPEG and Close, a hidden chart drawn again when shown, the chart in a short
-// window, and the comet picker following the database.
+// Save as PNG or JPEG and Close, a hidden chart drawn again when shown, and the chart in a short
+// window.
 import { readFileSync } from 'node:fs';
 import { drain } from '../helpers/generators.js';
 import { GRAPH, graphCase } from '../helpers/graph.js';
 import { readVectorText, VECTOR_NOW } from '../helpers/vectors.js';
 import { calculateGraph } from '../../app/js/core/graph/model.js';
-import { nameOf } from './database-page.js';
+import { allOf, barOf, chooseAll, chooseComet, oneOf, switcherOf } from './comet-bar-page.js';
 import { expect, holdDatabase, landDatabase, seed, test } from './fixtures.js';
 
 const SAMPLE = readVectorText('import/sample.txt');
 const FULL = readVectorText('import/full/Soft00Cmt.txt');
-const MERGE_NEW = readVectorText('import/merge-new.txt');
-const MPC_URL = 'https://minorplanetcenter.net/iau/Ephemerides/Comets/Soft00Cmt.txt';
 const NOW = new Date(VECTOR_NOW);
-/** the sample's brightest comet at the vectors' clock, which a new form chooses */
+/** the sample's brightest comet at the vectors' clock, chosen at start-up */
 const BRIGHTEST = 'C/2026 T99 (Parabola Test)';
 /** the chart types' labels, by the vectors' keys */
 const CHART_TYPE_LABELS = Object.freeze({ Magnitude: 'Magnitude', SunDistance: 'Sun distance', EarthDistance: 'Earth distance' });
 
 /** @param {import('@playwright/test').Page} page */
 const viewOf = page => page.locator('[data-view="graph"]');
-/** @param {import('@playwright/test').Locator} view */
-const comboOf = view => view.getByRole('combobox', { name: 'Comet' });
-/** @param {import('@playwright/test').Locator} combo the text of the entry shown */
-const shownOf = combo => combo.evaluate(select => /** @type {HTMLSelectElement} */ (select).selectedOptions[0]?.text ?? null);
 /** @param {import('@playwright/test').Locator} view */
 const tabsOf = view => view.getByRole('tablist', { name: 'Results' }).getByRole('tab');
 /** @param {import('@playwright/test').Locator} view the canvas of the selected result */
@@ -42,7 +36,7 @@ async function open(page, { settings, database = SAMPLE, count = 34 } = {}) {
 	await seed(page, { database, settings });
 	await page.goto('./#/graph');
 	const view = viewOf(page);
-	await expect(comboOf(view).getByRole('option')).toHaveCount(count + 1);
+	await expect(allOf(view)).toHaveText(`All ${count}`);
 	return view;
 }
 
@@ -132,9 +126,10 @@ function pngSize(bytes) {
 	return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
 }
 
-test('a new form: a copy of the app-wide selection, its brightest chosen, and the default settings', async ({ page }) => {
+test('a new form: over the chosen comet, with the default settings', async ({ page }) => {
 	const view = await open(page);
-	expect(await shownOf(comboOf(view))).toBe(BRIGHTEST);
+	await expect(switcherOf(view)).toHaveText(BRIGHTEST);
+	await expect(oneOf(view)).toHaveAttribute('aria-pressed', 'true');
 	await expect(view.getByRole('group', { name: 'Start', exact: true }).getByRole('button').first()).toHaveText('01.09.2026. 00:00:00');
 	await expect(view.getByRole('group', { name: 'End', exact: true }).getByRole('button').first()).toHaveText('01.03.2027. 00:00:00');
 	await expect(view.getByRole('radio', { name: 'Magnitude' })).toBeChecked();
@@ -161,7 +156,8 @@ test('a new form: a copy of the app-wide selection, its brightest chosen, and th
 for (const { id, settings: vector } of GRAPH.cases) {
 	test(`${id}: the chart draws the case's model`, async ({ page }) => {
 		const view = await open(page);
-		await comboOf(view).selectOption({ label: vector.multiple ? '[ALL COMETS (34)]' : vector.comets });
+		if (vector.multiple) await chooseAll(view);
+		else await chooseComet(view, vector.comets);
 		await setDate(page, 'Start', vector.startUtc);
 		await setDate(page, 'End', vector.stopUtc);
 		await view.getByRole('radio', { name: CHART_TYPE_LABELS[/** @type {keyof typeof CHART_TYPE_LABELS} */ (vector.chartType)] }).check();
@@ -275,7 +271,7 @@ test.describe('over the full MPC file', () => {
 		const view = await open(page, { database: FULL, count: 963 });
 		const calculate = view.getByRole('button', { name: 'Calculate' });
 		const job = page.locator('.shell-status__job');
-		await comboOf(view).selectOption({ label: '[ALL COMETS (963)]' });
+		await chooseAll(view, 963);
 		await setDate(page, 'Start', '1850-01-01T00:00:00Z');
 		await setDate(page, 'End', '2149-01-01T00:00:00Z');
 		await calculate.click();
@@ -306,7 +302,7 @@ test.describe('over the full MPC file', () => {
 
 	test('without the question when its setting is off', async ({ page }) => {
 		const view = await open(page, { database: FULL, count: 963, settings: { showLongCalculationConfirmation: false } });
-		await comboOf(view).selectOption({ label: '[ALL COMETS (963)]' });
+		await chooseAll(view, 963);
 		await setDate(page, 'Start', '1850-01-01T00:00:00Z');
 		await setDate(page, 'End', '2149-01-01T00:00:00Z');
 		await view.getByRole('button', { name: 'Calculate' }).click();
@@ -321,7 +317,7 @@ test.describe('over the full MPC file', () => {
 test('the now line is at the time Calculate is pressed, not the time the long-calculation question is answered', async ({ page }) => {
 	const view = await open(page);
 	// every comet of the sample over 49 years, 34 × 3579 steps, asks first
-	await comboOf(view).selectOption({ label: '[ALL COMETS (34)]' });
+	await chooseAll(view);
 	await setDate(page, 'Start', '2000-01-01T00:00:00Z');
 	await setDate(page, 'End', '2049-01-01T00:00:00Z');
 	await view.getByRole('button', { name: 'Calculate' }).click();
@@ -340,7 +336,6 @@ test('the now line is at the time Calculate is pressed, not the time the long-ca
 
 test('a tab per result; Edit settings, then Calculate replaces the tab; New graph; Save, Save as JPEG, Ctrl+S, Close and Delete', async ({ page }) => {
 	const view = await open(page);
-	const combo = comboOf(view);
 	const calculate = view.getByRole('button', { name: 'Calculate' });
 	const editing = view.locator('.calculation-form__editing');
 	await calculate.click();
@@ -361,22 +356,24 @@ test('a tab per result; Edit settings, then Calculate replaces the tab; New grap
 	expect(pngSize(keyed.bytes)).toEqual(size);
 
 	await tabsOf(view).first().click();
-	await combo.selectOption({ label: '[ALL COMETS (34)]' });
+	await chooseComet(view, '2P/Encke');
+	await chooseAll(view);
 	await view.getByRole('radio', { name: 'Earth distance' }).check();
 	await calculate.click();
 	await expect(tabsOf(view)).toHaveText(['Settings', `Magnitude graph - ${BRIGHTEST}`, 'Earth distance graph - 34 comets']);
 	await expect(tabsOf(view).nth(2)).toHaveAttribute('aria-selected', 'true');
 	await expect(view.getByRole('img', { name: 'Earth distance (AU)', exact: true })).toBeVisible();
 
-	// Edit settings shows the tab's own settings, and Calculate replaces it
+	// Edit settings shows the tab's own settings, its comet chosen again, and Calculate replaces it
 	await tabsOf(view).nth(1).click();
 	await view.getByRole('button', { name: 'Edit settings' }).click();
 	await expect(tabsOf(view).first()).toHaveAttribute('aria-selected', 'true');
 	await expect(tabsOf(view).first()).toBeFocused();
 	await expect(editing).toContainText(`Editing Magnitude graph - ${BRIGHTEST}`);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
+	await expect(oneOf(view)).toHaveAttribute('aria-pressed', 'true');
+	await expect(switcherOf(view)).toHaveText(BRIGHTEST);
 	await expect(view.getByRole('radio', { name: 'Magnitude' })).toBeChecked();
-	await combo.selectOption({ label: '1P/Halley' });
+	await chooseComet(view, '1P/Halley');
 	await view.getByRole('radio', { name: 'Sun distance' }).check();
 	await setLimit(view, 'Maximum', null);
 	await calculate.click();
@@ -387,19 +384,19 @@ test('a tab per result; Edit settings, then Calculate replaces the tab; New grap
 	// the new form as it was before the edit
 	await expect(editing).toBeHidden();
 	await tabsOf(view).first().click();
-	expect(await shownOf(combo)).toBe('[ALL COMETS (34)]');
+	await expect(allOf(view)).toHaveAttribute('aria-pressed', 'true');
 	await expect(view.getByRole('radio', { name: 'Earth distance' })).toBeChecked();
 	await expect(view.getByRole('textbox', { name: 'Maximum' })).toHaveValue('12');
 
 	// the edited tab's settings are those it was calculated with; New graph leaves them
 	await tabsOf(view).nth(1).click();
 	await view.getByRole('button', { name: 'Edit settings' }).click();
-	expect(await shownOf(combo)).toBe('1P/Halley');
+	await expect(switcherOf(view)).toHaveText('1P/Halley');
 	await expect(view.getByRole('radio', { name: 'Sun distance' })).toBeChecked();
 	await expect(view.getByRole('textbox', { name: 'Maximum' })).toHaveValue('');
 	await view.getByRole('button', { name: 'New graph' }).click();
 	await expect(editing).toBeHidden();
-	expect(await shownOf(combo)).toBe('[ALL COMETS (34)]');
+	await expect(allOf(view)).toHaveAttribute('aria-pressed', 'true');
 
 	// Close, and Delete on a tab; the tab before is selected
 	await tabsOf(view).nth(2).click();
@@ -437,7 +434,7 @@ test('a chart hidden in its tab or with the view draws again when shown, in the 
 	await calculate.click();
 	await expect(tabsOf(view)).toHaveCount(2);
 	await tabsOf(view).first().click();
-	await comboOf(view).selectOption({ label: '1P/Halley' });
+	await chooseComet(view, '1P/Halley');
 	await calculate.click();
 	await expect(tabsOf(view)).toHaveCount(3);
 	await drawn(chartOf(view));
@@ -493,93 +490,26 @@ test('closing the tab being edited goes back to the new form', async ({ page }) 
 	await view.getByRole('button', { name: 'Calculate' }).click();
 	await expect(tabsOf(view)).toHaveCount(2);
 	await view.getByRole('button', { name: 'Edit settings' }).click();
-	await comboOf(view).selectOption({ label: '2P/Encke' });
+	await view.getByRole('radio', { name: 'Sun distance' }).check();
+	await chooseAll(view);
 	await tabsOf(view).nth(1).click();
 	await view.getByRole('button', { name: 'Close' }).click();
 	await expect(view.locator('.calculation-form__editing')).toBeHidden();
-	expect(await shownOf(comboOf(view))).toBe(BRIGHTEST);
+	await expect(view.getByRole('radio', { name: 'Magnitude' })).toBeChecked();
+	await expect(oneOf(view)).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the comet picker reads the database again after a deletion or an import, keeping its sort and its comet', async ({ page }) => {
-	await page.route(MPC_URL, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: MERGE_NEW }));
-	const view = await open(page);
-	const combo = comboOf(view);
-	await view.getByRole('button', { name: 'Sort by' }).click();
-	await page.getByRole('menu', { name: 'Sort by' }).getByRole('menuitemradio', { name: 'Perihelion distance', exact: true }).click();
-	await combo.selectOption({ label: '12P/Pons-Brooks' });
-	const byDistance = await combo.getByRole('option').allTextContents();
-
-	// a deletion in the Database view, while the Graph view is hidden
-	await page.locator('.shell-nav a[href="#/database"]').click();
-	const database = page.locator('[data-view="database"]');
-	await nameOf(page, '1P/Halley').click();
-	await database.getByRole('button', { name: 'Delete' }).click();
-	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
-	await expect(database.getByRole('heading', { level: 1 })).toHaveText('Database (33 comets)');
-	await page.locator('.shell-nav a[href="#/graph"]').click();
-	await expect(combo.getByRole('option')).toHaveText(['[ALL COMETS (33)]', ...byDistance.slice(1).filter(full => full !== '1P/Halley')]);
-	expect(await shownOf(combo)).toBe('12P/Pons-Brooks');
-
-	// an import from the Update dialog over the view: 21P and 1P come in
-	await page.locator('.shell-nav a[href="#/update"]').click();
-	const dialog = page.getByRole('dialog', { name: 'Update' });
-	await dialog.getByRole('button', { name: 'Download' }).click();
-	await dialog.getByRole('button', { name: 'Import' }).click();
-	await expect(combo.getByRole('option')).toHaveCount(36);
-	await expect(combo.getByRole('option', { name: '21P/Giacobini-Zinner' })).toHaveCount(1);
-	expect(await shownOf(combo)).toBe('12P/Pons-Brooks');
-});
-
-test('the kept new form and a result\'s settings are read again over the database when they come back', async ({ page }) => {
-	const view = await open(page);
-	const combo = comboOf(view);
-	const halley = combo.getByRole('option', { name: '1P/Halley', exact: true });
-	await combo.selectOption({ label: '1P/Halley' });
-	await view.getByRole('button', { name: 'Calculate' }).click();
-	await expect(tabsOf(view)).toHaveText(['Settings', 'Magnitude graph - 1P/Halley']);
-	// the new form, which chose 1P too, is kept while the result is edited
-	await view.getByRole('button', { name: 'Edit settings' }).click();
-	await expect(view.locator('.calculation-form__editing')).toBeVisible();
-
-	await page.locator('.shell-nav a[href="#/database"]').click();
-	const database = page.locator('[data-view="database"]');
-	await nameOf(page, '1P/Halley').click();
-	await database.getByRole('button', { name: 'Delete' }).click();
-	await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
-	await expect(database.getByRole('heading', { level: 1 })).toHaveText('Database (33 comets)');
-	await page.locator('.shell-nav a[href="#/graph"]').click();
-	await expect(combo.getByRole('option')).toHaveCount(34);
-	await expect(halley).toHaveCount(0);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
-
-	// New graph: the kept form, read again
-	await view.getByRole('button', { name: 'New graph' }).click();
-	await expect(view.locator('.calculation-form__editing')).toBeHidden();
-	await expect(combo.getByRole('option')).toHaveCount(34);
-	await expect(halley).toHaveCount(0);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
-
-	// Edit settings: the result's settings, read again
-	await tabsOf(view).nth(1).click();
-	await view.getByRole('button', { name: 'Edit settings' }).click();
-	await expect(combo.getByRole('option')).toHaveCount(34);
-	await expect(halley).toHaveCount(0);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
-});
-
-test('a view opened before the stored database has loaded offers its comets once it lands', async ({ page }) => {
+test('a view opened before the stored database has loaded waits for its comets, and has the brightest once it lands', async ({ page }) => {
 	await page.clock.setFixedTime(NOW);
 	await seed(page, { database: SAMPLE });
 	await holdDatabase(page);
 	await page.goto('./#/graph');
 	await page.reload();
 	const view = viewOf(page);
-	const combo = comboOf(view);
 	await expect(view.getByRole('form', { name: 'Graph settings' })).toBeVisible();
-	await expect(combo.getByRole('option')).toHaveCount(0);
+	await expect(barOf(view)).toBeHidden();
 	await expect(view.getByRole('button', { name: 'Calculate' })).toBeDisabled();
 	await landDatabase(page);
-	await expect(combo.getByRole('option')).toHaveCount(35);
-	expect(await shownOf(combo)).toBe(BRIGHTEST);
+	await expect(switcherOf(view)).toHaveText(BRIGHTEST);
 	await expect(view.getByRole('button', { name: 'Calculate' })).toBeEnabled();
 });

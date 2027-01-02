@@ -8,9 +8,6 @@ import { checkedNumber } from '../input/number.js';
 import { instantToJd } from '../time/julian.js';
 import { graphCalculationSteps } from './settings.js';
 
-// Calculate runs over the comets the choice gives, as for an ephemeris
-export { cometsOf } from '../ephemeris/form.js';
-
 /** @typedef {import('./settings.js').GraphSettings} GraphSettings */
 /** @typedef {import('./settings.js').LineOption} LineOption */
 
@@ -103,9 +100,9 @@ export function asksLongCalculation(settings, comets, confirmation) {
 /**
  * the calculation's input, all of it plain data
  * @param {object} options
- * @param {ReadonlyArray<import('../comets/comet.js').Comet>} options.comets cometsOf the choice
+ * @param {ReadonlyArray<import('../comets/comet.js').Comet>} options.comets cometsToCalculate
  * @param {GraphSettings} options.settings validated
- * @param {boolean} options.multiple whether the comet picker chose all comets
+ * @param {boolean} options.multiple whether it is over all comets, not the chosen one
  * @param {import('../astro/ephemeris.js').Observer} options.observer the location when Calculate was pressed
  * @param {number} options.now UTC milliseconds, when Calculate was pressed
  * @param {(comet: import('../comets/comet.js').Comet) => number} options.nearest each comet's Tn

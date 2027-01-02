@@ -1,12 +1,13 @@
 // Every view in both themes, at desktop and phone size, over the sample collection seen from Zagreb with
 // the clock held at the vectors' instant; and the empty database, the Orbital elements and Orbit tabs,
 // where the details have tabs, the Columns menu, a search, the filters' chips with one's editor, the Update
-// preview, the import result browser, the Ephemeris and Graph views' errors and a result, and the Orbit
-// viewer with a marked comet, the grid and the axes, and with Find. The Database view, with its tabs, its
-// menu, its search and its filters, is in two more sizes. Then the Orbit viewer's canvas alone, which is the
-// same in both themes, once in each size, with each scene of orbit-scenes.js. Written to
-// test-results/screenshots/.
+// preview, the import result browser, the Ephemeris and Graph views' errors and a result, the comet bar over
+// the Ephemeris view with its switcher open and on All, and the Orbit viewer with a marked comet, the grid and
+// the axes, and with Find. The Database view, with its tabs, its menu, its search and its filters, is in two
+// more sizes. Then the Orbit viewer's canvas alone, which is the same in both themes, once in each size, with
+// each scene of orbit-scenes.js. Written to test-results/screenshots/.
 import { readFileSync } from 'node:fs';
+import { chooseAll, chooseComet, findOf, optionsOf, switcherOf } from './comet-bar-page.js';
 import { addButton, addFilter, editorOf } from './database-page.js';
 import { expect, seed, SIZES, test, VIEWS } from './fixtures.js';
 import { openScene, SCENES } from './orbit-scenes.js';
@@ -116,7 +117,7 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 			await seedSample(page);
 			await page.goto('./#/ephemeris');
 			const view = page.locator('[data-view="ephemeris"]');
-			await expect(view.getByRole('combobox', { name: 'Comet' }).getByRole('option')).toHaveCount(35);
+			await expect(switcherOf(view)).toHaveText('C/2026 T99 (Parabola Test)');
 			// a requirement checked without a value, and End before Start
 			await view.getByRole('checkbox', { name: 'Max Sun distance' }).check();
 			await view.getByRole('group', { name: 'End', exact: true }).getByRole('button', { name: 'Date presets' }).click();
@@ -130,6 +131,12 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 			await view.getByRole('button', { name: 'Calculate' }).click();
 			await expect(view.getByRole('tab', { name: 'Ephemeris - C/2026 T99 (Parabola Test)' })).toHaveAttribute('aria-selected', 'true');
 			await shot(page, 'ephemeris-result');
+			await switcherOf(view).click();
+			await expect(optionsOf(view)).toHaveCount(34);
+			await shot(page, 'ephemeris-switcher');
+			await findOf(view).press('Escape');
+			await chooseAll(view);
+			await shot(page, 'ephemeris-all');
 		});
 
 		test(`the Graph view's errors and a result, ${theme}, ${size}`, async ({ page }) => {
@@ -137,7 +144,7 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 			await seedSample(page);
 			await page.goto('./#/graph');
 			const view = page.locator('[data-view="graph"]');
-			await expect(view.getByRole('combobox', { name: 'Comet' }).getByRole('option')).toHaveCount(35);
+			await expect(switcherOf(view)).toHaveText('C/2026 T99 (Parabola Test)');
 			// Minimum not below Maximum, and End before Start
 			await view.getByRole('textbox', { name: 'Minimum' }).fill('12');
 			await view.getByRole('group', { name: 'End', exact: true }).getByRole('button', { name: 'Date presets' }).click();
@@ -149,7 +156,7 @@ for (const theme of /** @type {const} */ (['light', 'dark'])) {
 			await view.getByRole('group', { name: 'End', exact: true }).getByRole('button', { name: 'Date presets' }).click();
 			await page.getByRole('menu', { name: 'Date presets' }).getByRole('menuitem', { name: 'Default' }).click();
 			// 12P's Sun distance from a year before its perihelion, with its line and the now line
-			await view.getByRole('combobox', { name: 'Comet' }).selectOption({ label: '12P/Pons-Brooks' });
+			await chooseComet(view, '12P/Pons-Brooks');
 			await view.getByRole('radio', { name: 'Sun distance' }).check();
 			for (const preset of ['Perihelion Date', 'Subtract 1 year']) {
 				await view.getByRole('group', { name: 'Start', exact: true }).getByRole('button', { name: 'Date presets' }).click();

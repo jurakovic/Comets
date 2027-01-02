@@ -34,7 +34,7 @@ const ROWS_PER_YIELD = 2000;
 
 /**
  * the comets a calculation runs over: the list in multiple mode, otherwise the selected comet
- * @param {{ multiple: boolean, comets: ReadonlyArray<Comet>, selected: Comet | null }} selection
+ * @param {Readonly<import('../comets/selection.js').CometScope>} scope
  * @returns {ReadonlyArray<Comet>}
  */
 export function cometsToCalculate({ multiple, comets, selected }) {
