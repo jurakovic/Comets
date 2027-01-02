@@ -1,4 +1,4 @@
-// Where a popover under a control goes: a menu under its button, the filter editor under its chip.
+// Where a popover under a control goes: a menu under its button, a popup at its control.
 
 /** room kept between the popover and the window's edges, in px */
 const EDGE = 8;
